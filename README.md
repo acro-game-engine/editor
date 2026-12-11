@@ -49,3 +49,5 @@ Download the editor from [Releases](https://github.com/acro-game-engine/editor/r
 ## License
 
 [Mozilla Public License 2.0](LICENSE).
+
+The Acro name, logo and app icon are trademarks of The Acro Authors and are not covered by the MPL. Using them to refer to Acro, including "Made with Acro" credits, is welcome; see the [trademark policy](https://github.com/acro-game-engine/branding/blob/main/TRADEMARKS.md). The official logo files are in [acro-game-engine/branding](https://github.com/acro-game-engine/branding).
