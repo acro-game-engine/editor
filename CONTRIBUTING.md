@@ -53,7 +53,7 @@ The editor's version is the engine's (`EngineVersion.current`, in the engine's p
 
 ### Releases
 
-`Scripts/package-release.sh` builds the macOS or Linux archive and `Scripts/package-release.ps1` the Windows zip and MSI, named after the engine's version. Publishing releases from this repository isn't set up yet.
+`Scripts/package-release.sh` builds the macOS or Linux archive and `Scripts/package-release.ps1` the Windows zip and MSI, named after the engine's version. Releases are published by the Release workflow (`.github/workflows/release.yml`): release the engine's `vX.Y.Z` first (its `Scripts/release-local.sh`), then move this CHANGELOG's Unreleased entries under `## [X.Y.Z] - date`, commit, and push the tag (`git tag vX.Y.Z && git push origin main vX.Y.Z`). The workflow builds every platform's archives against the engine's tag and publishes them with `SHA256SUMS.txt`, which the editor's updater installs from. Run it by hand (Actions > Release > Run workflow) to build the archives without publishing.
 
 ## Pull requests
 

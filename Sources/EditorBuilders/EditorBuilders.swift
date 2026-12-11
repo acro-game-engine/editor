@@ -5,6 +5,7 @@ import EditorBuildersLogic
 import EditorBuildersMesh
 import EditorBuildersWorld
 import EditorCore
+import EditorGameplay
 
 /// Registers every builder module's tabs with EditorCore (`EditorBuilderRegistry`). The Editor
 /// executable calls `registerAll()` at launch, before it makes the app; other hosts that link
@@ -19,5 +20,7 @@ public enum EditorBuilders: EditorBuilderProvider {
         registered = true
         EditorBuilderRegistry.register(EditorBuildersMesh.modules + EditorBuildersWorld.modules + EditorBuilders2D.modules
                                        + EditorBuildersAnimation.modules + EditorBuildersLogic.modules + EditorBuildersAudio.modules)
+        EditorBuilderRegistry.register(commands: EditorGameplay.commands, clientTools: EditorGameplay.clientTools,
+                                       inspectors: EditorGameplay.inspectors)
     }
 }

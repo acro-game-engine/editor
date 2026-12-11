@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EditorCore
+@testable import EditorGameplay
 @testable import Engine
 
 /// The social tools (ACRO_NEEDS 18) an agent playtests with: chat.*, group.*, guild.*, mail.*,

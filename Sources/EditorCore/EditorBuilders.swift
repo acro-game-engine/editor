@@ -240,8 +240,39 @@ package enum EditorBuilderRegistry {
         return registered
     }
 
-    /// Every registered module's commands.
-    package static var commands: [any EditorCommand.Type] { modules.flatMap(\.commands) }
+    /// Every registered module's commands, then the command groups registered without a tab.
+    package static var commands: [any EditorCommand.Type] {
+        let tabs = modules.flatMap(\.commands)
+        return tabs + extraCommands
+    }
+
+    private static var extraCommands: [any EditorCommand.Type] = []
+    private static var extraClientTools: Set<String> = []
+    private static var extraInspectors: [@MainActor (EditorBuilderInspection) -> [Widget]?] = []
+
+    /// Adds commands that have no builder tab (EditorGameplay's), the ids among them that a
+    /// playtest forwards to a client when the call names one (`clientTools`), and asset inspector
+    /// sections for their files (shown after the builder tabs').
+    package static func register(commands: [any EditorCommand.Type], clientTools: Set<String> = [],
+                                 inspectors: [@MainActor (EditorBuilderInspection) -> [Widget]?] = []) {
+        let ids = Set(extraCommands.map { $0.id.rawValue })
+        extraCommands += commands.filter { !ids.contains($0.id.rawValue) }
+        extraClientTools.formUnion(clientTools)
+        extraInspectors += inspectors
+    }
+
+    /// Every asset inspector section: the builder tabs', then those registered without a tab.
+    package static var inspectors: [@MainActor (EditorBuilderInspection) -> [Widget]?] {
+        var all: [@MainActor (EditorBuilderInspection) -> [Widget]?] = []
+        for module in modules { if let inspector = module.inspector { all.append(inspector) } }
+        return all + extraInspectors
+    }
+
+    /// The registered command ids a playtest runs on a client when the call names one.
+    package static var clientTools: Set<String> {
+        _ = modules
+        return extraClientTools
+    }
 }
 
 /// The type that registers every builder module (`EditorBuilders.EditorBuilders`), which

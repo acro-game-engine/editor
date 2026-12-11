@@ -45,8 +45,9 @@ foreach ($product in $Products) {
 # against (the engine's Package.swift, "Engine DLLs on Windows"): Engine.dll (the editor links the
 # engine's .dynamic Engine product; Editor.exe sets ACRO_HOST_IMPORT_LIBRARY to the Engine.lib
 # beside it) and one per module.
-$EngineModules = @('Engine', 'EngineCore', 'EngineScene', 'EngineGraphics', 'EngineBackends', 'EngineText', 'EnginePhysics', 'EngineAudio',
-                   'EngineAssets', 'EngineMeshBuild', 'EngineNet', 'EngineUI', 'EngineRendering')
+$EngineModules = @('Engine', 'EngineCore', 'EngineScene', 'EngineGameplay', 'EngineGraphics', 'EngineBackends', 'EngineText', 'EnginePhysics',
+                   'EngineAudio', 'EngineAssets', 'EngineMeshBuild', 'EngineNet', 'EngineUI', 'EngineRendering', 'EngineViewport',
+                   'EngineKit', 'EngineGameUI')
 foreach ($module in $EngineModules) {
     foreach ($ext in 'dll', 'lib') {
         $file = Join-Path $Bin "$module.$ext"

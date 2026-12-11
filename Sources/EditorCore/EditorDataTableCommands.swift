@@ -117,7 +117,7 @@ extension EditorSession {
     }
 
     /// Problems with `table` as the project sees it (asset and cross-table references resolved).
-    func tableWarnings(_ table: DataTable) -> [String] {
+    package func tableWarnings(_ table: DataTable) -> [String] {
         assets?.dataTableIssues(table).map(\.description) ?? table.validate().map(\.description)
     }
 
@@ -140,7 +140,7 @@ public struct TableResult: Codable, Equatable, Sendable {
 }
 
 extension TableResult {
-    @MainActor init(_ id: AssetID, _ table: DataTable, in session: EditorSession) {
+    @MainActor package init(_ id: AssetID, _ table: DataTable, in session: EditorSession) {
         let record = session.assets?.record(id)
         self.init(asset: id, path: record?.path ?? "", columns: table.columns.map(\.name), rowCount: table.rows.count,
                   rows: table.rows.map(\.id),

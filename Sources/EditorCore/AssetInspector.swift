@@ -393,13 +393,9 @@ public final class AssetInspectorView {
                 content.addChildren([grid, HStack(spacing: 6, [Spacer(), proceduralRevert, proceduralApply])])
             }
             let inspection = EditorBuilderInspection(session: session, asset: id, note: { [unowned self] in note($0) })
-            for module in EditorBuilderRegistry.modules {
-                if let widgets = module.inspector?(inspection) { content.addChildren(widgets) }
+            for inspector in EditorBuilderRegistry.inspectors {
+                if let widgets = inspector(inspection) { content.addChildren(widgets) }
             }
-            if let widgets = lootInspectorWidgets(session: session, asset: id, note: { [unowned self] in note($0) }) { content.addChildren(widgets) }
-            if let widgets = questInspectorWidgets(session: session, asset: id, note: { [unowned self] in note($0) }) { content.addChildren(widgets) }
-            if let widgets = mapZoneInspectorWidgets(session: session, asset: id, note: { [unowned self] in note($0) }) { content.addChildren(widgets) }
-            if let widgets = terrainMapInspectorWidgets(session: session, asset: id, note: { [unowned self] in note($0) }) { content.addChildren(widgets) }
             if let module = EditorBuilderRegistry.module(forFile: id, in: session) {
                 let popOut = Button("Open in Pop-Out", name: "assetOpenPopOut") { [unowned session] in
                     session.run(AssetOpenPopOutCommand.self, .init(asset: AssetReference(id)))

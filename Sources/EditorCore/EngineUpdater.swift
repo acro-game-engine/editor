@@ -1,9 +1,9 @@
 import Engine
 import Foundation
 
-// The editor updates itself from the engine's GitHub Releases (docs/Updating.md).
+// The editor updates itself from the editor repository's GitHub Releases (docs/Updating.md in the engine).
 //
-// - Where an update comes from: the latest *published* release of the engine's repository
+// - Where an update comes from: the latest *published* release of the editor's repository
 //   (`GET https://api.github.com/repos/<repo>/releases/latest`; drafts and prereleases are never
 //   offered). `ACRO_UPDATE_REPO=<owner>/<name>` points it at a fork, `ACRO_UPDATE_API=<url>` at
 //   another API root (a test server).
@@ -173,7 +173,7 @@ public enum EngineUpdateError: Error, Equatable, CustomStringConvertible {
 /// Version comparison and `SHA256SUMS.txt`.
 public enum EngineUpdate {
     /// The GitHub repository releases come from (`ACRO_UPDATE_REPO` overrides it).
-    public static let defaultRepository = "thenatespack/Acro"
+    public static let defaultRepository = "acro-game-engine/editor"
 
     /// MAJOR.MINOR.PATCH as numbers, or nil when it isn't one ("0.80.0", "v" already stripped).
     static func parts(_ version: String) -> [Int]? {
@@ -213,7 +213,7 @@ public enum EngineUpdate {
 /// Talks to the release server. Blocking: call it off the main thread.
 public struct EngineUpdateClient: Sendable {
     public var transport: any AcroHTTPTransport
-    /// "https://api.github.com/repos/thenatespack/Acro".
+    /// "https://api.github.com/repos/acro-game-engine/editor".
     public var apiRoot: String
 
     public init(transport: any AcroHTTPTransport = AcroHTTP.standard(), apiRoot: String? = nil) {

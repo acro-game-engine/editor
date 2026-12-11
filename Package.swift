@@ -41,9 +41,9 @@ do {
 }
 #endif
 
-// The builder tabs' modules (see the EditorBuilders target).
+// The builder tabs' modules and EditorGameplay (see the EditorBuilders target).
 let editorBuilderModules = ["EditorBuildersMesh", "EditorBuildersWorld", "EditorBuilders2D", "EditorBuildersAnimation", "EditorBuildersLogic",
-                            "EditorBuildersAudio"]
+                            "EditorBuildersAudio", "EditorGameplay"]
 
 let package = Package(
     name: "AcroEditor",
@@ -66,6 +66,8 @@ let package = Package(
         // Instruments: the built-in CC0 sampled instruments (VCSL, VSCO 2 CE), see Instruments/LICENSE.md.
         .target(name: "EditorBuildersAudio", dependencies: ["EditorCore", engine], resources: [.copy("Instruments")],
                 linkerSettings: windowsLinkerSettings),
+        // The gameplay systems' commands (no tab), registered by EditorBuilders like the tabs.
+        .target(name: "EditorGameplay", dependencies: ["EditorCore", engine, engineMCP], linkerSettings: windowsLinkerSettings),
         .target(name: "EditorBuilders", dependencies: editorBuilderModules.map { .target(name: $0) } + ["EditorCore"],
                 linkerSettings: windowsLinkerSettings),
         .executableTarget(name: "Editor", dependencies: ["EditorCore", "EditorBuilders", engine], linkerSettings: windowsLinkerSettings + exportsSymbols),

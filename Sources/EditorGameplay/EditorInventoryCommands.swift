@@ -1,3 +1,4 @@
+import EditorCore
 import Engine
 import Foundation
 
@@ -347,5 +348,31 @@ public enum InventoryRemoveCommand: EditorCommand {
         case "use": return try session.changeInventory(arguments.entity, title) { session.world.useItem(at: at, target: target, by: $0) }
         default: throw CommandError.failed("\(title): `mode` is destroy, drop or use, not '\(mode)'")
         }
+    }
+}
+
+extension EditorSession {
+    /// Sends an inventory request through client `index` (its player is `entity`) and waits for
+    /// the reply; returns it as the inventory tools do, with the server's inventory after.
+    func changeInventoryAsClient(_ index: Int, _ entity: EntityID, _ title: String,
+                                 _ send: (NetInventoryClient) -> UInt32) throws -> InventoryChangeResult {
+        let gameplay = try netGameplay(client: index, player: entity, title)
+        guard let inventory = gameplay.inventory else { throw CommandError.failed("\(title): client \(index) runs no inventory service") }
+        try awaitNetAnswer(title) { inventory.inventory != nil }  // the first update: requests check the instance ids it shows
+        var wanted: UInt32 = 0
+        var reply: InventoryReply?
+        let previous = inventory.onReply
+        inventory.onReply = { answer, request in
+            previous?(answer, request)
+            if request.request == wanted { reply = answer }
+        }
+        defer { inventory.onReply = previous }
+        let pending = inventory.pendingRequests
+        wanted = send(inventory)
+        guard inventory.pendingRequests > pending else { throw CommandError.failed("\(title): client \(index) couldn't send the request") }
+        try awaitNetAnswer(title) { reply != nil }
+        let answer = reply!
+        return InventoryChangeResult(ok: answer.accepted, failure: answer.failure.isEmpty ? nil : answer.failure, message: answer.message,
+                                     placed: [], removed: Int(answer.removed), inventory: try inventoryResult(entity))
     }
 }

@@ -432,34 +432,10 @@ extension EditorSession {
         _ = step(maxFrames: maxFrames, stopAfterFrame: done)
         guard done() else { throw CommandError.failed("\(title): no answer from the server in \(maxFrames) frames") }
     }
-
-    /// Sends an inventory request through client `index` (its player is `entity`) and waits for
-    /// the reply; returns it as the inventory tools do, with the server's inventory after.
-    func changeInventoryAsClient(_ index: Int, _ entity: EntityID, _ title: String,
-                                 _ send: (NetInventoryClient) -> UInt32) throws -> InventoryChangeResult {
-        let gameplay = try netGameplay(client: index, player: entity, title)
-        guard let inventory = gameplay.inventory else { throw CommandError.failed("\(title): client \(index) runs no inventory service") }
-        try awaitNetAnswer(title) { inventory.inventory != nil }  // the first update: requests check the instance ids it shows
-        var wanted: UInt32 = 0
-        var reply: InventoryReply?
-        let previous = inventory.onReply
-        inventory.onReply = { answer, request in
-            previous?(answer, request)
-            if request.request == wanted { reply = answer }
-        }
-        defer { inventory.onReply = previous }
-        let pending = inventory.pendingRequests
-        wanted = send(inventory)
-        guard inventory.pendingRequests > pending else { throw CommandError.failed("\(title): client \(index) couldn't send the request") }
-        try awaitNetAnswer(title) { reply != nil }
-        let answer = reply!
-        return InventoryChangeResult(ok: answer.accepted, failure: answer.failure.isEmpty ? nil : answer.failure, message: answer.message,
-                                     placed: [], removed: Int(answer.removed), inventory: try inventoryResult(entity))
-    }
 }
 
 extension Optional {
-    func orThrow(_ message: String) throws -> Wrapped {
+    package func orThrow(_ message: String) throws -> Wrapped {
         guard let self else { throw CommandError.failed(message) }
         return self
     }

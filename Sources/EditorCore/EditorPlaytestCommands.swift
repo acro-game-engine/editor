@@ -29,8 +29,7 @@ extension EditorSession {
     static func recordsAsPlaytestTool(_ id: CommandID, _ arguments: JSON) -> Bool {
         if [NetStartCommand.id, NetStopCommand.id, NetSetConditionsCommand.id].contains(id) { return true }
         let clientTools: Set<String> = ["quest.state", "inventory.move", "inventory.equip", "target.set", "ability.cast", "vendor.trade"]
-        guard clientTools.contains(id.rawValue) || EditorSocialCommands.clientTools.contains(id.rawValue)
-                || EditorInstanceCommands.clientTools.contains(id.rawValue), case .object(let members) = arguments, let client = members["client"] else { return false }
+        guard clientTools.contains(id.rawValue) || EditorBuilderRegistry.clientTools.contains(id.rawValue), case .object(let members) = arguments, let client = members["client"] else { return false }
         return client != .null
     }
 

@@ -89,32 +89,44 @@ public struct CommandImage: Codable, Equatable, Sendable {
 
 /// The view arguments `view.screenshot` and `view.pick` share, so a pixel of a screenshot is
 /// picked by repeating its arguments with `x` and `y`.
-struct ViewSpec {
-    var source: ScreenshotSource
-    var camera: EntityID?
-    var eye: Vec3?
-    var target: Vec3?
-    var fov: Float?
-    var width: Int?
-    var height: Int?
-    var maxSize: Int?
+package struct ViewSpec {
+    package var source: ScreenshotSource
+    package var camera: EntityID?
+    package var eye: Vec3?
+    package var target: Vec3?
+    package var fov: Float?
+    package var width: Int?
+    package var height: Int?
+    package var maxSize: Int?
+
+    package init(source: ScreenshotSource, camera: EntityID? = nil, eye: Vec3? = nil, target: Vec3? = nil, fov: Float? = nil,
+                 width: Int? = nil, height: Int? = nil, maxSize: Int? = nil) {
+        self.source = source
+        self.camera = camera
+        self.eye = eye
+        self.target = target
+        self.fov = fov
+        self.width = width
+        self.height = height
+        self.maxSize = maxSize
+    }
 
     static let defaultSize = (width: 1280, height: 720)
 }
 
 /// A camera view at a size, ready to render or pick in.
-struct ResolvedView {
+package struct ResolvedView {
     /// nil for the viewport when its view is taken at render time.
-    var view: SceneView
-    var width: Int
-    var height: Int
+    package var view: SceneView
+    package var width: Int
+    package var height: Int
     /// The camera entity of `.game`.
-    var camera: EntityID?
+    package var camera: EntityID?
 }
 
 extension EditorSession {
     /// The view `spec` names, at its size in pixels (before `maxSize`).
-    func resolveView(_ spec: ViewSpec) throws -> ResolvedView {
+    package func resolveView(_ spec: ViewSpec) throws -> ResolvedView {
         let viewport = host?.viewportView
         func size(_ fallback: (width: Int, height: Int)) -> (Int, Int) {
             (min(max(spec.width ?? fallback.width, 16), 4096), min(max(spec.height ?? fallback.height, 16), 4096))
@@ -169,7 +181,7 @@ extension EditorSession {
 
 /// The size of `width` x `height` scaled down so its longer side is at most `maxSize`
 /// (`AssetThumbnails.downsample`'s rounding).
-func downsampledSize(width: Int, height: Int, maxSize: Int?) -> (width: Int, height: Int) {
+package func downsampledSize(width: Int, height: Int, maxSize: Int?) -> (width: Int, height: Int) {
     guard let maxSize, maxSize > 0, max(width, height) > maxSize else { return (width, height) }
     let factor = Float(max(width, height)) / Float(maxSize)
     return (max(1, Int((Float(width) / factor).rounded())), max(1, Int((Float(height) / factor).rounded())))
@@ -337,7 +349,7 @@ public struct PickResult: Codable, Equatable, Sendable {
 
 extension EditorSession {
     /// The closest pickable entity along `ray` (exactly against its triangles).
-    func pick(_ ray: Ray, maxDistance: Float? = nil) -> PickResult {
+    package func pick(_ ray: Ray, maxDistance: Float? = nil) -> PickResult {
         let picker = ScenePicker(meshes: pickMeshes)
         guard let hit = picker.pick(ray, in: world), hit.distance <= (maxDistance ?? .infinity) else {
             return PickResult(hit: false, origin: ray.origin, direction: ray.direction)

@@ -1,3 +1,4 @@
+import EditorCore
 import Engine
 
 /// Camera rig tools: which rig drives the camera and where every rig puts it (`cameraRig.state`),

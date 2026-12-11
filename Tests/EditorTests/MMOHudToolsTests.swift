@@ -8,6 +8,9 @@ import Testing
 @testable import EngineAssets
 @testable import EngineText
 @testable import EngineUI
+@testable import EngineViewport
+@testable import EngineKit
+@testable import EngineGameUI
 
 // The MMO HUD kit in the UI Builder (ACRO_NEEDS 27): its palette, icons and forms, and agents
 // making and binding the HUD over MCP (uiLayout.*).

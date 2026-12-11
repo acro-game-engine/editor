@@ -44,7 +44,7 @@ The tests that load game modules use the fixtures in `Tests/` (`GameModuleTest*`
 
 ## Releases
 
-`Scripts/package-release.sh` (macOS, Linux) and `Scripts/package-release.ps1` (Windows, with `-Msi` for the installer in `Windows/Installer`) build and package the editor; `Scripts/make-editor-app.sh` makes a macOS app for this machine.
+Download the editor from [Releases](https://github.com/acro-game-engine/editor/releases); it updates itself from later ones. `Scripts/package-release.sh` (macOS, Linux) and `Scripts/package-release.ps1` (Windows, with `-Msi` for the installer in `Windows/Installer`) build and package the editor, and the Release workflow (`.github/workflows/release.yml`) publishes them for a tag (see CONTRIBUTING.md); `Scripts/make-editor-app.sh` makes a macOS app for this machine.
 
 ## License
 

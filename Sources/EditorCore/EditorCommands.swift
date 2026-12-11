@@ -11,7 +11,7 @@ import Foundation
 /// Every built-in command, in the order of the README's table.
 @MainActor
 public enum BuiltinCommands {
-    /// The commands EditorCore has (the builder modules add theirs).
+    /// The commands EditorCore has (the builder modules and EditorGameplay add theirs).
     static let core: [any EditorCommand.Type] = [
         SceneNewCommand.self, SceneOpenCommand.self, SceneSaveCommand.self, SceneSaveAsCommand.self,
         EditUndoCommand.self, EditRedoCommand.self, EditBatchCommand.self, EditBeginBatchCommand.self, EditEndBatchCommand.self,
@@ -40,13 +40,10 @@ public enum BuiltinCommands {
         LogReadCommand.self, StatsGetCommand.self, DiagnosticsGetCommand.self,
     ] + EditorUICommands.all + EditorSafetyCommands.all + EditorGameModuleCommands.all + EditorBuildCommands.all
       + EditorRecoveryCommands.all + EditorNetCommands.all + EditorLauncherCommands.all + EditorUpdateCommands.all + EditorScriptCommands.all + EditorFilesCommands.all
-      + EditorProceduralTextureCommands.all + EditorSettingsCommands.all + [ViewAnimateInEditModeCommand.self] + EditorPhysicsCommands.all
-      + EditorCameraRigCommands.all + EditorWorldCommands.all
-      + EditorLightingCommands.all + EditorAttributeCommands.all + EditorTargetingCommands.all + EditorInventoryCommands.all + EditorMobCommands.all
-      + EditorLootCommands.all + EditorQuestCommands.all + EditorSocialCommands.all + EditorMapCommands.all + EditorInstanceCommands.all + EditorRaceCommands.all
-      + EditorProfilerCommands.all
+      + EditorProceduralTextureCommands.all + EditorSettingsCommands.all + [ViewAnimateInEditModeCommand.self]
+      + EditorWorldCommands.all + EditorLightingCommands.all + EditorProfilerCommands.all
 
-    /// Every command: the core's (`core`) and the builder tabs' (`EditorBuilderRegistry`).
+    /// Every command: the core's (`core`), then the builder tabs' and EditorGameplay's (`EditorBuilderRegistry`).
     public static var all: [any EditorCommand.Type] { core + EditorBuilderRegistry.commands }
 }
 

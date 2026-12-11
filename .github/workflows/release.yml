@@ -1,0 +1,253 @@
+name: Release
+
+# Builds the editor's release archives for macOS, Linux and Windows and publishes them as this
+# repository's GitHub Release, which the editor's updater reads (EngineUpdater.swift,
+# `EngineUpdate.defaultRepository`; docs/Updating.md in the engine).
+#
+# Release vX.Y.Z (X.Y.Z being the engine's `Scripts/version.sh`):
+#   1. In the engine: move the CHANGELOG's Unreleased entries under "## [X.Y.Z] - date", commit,
+#      and run Scripts/release-local.sh (tags vX.Y.Z and pushes it).
+#   2. Here: move the CHANGELOG's Unreleased entries under "## [X.Y.Z] - date", commit, then tag
+#      and push: `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+# The tag push starts this workflow. It builds against the engine's tag of the same name, and it
+# publishes only when every archive built, so the updater never sees a release with files missing.
+# Running it by hand (Actions > Release > Run workflow) builds the archives as workflow artifacts
+# against the engine ref you give, without publishing anything.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      engine_ref:
+        description: The engine branch or tag to build against
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ENGINE_REF: ${{ github.ref_type == 'tag' && github.ref_name || inputs.engine_ref }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: editor
+      - uses: actions/checkout@v4
+        with:
+          repository: acro-game-engine/engine
+          ref: ${{ env.ENGINE_REF }}
+          path: engine
+
+      - name: Check the version
+        id: version
+        run: |
+          version=$(sed -n 's/.*static let current = "\([0-9]*\.[0-9]*\.[0-9]*\)".*/\1/p' engine/Sources/EngineCore/Core/EngineVersion.swift | head -n 1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match the engine version $version (engine/Sources/EngineCore/Core/EngineVersion.swift at $ENGINE_REF)."
+            exit 1
+          fi
+
+      - name: Release notes from the changelogs
+        run: |
+          version=${{ steps.version.outputs.version }}
+          # A changelog's "## [X.Y.Z]" section, without its heading.
+          section() {
+            awk -v v="$version" '
+              /^## / { if (found) exit; if (index($0, "## [" v "]") == 1) { found = 1; next } }
+              /^\[.*\]: / { if (found) exit }
+              found { print }
+            ' "$1"
+          }
+          section engine/CHANGELOG.md > engine.md
+          section editor/CHANGELOG.md > editor.md
+          if ! grep -q '[^[:space:]]' engine.md && ! grep -q '[^[:space:]]' editor.md; then
+            echo "::error::Neither CHANGELOG.md has a \"## [$version]\" section."
+            exit 1
+          fi
+          {
+            if grep -q '[^[:space:]]' editor.md; then echo "## Editor"; cat editor.md; echo; fi
+            if grep -q '[^[:space:]]' engine.md; then echo "## Engine"; echo; echo "Engine source: [acro-game-engine/engine v$version](https://github.com/acro-game-engine/engine/releases/tag/v$version)."; cat engine.md; echo; fi
+            cat <<'EOF'
+          ## Downloads
+
+          | Platform | Archive | Needs |
+          | --- | --- | --- |
+          | macOS 14+ (Apple silicon) | `Acro-*-macos-arm64.zip` | `Editor.app`. Metal only, nothing else to install. |
+          | Linux x86-64 | `Acro-*-linux-x86_64.tar.gz` | Run `Editor`. Needs Vulkan, GLFW, zlib and ALSA, e.g. `apt install libvulkan1 libglfw3 zlib1g libasound2t64`. The Swift runtime is included. |
+          | Windows x64 | `Acro-*-windows-x64.msi` | Installer: puts Acro in Program Files with Start Menu and desktop shortcuts (uninstall from Settings > Apps). Needs a GPU driver with Vulkan. |
+          | Windows x64 | `Acro-*-windows-x64.zip` | The same files without installing: run `Editor.exe`. The Swift runtime and zlib DLLs are included next to it. |
+
+          Each archive holds the Acro editor, which updates itself from later releases (Settings ▸ Startup ▸ *Check for engine updates*). Building game modules in it needs the Swift toolchain and the engine's source: check out the engine's tag of the same name and set `ACRO_ENGINE` to it. `SHA256SUMS.txt` has every archive's checksum.
+          EOF
+          } | sed 's/^          //' > notes.md
+          cat notes.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: notes.md
+
+  macos:
+    needs: prepare
+    # Xcode 27 (Swift 6.4), the toolchain the engine is developed with.
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: editor
+      - uses: actions/checkout@v4
+        with:
+          repository: acro-game-engine/engine
+          ref: ${{ env.ENGINE_REF }}
+          path: engine
+
+      - name: Package
+        working-directory: editor
+        # Metal only (package-release.sh sets ENGINE_DISABLE_VULKAN), so no Vulkan or GLFW to install.
+        run: Scripts/package-release.sh "$GITHUB_WORKSPACE/dist"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acro-macos
+          path: dist/*.zip
+          if-no-files-found: error
+
+  linux:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    container:
+      # The toolchain the engine is developed with (6.0 can't type-check its Package.swift).
+      image: swift:6.4-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: editor
+      - uses: actions/checkout@v4
+        with:
+          repository: acro-game-engine/engine
+          ref: ${{ env.ENGINE_REF }}
+          path: engine
+
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            libvulkan-dev libglfw3-dev zlib1g-dev pkg-config glslc libasound2-dev ca-certificates
+
+      - name: Package
+        working-directory: editor
+        run: Scripts/package-release.sh "$GITHUB_WORKSPACE/dist"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acro-linux
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  windows:
+    needs: prepare
+    # windows-2022 (VS 2022): the windows-2025-vs2026 image moved to MSVC 14.52, whose STL
+    # rejects Swift 6.4.2's Clang (STL1000: expected Clang 22 or newer).
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: editor
+      - uses: actions/checkout@v4
+        with:
+          repository: acro-game-engine/engine
+          ref: ${{ env.ENGINE_REF }}
+          path: engine
+
+      - uses: compnerd/gha-setup-swift@main
+        with:
+          swift-version: swift-6.4.2-release
+          swift-build: 6.4.2-RELEASE
+
+      - name: Install Vulkan SDK
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-sdk.exe -OutFile vulkan-sdk.exe
+          .\vulkan-sdk.exe --accept-licenses --default-answer --confirm-command install
+          $sdk = (Get-ChildItem C:\VulkanSDK | Sort-Object Name -Descending | Select-Object -First 1).FullName
+          "VULKAN_SDK=$sdk" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "$sdk\Bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Install GLFW (prebuilt)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/glfw/glfw/releases/download/3.4/glfw-3.4.bin.WIN64.zip -OutFile glfw.zip
+          Expand-Archive glfw.zip -DestinationPath $env:RUNNER_TEMP
+          $dir = Join-Path $env:RUNNER_TEMP 'glfw-3.4.bin.WIN64'
+          Copy-Item "$dir\lib-vc2022" "$dir\lib" -Recurse
+          "GLFW_DIR=$dir" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Install zlib (vcpkg)
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install zlib:x64-windows
+          $dir = Join-Path $env:VCPKG_INSTALLATION_ROOT 'installed\x64-windows'
+          # The engine links zlib.lib; vcpkg names it z.lib (zlib 1.3.2-1.3.x) or libz.lib (1.4+).
+          foreach ($name in 'z.lib', 'libz.lib') {
+            if (-not (Test-Path "$dir\lib\zlib.lib") -and (Test-Path "$dir\lib\$name")) {
+              Copy-Item "$dir\lib\$name" "$dir\lib\zlib.lib"
+            }
+          }
+          if (-not (Test-Path "$dir\lib\zlib.lib")) { throw "vcpkg installed no zlib import library in $dir\lib" }
+          "ZLIB_DIR=$dir" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "$dir\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Install WiX
+        shell: pwsh
+        run: dotnet tool install --global wix --version 5.0.2
+
+      - name: Package
+        shell: pwsh
+        working-directory: editor
+        run: Scripts\package-release.ps1 -OutDir "$env:GITHUB_WORKSPACE\dist" -Msi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acro-windows
+          path: |
+            dist/*.zip
+            dist/*.msi
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [prepare, macos, linux, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          mkdir files
+          cp artifacts/acro-macos/* artifacts/acro-linux/* artifacts/acro-windows/* files/
+          (cd files && sha256sum Acro-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --title "Acro $VERSION" --notes-file artifacts/release-notes/notes.md --draft=false --latest
+          else
+            gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "Acro $VERSION" --notes-file artifacts/release-notes/notes.md --latest
+          fi
