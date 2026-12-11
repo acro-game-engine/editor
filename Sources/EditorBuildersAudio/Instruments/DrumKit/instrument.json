@@ -1,0 +1,71 @@
+{
+ "name": "Drum Kit",
+ "source": "VCSL",
+ "category": "Drums",
+ "kind": "drums",
+ "instrument": "drums",
+ "sources": [
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Claps",
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Clash%20Cymbals%202",
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Hi-Hat%20Cymbal",
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Suspended%20Cymbal%201",
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Bass%20Drum%201",
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%201",
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Tom%201/Stick",
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Tom%202/Stick"
+ ],
+ "samples": {
+  "drums": {
+   "kick": {
+    "sample": "kick.ogg",
+    "gain": 4
+   },
+   "snare": {
+    "sample": "snare.ogg",
+    "gain": 4
+   },
+   "clap": {
+    "sample": "clap.ogg",
+    "gain": 4
+   },
+   "closedHat": {
+    "sample": "closedHat.ogg",
+    "gain": 4
+   },
+   "openHat": {
+    "sample": "openHat.ogg",
+    "gain": 4
+   },
+   "lowTom": {
+    "sample": "lowTom.ogg",
+    "gain": 4
+   },
+   "midTom": {
+    "sample": "midTom.ogg",
+    "tune": 300,
+    "gain": 4
+   },
+   "highTom": {
+    "sample": "highTom.ogg",
+    "gain": 4
+   },
+   "crash": {
+    "sample": "crash.ogg",
+    "gain": 4
+   },
+   "ride": {
+    "sample": "ride.ogg",
+    "gain": 4
+   },
+   "rim": {
+    "sample": "rim.ogg",
+    "gain": 4
+   },
+   "pedalHat": {
+    "sample": "pedalHat.ogg",
+    "gain": 4
+   }
+  },
+  "program": 0
+ }
+}

@@ -1,0 +1,144 @@
+{
+ "name": "Pizzicato Strings",
+ "source": "VSCO 2 CE",
+ "category": "Strings",
+ "kind": "strings",
+ "instrument": "pluck",
+ "sources": [
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Cello%20Section/pizzT",
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Violin%20Section/Pizz"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "PizzicatoStrings C2.ogg",
+    "root": "C2",
+    "high": "D2",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings E2.ogg",
+    "root": "E2",
+    "low": "D#2",
+    "high": "F2",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings G2.ogg",
+    "root": "G2",
+    "low": "F#2",
+    "high": "A2",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings B2.ogg",
+    "root": "B2",
+    "low": "A#2",
+    "high": "C3",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings D3.ogg",
+    "root": "D3",
+    "low": "C#3",
+    "high": "D#3",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings F3.ogg",
+    "root": "F3",
+    "low": "E3",
+    "high": "F#3",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings G3.ogg",
+    "root": "G3",
+    "low": "G3",
+    "high": "A3",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings B3.ogg",
+    "root": "B3",
+    "low": "A#3",
+    "high": "C4",
+    "tune": 7,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings D4.ogg",
+    "root": "D4",
+    "low": "C#4",
+    "high": "E4",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings Fs4.ogg",
+    "root": "F#4",
+    "low": "F4",
+    "high": "G4",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings A4.ogg",
+    "root": "A4",
+    "low": "G#4",
+    "high": "A#4",
+    "tune": 8,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings C5.ogg",
+    "root": "C5",
+    "low": "B4",
+    "high": "D5",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings E5.ogg",
+    "root": "E5",
+    "low": "D#5",
+    "high": "F5",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings G5.ogg",
+    "root": "G5",
+    "low": "F#5",
+    "high": "A5",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings B5.ogg",
+    "root": "B5",
+    "low": "A#5",
+    "high": "C6",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "PizzicatoStrings D6.ogg",
+    "root": "D6",
+    "low": "C#6",
+    "gain": 4,
+    "release": 0.25
+   }
+  ],
+  "program": 45
+ }
+}

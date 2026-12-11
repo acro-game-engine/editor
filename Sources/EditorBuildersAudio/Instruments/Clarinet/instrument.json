@@ -1,0 +1,150 @@
+{
+ "name": "Clarinet",
+ "source": "VSCO 2 CE",
+ "category": "Woodwinds",
+ "kind": "woodwind",
+ "instrument": "softLead",
+ "sources": [
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Clarinet/susLong"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Clarinet D3.ogg",
+    "root": "D3",
+    "high": "D#3",
+    "tune": -3,
+    "loop": true,
+    "loopStart": 68278,
+    "loopEnd": 100411,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Clarinet F3.ogg",
+    "root": "F3",
+    "low": "E3",
+    "high": "G3",
+    "loop": true,
+    "loopStart": 26480,
+    "loopEnd": 73682,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Clarinet As3.ogg",
+    "root": "A#3",
+    "low": "G#3",
+    "high": "C4",
+    "loop": true,
+    "loopStart": 31753,
+    "loopEnd": 65796,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Clarinet D4.ogg",
+    "root": "D4",
+    "low": "C#4",
+    "high": "D#4",
+    "loop": true,
+    "loopStart": 41172,
+    "loopEnd": 77207,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Clarinet F4.ogg",
+    "root": "F4",
+    "low": "E4",
+    "high": "G4",
+    "tune": -6,
+    "loop": true,
+    "loopStart": 31850,
+    "loopEnd": 63576,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Clarinet As4.ogg",
+    "root": "A#4",
+    "low": "G#4",
+    "high": "C5",
+    "loop": true,
+    "loopStart": 34482,
+    "loopEnd": 65765,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Clarinet D5.ogg",
+    "root": "D5",
+    "low": "C#5",
+    "high": "D#5",
+    "loop": true,
+    "loopStart": 26465,
+    "loopEnd": 57884,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Clarinet F5.ogg",
+    "root": "F5",
+    "low": "E5",
+    "high": "G5",
+    "tune": -5,
+    "loop": true,
+    "loopStart": 51863,
+    "loopEnd": 83142,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Clarinet As5.ogg",
+    "root": "A#5",
+    "low": "G#5",
+    "high": "C6",
+    "tune": -4,
+    "loop": true,
+    "loopStart": 39693,
+    "loopEnd": 92117,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Clarinet D6.ogg",
+    "root": "D6",
+    "low": "C#6",
+    "high": "D#6",
+    "tune": -6,
+    "loop": true,
+    "loopStart": 31772,
+    "loopEnd": 79700,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Clarinet F6.ogg",
+    "root": "F6",
+    "low": "E6",
+    "loop": true,
+    "loopStart": 31758,
+    "loopEnd": 71271,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   }
+  ],
+  "program": 71
+ }
+}

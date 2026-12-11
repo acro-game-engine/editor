@@ -1,0 +1,187 @@
+{
+ "name": "Electric Bass",
+ "source": "Karoryfer Swagbass",
+ "category": "Guitars & Bass",
+ "kind": "bass",
+ "instrument": "bass",
+ "sources": [
+  "https://github.com/sfzinstruments/karoryfer.swagbass/tree/9d10fcae71af1975988ddecd5af1c95d372c7355/notes"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "ElectricBass A0 v1.ogg",
+    "root": "A0",
+    "high": "A#0",
+    "velocityHigh": 84,
+    "tune": -19,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass C1 v1.ogg",
+    "root": "C1",
+    "low": "B0",
+    "high": "D#1",
+    "velocityHigh": 84,
+    "tune": -12,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass G1 v1.ogg",
+    "root": "G1",
+    "low": "E1",
+    "high": "A1",
+    "velocityHigh": 84,
+    "tune": -6,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass C2 v1.ogg",
+    "root": "C2",
+    "low": "A#1",
+    "high": "E2",
+    "velocityHigh": 84,
+    "tune": -5,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass A2 v1.ogg",
+    "root": "A2",
+    "low": "F2",
+    "high": "A#2",
+    "velocityHigh": 84,
+    "tune": -3,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass C3 v1.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "E3",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass A3 v1.ogg",
+    "root": "A3",
+    "low": "F3",
+    "high": "A#3",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass C4 v1.ogg",
+    "root": "C4",
+    "low": "B3",
+    "high": "E4",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass A4 v1.ogg",
+    "root": "A4",
+    "low": "F4",
+    "velocityHigh": 84,
+    "tune": -3,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass A0 v2.ogg",
+    "root": "A0",
+    "high": "A#0",
+    "velocityLow": 85,
+    "tune": -34,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass C1 v2.ogg",
+    "root": "C1",
+    "low": "B0",
+    "high": "D#1",
+    "velocityLow": 85,
+    "tune": -17,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass G1 v2.ogg",
+    "root": "G1",
+    "low": "E1",
+    "high": "A1",
+    "velocityLow": 85,
+    "tune": -14,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass C2 v2.ogg",
+    "root": "C2",
+    "low": "A#1",
+    "high": "E2",
+    "velocityLow": 85,
+    "tune": -7,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass A2 v2.ogg",
+    "root": "A2",
+    "low": "F2",
+    "high": "A#2",
+    "velocityLow": 85,
+    "tune": -7,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass C3 v2.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "E3",
+    "velocityLow": 85,
+    "tune": -4,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass A3 v2.ogg",
+    "root": "A3",
+    "low": "F3",
+    "high": "A#3",
+    "velocityLow": 85,
+    "tune": -5,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass C4 v2.ogg",
+    "root": "C4",
+    "low": "B3",
+    "high": "E4",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.15
+   },
+   {
+    "sample": "ElectricBass A4 v2.ogg",
+    "root": "A4",
+    "low": "F4",
+    "velocityLow": 85,
+    "tune": -4,
+    "gain": 4,
+    "release": 0.15
+   }
+  ],
+  "program": 33
+ }
+}

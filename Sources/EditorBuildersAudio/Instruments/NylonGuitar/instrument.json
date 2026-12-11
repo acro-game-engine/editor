@@ -1,0 +1,171 @@
+{
+ "name": "Nylon Guitar",
+ "source": "FreePats Spanish Classical Guitar",
+ "category": "Guitars & Bass",
+ "kind": "plucked",
+ "instrument": "pluck",
+ "sources": [
+  "https://github.com/freepats/spanish-classical-guitar/tree/6f4eb1b092acc88f5448cea1a0001bd07b971af8/samples"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "NylonGuitar G1.ogg",
+    "root": "G1",
+    "high": "G#1",
+    "tune": -9,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar As1.ogg",
+    "root": "A#1",
+    "low": "A1",
+    "high": "B1",
+    "tune": -7,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar Cs2.ogg",
+    "root": "C#2",
+    "low": "C2",
+    "high": "D2",
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar E2.ogg",
+    "root": "E2",
+    "low": "D#2",
+    "high": "F2",
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar G2.ogg",
+    "root": "G2",
+    "low": "F#2",
+    "high": "A2",
+    "tune": -9,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar B2.ogg",
+    "root": "B2",
+    "low": "A#2",
+    "high": "C3",
+    "tune": -8,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar D3.ogg",
+    "root": "D3",
+    "low": "C#3",
+    "high": "D#3",
+    "tune": -5,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar F3.ogg",
+    "root": "F3",
+    "low": "E3",
+    "high": "F#3",
+    "tune": -4,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar Gs3.ogg",
+    "root": "G#3",
+    "low": "G3",
+    "high": "A3",
+    "tune": -8,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar B3.ogg",
+    "root": "B3",
+    "low": "A#3",
+    "high": "C4",
+    "tune": -13,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar D4.ogg",
+    "root": "D4",
+    "low": "C#4",
+    "high": "D#4",
+    "tune": -8,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar F4.ogg",
+    "root": "F4",
+    "low": "E4",
+    "high": "G4",
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar A4.ogg",
+    "root": "A4",
+    "low": "G#4",
+    "high": "A#4",
+    "tune": -3,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar C5.ogg",
+    "root": "C5",
+    "low": "B4",
+    "high": "C#5",
+    "tune": -10,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar Ds5.ogg",
+    "root": "D#5",
+    "low": "D5",
+    "high": "E5",
+    "tune": -4,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar Fs5.ogg",
+    "root": "F#5",
+    "low": "F5",
+    "high": "G5",
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar A5.ogg",
+    "root": "A5",
+    "low": "G#5",
+    "high": "A#5",
+    "tune": -9,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "NylonGuitar C6.ogg",
+    "root": "C6",
+    "low": "B5",
+    "tune": -6,
+    "gain": 4,
+    "release": 0.3
+   }
+  ],
+  "program": 24
+ }
+}

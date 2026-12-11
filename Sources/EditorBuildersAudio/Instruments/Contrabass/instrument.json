@@ -1,0 +1,122 @@
+{
+ "name": "Contrabass",
+ "source": "VSCO 2 CE",
+ "category": "Strings",
+ "kind": "strings",
+ "instrument": "bass",
+ "sources": [
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Solo%20Contrabass/SusVib"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Contrabass Fs1.ogg",
+    "root": "F#1",
+    "high": "G#1",
+    "loop": true,
+    "loopStart": 44128,
+    "loopEnd": 86068,
+    "gain": 4,
+    "attack": 0.04,
+    "release": 0.35
+   },
+   {
+    "sample": "Contrabass As1.ogg",
+    "root": "A#1",
+    "low": "A1",
+    "high": "C2",
+    "loop": true,
+    "loopStart": 53378,
+    "loopEnd": 103320,
+    "gain": 4,
+    "attack": 0.04,
+    "release": 0.35
+   },
+   {
+    "sample": "Contrabass D2.ogg",
+    "root": "D2",
+    "low": "C#2",
+    "high": "E2",
+    "loop": true,
+    "loopStart": 34059,
+    "loopEnd": 100124,
+    "gain": 4,
+    "attack": 0.04,
+    "release": 0.35
+   },
+   {
+    "sample": "Contrabass Fs2.ogg",
+    "root": "F#2",
+    "low": "F2",
+    "high": "G2",
+    "loop": true,
+    "loopStart": 44313,
+    "loopEnd": 85781,
+    "gain": 4,
+    "attack": 0.04,
+    "release": 0.35
+   },
+   {
+    "sample": "Contrabass A2.ogg",
+    "root": "A2",
+    "low": "G#2",
+    "high": "B2",
+    "loop": true,
+    "loopStart": 31655,
+    "loopEnd": 76127,
+    "gain": 4,
+    "attack": 0.04,
+    "release": 0.35
+   },
+   {
+    "sample": "Contrabass Cs3.ogg",
+    "root": "C#3",
+    "low": "C3",
+    "high": "D3",
+    "loop": true,
+    "loopStart": 26629,
+    "loopEnd": 68974,
+    "gain": 4,
+    "attack": 0.04,
+    "release": 0.35
+   },
+   {
+    "sample": "Contrabass E3.ogg",
+    "root": "E3",
+    "low": "D#3",
+    "high": "F#3",
+    "loop": true,
+    "loopStart": 39072,
+    "loopEnd": 85903,
+    "gain": 4,
+    "attack": 0.04,
+    "release": 0.35
+   },
+   {
+    "sample": "Contrabass Gs3.ogg",
+    "root": "G#3",
+    "low": "G3",
+    "high": "A3",
+    "tune": -3,
+    "loop": true,
+    "loopStart": 47728,
+    "loopEnd": 87465,
+    "gain": 4,
+    "attack": 0.04,
+    "release": 0.35
+   },
+   {
+    "sample": "Contrabass B3.ogg",
+    "root": "B3",
+    "low": "A#3",
+    "loop": true,
+    "loopStart": 26466,
+    "loopEnd": 67712,
+    "gain": 4,
+    "attack": 0.04,
+    "release": 0.35
+   }
+  ],
+  "program": 43
+ }
+}

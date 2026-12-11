@@ -1,0 +1,97 @@
+{
+ "name": "Upright Bass",
+ "source": "VSCO 2 CE",
+ "category": "Strings",
+ "kind": "bass",
+ "instrument": "bass",
+ "sources": [
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Solo%20Contrabass/Pizz"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "UprightBass E1.ogg",
+    "root": "E1",
+    "high": "F1",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "UprightBass G1.ogg",
+    "root": "G1",
+    "low": "F#1",
+    "high": "G#1",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "UprightBass As1.ogg",
+    "root": "A#1",
+    "low": "A1",
+    "high": "C2",
+    "tune": -7,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "UprightBass D2.ogg",
+    "root": "D2",
+    "low": "C#2",
+    "high": "E2",
+    "tune": -16,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "UprightBass Fs2.ogg",
+    "root": "F#2",
+    "low": "F2",
+    "high": "G2",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "UprightBass A2.ogg",
+    "root": "A2",
+    "low": "G#2",
+    "high": "B2",
+    "tune": -9,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "UprightBass Cs3.ogg",
+    "root": "C#3",
+    "low": "C3",
+    "high": "D3",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "UprightBass E3.ogg",
+    "root": "E3",
+    "low": "D#3",
+    "high": "F#3",
+    "tune": 3,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "UprightBass Gs3.ogg",
+    "root": "G#3",
+    "low": "G3",
+    "high": "A3",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "UprightBass B3.ogg",
+    "root": "B3",
+    "low": "A#3",
+    "gain": 4,
+    "release": 0.25
+   }
+  ],
+  "program": 32
+ }
+}

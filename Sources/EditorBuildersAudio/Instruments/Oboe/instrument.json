@@ -1,0 +1,123 @@
+{
+ "name": "Oboe",
+ "source": "VSCO 2 CE",
+ "category": "Woodwinds",
+ "kind": "woodwind",
+ "instrument": "softLead",
+ "sources": [
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Oboe/Sus"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Oboe As3.ogg",
+    "root": "A#3",
+    "high": "C4",
+    "loop": true,
+    "loopStart": 58090,
+    "loopEnd": 91324,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Oboe D4.ogg",
+    "root": "D4",
+    "low": "C#4",
+    "high": "D#4",
+    "loop": true,
+    "loopStart": 35911,
+    "loopEnd": 67247,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Oboe F4.ogg",
+    "root": "F4",
+    "low": "E4",
+    "high": "G4",
+    "tune": -3,
+    "loop": true,
+    "loopStart": 41290,
+    "loopEnd": 74445,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Oboe As4.ogg",
+    "root": "A#4",
+    "low": "G#4",
+    "high": "C5",
+    "loop": true,
+    "loopStart": 34034,
+    "loopEnd": 67384,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Oboe D5.ogg",
+    "root": "D5",
+    "low": "C#5",
+    "high": "D#5",
+    "loop": true,
+    "loopStart": 37813,
+    "loopEnd": 74857,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Oboe F5.ogg",
+    "root": "F5",
+    "low": "E5",
+    "high": "G5",
+    "tune": -4,
+    "loop": true,
+    "loopStart": 26479,
+    "loopEnd": 59129,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Oboe As5.ogg",
+    "root": "A#5",
+    "low": "G#5",
+    "high": "C6",
+    "loop": true,
+    "loopStart": 39705,
+    "loopEnd": 84906,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Oboe D6.ogg",
+    "root": "D6",
+    "low": "C#6",
+    "high": "D#6",
+    "loop": true,
+    "loopStart": 37825,
+    "loopEnd": 69502,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   },
+   {
+    "sample": "Oboe F6.ogg",
+    "root": "F6",
+    "low": "E6",
+    "loop": true,
+    "loopStart": 26467,
+    "loopEnd": 61928,
+    "gain": 4,
+    "attack": 0.015,
+    "release": 0.25
+   }
+  ],
+  "program": 68
+ }
+}

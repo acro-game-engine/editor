@@ -1,0 +1,133 @@
+{
+ "name": "Choir Aahs",
+ "source": "Karoryfer Hadzi-Fia vowel",
+ "category": "Choir",
+ "kind": "choir",
+ "instrument": "pad",
+ "sources": [
+  "https://github.com/sfzinstruments/legato_vocal_tutorial/tree/fac6461ee4c7f498b23246eced644616fa58d2ec/Samples/vowel_sustain/a"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "ChoirAahs C2.ogg",
+    "root": "C2",
+    "high": "C#2",
+    "loop": true,
+    "loopStart": 30921,
+    "loopEnd": 91818,
+    "gain": 4,
+    "attack": 0.08,
+    "release": 0.5
+   },
+   {
+    "sample": "ChoirAahs Ds2.ogg",
+    "root": "D#2",
+    "low": "D2",
+    "high": "E2",
+    "loop": true,
+    "loopStart": 34659,
+    "loopEnd": 79858,
+    "gain": 4,
+    "attack": 0.08,
+    "release": 0.5
+   },
+   {
+    "sample": "ChoirAahs Fs2.ogg",
+    "root": "F#2",
+    "low": "F2",
+    "high": "G2",
+    "loop": true,
+    "loopStart": 38431,
+    "loopEnd": 84338,
+    "gain": 4,
+    "attack": 0.08,
+    "release": 0.5
+   },
+   {
+    "sample": "ChoirAahs A2.ogg",
+    "root": "A2",
+    "low": "G#2",
+    "high": "A#2",
+    "loop": true,
+    "loopStart": 42241,
+    "loopEnd": 86587,
+    "gain": 4,
+    "attack": 0.08,
+    "release": 0.5
+   },
+   {
+    "sample": "ChoirAahs C3.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "C#3",
+    "loop": true,
+    "loopStart": 38490,
+    "loopEnd": 85531,
+    "gain": 4,
+    "attack": 0.08,
+    "release": 0.5
+   },
+   {
+    "sample": "ChoirAahs Ds3.ogg",
+    "root": "D#3",
+    "low": "D3",
+    "high": "E3",
+    "loop": true,
+    "loopStart": 38493,
+    "loopEnd": 89884,
+    "gain": 4,
+    "attack": 0.08,
+    "release": 0.5
+   },
+   {
+    "sample": "ChoirAahs Fs3.ogg",
+    "root": "F#3",
+    "low": "F3",
+    "high": "G3",
+    "loop": true,
+    "loopStart": 36603,
+    "loopEnd": 94542,
+    "gain": 4,
+    "attack": 0.08,
+    "release": 0.5
+   },
+   {
+    "sample": "ChoirAahs A3.ogg",
+    "root": "A3",
+    "low": "G#3",
+    "high": "A#3",
+    "loop": true,
+    "loopStart": 34702,
+    "loopEnd": 80865,
+    "gain": 4,
+    "attack": 0.08,
+    "release": 0.5
+   },
+   {
+    "sample": "ChoirAahs C4.ogg",
+    "root": "C4",
+    "low": "B3",
+    "high": "C#4",
+    "loop": true,
+    "loopStart": 38474,
+    "loopEnd": 83286,
+    "gain": 4,
+    "attack": 0.08,
+    "release": 0.5
+   },
+   {
+    "sample": "ChoirAahs Ds4.ogg",
+    "root": "D#4",
+    "low": "D4",
+    "loop": true,
+    "loopStart": 44139,
+    "loopEnd": 114171,
+    "gain": 4,
+    "attack": 0.08,
+    "release": 0.5
+   }
+  ],
+  "program": 52
+ }
+}

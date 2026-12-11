@@ -1,0 +1,179 @@
+{
+ "name": "Acoustic Guitar",
+ "source": "Karoryfer Shinyguitar",
+ "category": "Guitars & Bass",
+ "kind": "plucked",
+ "instrument": "pluck",
+ "sources": [
+  "https://github.com/sfzinstruments/karoryfer.shinyguitar/tree/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "AcousticGuitar E2 v1.ogg",
+    "root": "E2",
+    "high": "F#2",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar A2 v1.ogg",
+    "root": "A2",
+    "low": "G2",
+    "high": "A#2",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar C3 v1.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "E3",
+    "velocityHigh": 84,
+    "tune": 7,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar A3 v1.ogg",
+    "root": "A3",
+    "low": "F3",
+    "high": "A#3",
+    "velocityHigh": 84,
+    "tune": 3,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar C4 v1.ogg",
+    "root": "C4",
+    "low": "B3",
+    "high": "E4",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar A4 v1.ogg",
+    "root": "A4",
+    "low": "F4",
+    "high": "A#4",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar C5 v1.ogg",
+    "root": "C5",
+    "low": "B4",
+    "high": "E5",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar A5 v1.ogg",
+    "root": "A5",
+    "low": "F5",
+    "high": "A#5",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar C6 v1.ogg",
+    "root": "C6",
+    "low": "B5",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar E2 v2.ogg",
+    "root": "E2",
+    "high": "F#2",
+    "velocityLow": 85,
+    "tune": -6,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar A2 v2.ogg",
+    "root": "A2",
+    "low": "G2",
+    "high": "A#2",
+    "velocityLow": 85,
+    "tune": -4,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar C3 v2.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "E3",
+    "velocityLow": 85,
+    "tune": 4,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar A3 v2.ogg",
+    "root": "A3",
+    "low": "F3",
+    "high": "A#3",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar C4 v2.ogg",
+    "root": "C4",
+    "low": "B3",
+    "high": "E4",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar A4 v2.ogg",
+    "root": "A4",
+    "low": "F4",
+    "high": "A#4",
+    "velocityLow": 85,
+    "tune": -4,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar C5 v2.ogg",
+    "root": "C5",
+    "low": "B4",
+    "high": "E5",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar A5 v2.ogg",
+    "root": "A5",
+    "low": "F5",
+    "high": "A#5",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "AcousticGuitar C6 v2.ogg",
+    "root": "C6",
+    "low": "B5",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.3
+   }
+  ],
+  "program": 25
+ }
+}

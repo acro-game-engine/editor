@@ -1,0 +1,134 @@
+{
+ "name": "Harpsichord",
+ "source": "VCSL",
+ "category": "Keys",
+ "kind": "keys",
+ "instrument": "pluck",
+ "sources": [
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Harpsichord As1.ogg",
+    "root": "A#1",
+    "high": "C2",
+    "tune": -8,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Harpsichord D2.ogg",
+    "root": "D2",
+    "low": "C#2",
+    "high": "E2",
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Harpsichord Fs2.ogg",
+    "root": "F#2",
+    "low": "F2",
+    "high": "G#2",
+    "tune": -4,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Harpsichord As2.ogg",
+    "root": "A#2",
+    "low": "A2",
+    "high": "C3",
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Harpsichord D3.ogg",
+    "root": "D3",
+    "low": "C#3",
+    "high": "E3",
+    "tune": -8,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Harpsichord Fs3.ogg",
+    "root": "F#3",
+    "low": "F3",
+    "high": "G#3",
+    "tune": -3,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Harpsichord As3.ogg",
+    "root": "A#3",
+    "low": "A3",
+    "high": "C4",
+    "tune": -7,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Harpsichord D4.ogg",
+    "root": "D4",
+    "low": "C#4",
+    "high": "E4",
+    "tune": -5,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Harpsichord Fs4.ogg",
+    "root": "F#4",
+    "low": "F4",
+    "high": "G#4",
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Harpsichord As4.ogg",
+    "root": "A#4",
+    "low": "A4",
+    "high": "C5",
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Harpsichord D5.ogg",
+    "root": "D5",
+    "low": "C#5",
+    "high": "E5",
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Harpsichord Fs5.ogg",
+    "root": "F#5",
+    "low": "F5",
+    "high": "G#5",
+    "tune": 3,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Harpsichord As5.ogg",
+    "root": "A#5",
+    "low": "A5",
+    "high": "C6",
+    "tune": 5,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Harpsichord D6.ogg",
+    "root": "D6",
+    "low": "C#6",
+    "tune": -13,
+    "gain": 4,
+    "release": 0.3
+   }
+  ],
+  "program": 6
+ }
+}

@@ -1,0 +1,76 @@
+{
+ "name": "Kalimba",
+ "source": "VCSL",
+ "category": "World/FX",
+ "kind": "mallets",
+ "instrument": "pluck",
+ "sources": [
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Kenya"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Kalimba B3.ogg",
+    "root": "B3",
+    "high": "C#4",
+    "tune": 9,
+    "gain": 4,
+    "release": 0.5
+   },
+   {
+    "sample": "Kalimba Ds4.ogg",
+    "root": "D#4",
+    "low": "D4",
+    "high": "E4",
+    "tune": 4,
+    "gain": 4,
+    "release": 0.5
+   },
+   {
+    "sample": "Kalimba Fs4.ogg",
+    "root": "F#4",
+    "low": "F4",
+    "high": "G#4",
+    "tune": -3,
+    "gain": 4,
+    "release": 0.5
+   },
+   {
+    "sample": "Kalimba B4.ogg",
+    "root": "B4",
+    "low": "A4",
+    "high": "C#5",
+    "tune": -17,
+    "gain": 4,
+    "release": 0.5
+   },
+   {
+    "sample": "Kalimba Ds5.ogg",
+    "root": "D#5",
+    "low": "D5",
+    "high": "E5",
+    "tune": -28,
+    "gain": 4,
+    "release": 0.5
+   },
+   {
+    "sample": "Kalimba Fs5.ogg",
+    "root": "F#5",
+    "low": "F5",
+    "high": "G5",
+    "tune": -36,
+    "gain": 4,
+    "release": 0.5
+   },
+   {
+    "sample": "Kalimba A5.ogg",
+    "root": "A5",
+    "low": "G#5",
+    "tune": 37,
+    "gain": 4,
+    "release": 0.5
+   }
+  ],
+  "program": 108
+ }
+}

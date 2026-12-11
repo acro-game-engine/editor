@@ -1,0 +1,19 @@
+# SwiftPM and Xcode
+.build/
+.build-wasm/
+.swiftpm/
+/Packages/
+*.xcodeproj
+xcuserdata/
+DerivedData/
+# The engine is a path or a URL dependency depending on the checkout (Package.swift).
+Package.resolved
+.DS_Store
+.prompt
+logos/*
+Assets/*
+# Scripts/make-editor-app.sh and Scripts/package-release.* output
+/Build/
+# Test fixture projects' import caches and builds
+Tests/Fixtures/**/Library/
+Tests/Fixtures/**/Build/

@@ -1,0 +1,123 @@
+{
+ "name": "Harmonica",
+ "source": "VCSL",
+ "category": "Woodwinds",
+ "kind": "woodwind",
+ "instrument": "lead",
+ "sources": [
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Aerophones/Free%20Aerophones/Harmonica-Hohner-Special20-C/Sustains/Normal"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Harmonica C4.ogg",
+    "root": "C4",
+    "high": "D4",
+    "loop": true,
+    "loopStart": 44445,
+    "loopEnd": 69885,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Harmonica E4.ogg",
+    "root": "E4",
+    "low": "D#4",
+    "high": "G#4",
+    "loop": true,
+    "loopStart": 23313,
+    "loopEnd": 65711,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Harmonica C5.ogg",
+    "root": "C5",
+    "low": "A4",
+    "high": "D5",
+    "loop": true,
+    "loopStart": 21422,
+    "loopEnd": 43493,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Harmonica E5.ogg",
+    "root": "E5",
+    "low": "D#5",
+    "high": "F5",
+    "loop": true,
+    "loopStart": 25218,
+    "loopEnd": 47834,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Harmonica G5.ogg",
+    "root": "G5",
+    "low": "F#5",
+    "high": "A5",
+    "loop": true,
+    "loopStart": 25205,
+    "loopEnd": 49574,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Harmonica C6.ogg",
+    "root": "C6",
+    "low": "A#5",
+    "high": "D6",
+    "loop": true,
+    "loopStart": 72000,
+    "loopEnd": 94402,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Harmonica E6.ogg",
+    "root": "E6",
+    "low": "D#6",
+    "high": "F6",
+    "loop": true,
+    "loopStart": 30878,
+    "loopEnd": 53050,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Harmonica G6.ogg",
+    "root": "G6",
+    "low": "F#6",
+    "high": "A6",
+    "tune": -5,
+    "loop": true,
+    "loopStart": 23312,
+    "loopEnd": 50314,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Harmonica C7.ogg",
+    "root": "C7",
+    "low": "A#6",
+    "tune": -3,
+    "loop": true,
+    "loopStart": 28994,
+    "loopEnd": 51059,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   }
+  ],
+  "program": 22
+ }
+}

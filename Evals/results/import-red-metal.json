@@ -1,0 +1,114 @@
+{
+  "checks" : [
+    {
+      "description" : "every renderer of the model uses a red metal material",
+      "kind" : "material",
+      "outcome" : "pass"
+    },
+    {
+      "description" : "the scene is saved and uses the model",
+      "kind" : "file",
+      "outcome" : "pass"
+    },
+    {
+      "description" : "the import worked",
+      "kind" : "tool",
+      "outcome" : "pass"
+    }
+  ],
+  "id" : "import-red-metal",
+  "mode" : "headless",
+  "prompt" : "Import this .glb (Box.glb in the project folder), make its materials red metal, and save the scene.",
+  "steps" : [
+    {
+      "arguments" : {
+        "path" : "."
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 0,
+      "tool" : "project.new"
+    },
+    {
+      "arguments" : {
+        "confirm" : true,
+        "template" : "empty"
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 1,
+      "tool" : "scene.new"
+    },
+    {
+      "arguments" : {
+        "sources" : [
+          "Box.glb"
+        ]
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 0,
+      "tool" : "asset.import"
+    },
+    {
+      "arguments" : {
+        "path" : "Box.glb"
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 1,
+      "tool" : "asset.get"
+    },
+    {
+      "arguments" : {
+        "asset" : "0c83c8e79c62a221d31abf47532f305c"
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 2,
+      "tool" : "asset.extractMaterials"
+    },
+    {
+      "arguments" : {
+        "asset" : "a24841350b5a47910447344faaa0ac8f",
+        "material" : {
+          "baseColor" : [
+            0.8,
+            0.04,
+            0.03,
+            1
+          ],
+          "metallic" : 1,
+          "roughness" : 0.3
+        }
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 3,
+      "tool" : "material.set"
+    },
+    {
+      "arguments" : {
+        "asset" : "0c83c8e79c62a221d31abf47532f305c",
+        "position" : [
+          0,
+          0.5,
+          0
+        ]
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 4,
+      "tool" : "asset.instantiate"
+    },
+    {
+      "arguments" : {
+        "path" : "box.json"
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 5,
+      "tool" : "scene.saveAs"
+    }
+  ]
+}

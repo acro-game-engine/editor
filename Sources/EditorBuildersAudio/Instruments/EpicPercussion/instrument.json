@@ -1,0 +1,89 @@
+{
+ "name": "Epic Percussion",
+ "source": "VCSL + VSCO 2 CE",
+ "category": "Drums",
+ "kind": "drums",
+ "instrument": "drums",
+ "sources": [
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Clash%20Cymbals%201",
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Bass%20Drum%202",
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%201",
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Percussion/Timpani"
+ ],
+ "samples": {
+  "drums": {
+   "kick": {
+    "sample": "kick v2.ogg",
+    "velocityLow": 100,
+    "gain": 4,
+    "layers": [
+     {
+      "sample": "kick v1.ogg",
+      "velocityHigh": 99,
+      "gain": 4
+     }
+    ]
+   },
+   "snare": {
+    "sample": "snare 1.ogg",
+    "roundRobin": [
+     "snare 2.ogg"
+    ],
+    "gain": 4
+   },
+   "lowTom": {
+    "sample": "lowTom 1.ogg",
+    "roundRobin": [
+     "lowTom 2.ogg"
+    ],
+    "gain": 4
+   },
+   "midTom": {
+    "sample": "midTom 1.ogg",
+    "roundRobin": [
+     "midTom 2.ogg"
+    ],
+    "gain": 4
+   },
+   "highTom": {
+    "sample": "highTom 1.ogg",
+    "roundRobin": [
+     "highTom 2.ogg"
+    ],
+    "gain": 4
+   },
+   "crash": {
+    "sample": "crash 1.ogg",
+    "roundRobin": [
+     "crash 2.ogg"
+    ],
+    "gain": 4
+   },
+   "closedHat": {
+    "sample": "closedHat.ogg",
+    "gain": 4
+   },
+   "pedalHat": {
+    "sample": "pedalHat.ogg",
+    "gain": 4
+   },
+   "openHat": {
+    "sample": "openHat.ogg",
+    "gain": 4
+   },
+   "ride": {
+    "sample": "ride.ogg",
+    "gain": 4
+   },
+   "rim": {
+    "sample": "rim.ogg",
+    "gain": 4
+   },
+   "clap": {
+    "sample": "clap.ogg",
+    "gain": 4
+   }
+  },
+  "program": 48
+ }
+}

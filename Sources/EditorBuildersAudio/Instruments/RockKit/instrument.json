@@ -1,0 +1,154 @@
+{
+ "name": "Rock Kit",
+ "source": "Virtuosity Drums",
+ "category": "Drums",
+ "kind": "drums",
+ "instrument": "drums",
+ "sources": [
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/kickmic/kick",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/hh",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/htom",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/ltom",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/crash",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/hh",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/htom",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/ltom",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/ride",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/snare",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/crash",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/htom",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/kick",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/ltom",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/ride",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/snare",
+  "https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/snaremic/snare"
+ ],
+ "samples": {
+  "drums": {
+   "kick": {
+    "sample": "kick v2 1.ogg",
+    "velocityLow": 90,
+    "roundRobin": [
+     "kick v2 2.ogg",
+     "kick v2 3.ogg"
+    ],
+    "gain": 4,
+    "layers": [
+     {
+      "sample": "kick v1 1.ogg",
+      "velocityHigh": 89,
+      "roundRobin": [
+       "kick v1 2.ogg",
+       "kick v1 3.ogg"
+      ],
+      "gain": 4
+     }
+    ]
+   },
+   "snare": {
+    "sample": "snare v2 1.ogg",
+    "velocityLow": 70,
+    "roundRobin": [
+     "snare v2 2.ogg",
+     "snare v2 3.ogg"
+    ],
+    "gain": 4,
+    "layers": [
+     {
+      "sample": "snare v1 1.ogg",
+      "velocityHigh": 69,
+      "roundRobin": [
+       "snare v1 2.ogg",
+       "snare v1 3.ogg"
+      ],
+      "gain": 4
+     }
+    ]
+   },
+   "rim": {
+    "sample": "rim 1.ogg",
+    "roundRobin": [
+     "rim 2.ogg",
+     "rim 3.ogg"
+    ],
+    "gain": 4
+   },
+   "closedHat": {
+    "sample": "closedHat v2 1.ogg",
+    "velocityLow": 64,
+    "roundRobin": [
+     "closedHat v2 2.ogg",
+     "closedHat v2 3.ogg"
+    ],
+    "gain": 4,
+    "layers": [
+     {
+      "sample": "closedHat v1 1.ogg",
+      "velocityHigh": 63,
+      "roundRobin": [
+       "closedHat v1 2.ogg",
+       "closedHat v1 3.ogg"
+      ],
+      "gain": 4
+     }
+    ]
+   },
+   "pedalHat": {
+    "sample": "pedalHat 1.ogg",
+    "roundRobin": [
+     "pedalHat 2.ogg"
+    ],
+    "gain": 4
+   },
+   "openHat": {
+    "sample": "openHat 1.ogg",
+    "roundRobin": [
+     "openHat 2.ogg"
+    ],
+    "gain": 4
+   },
+   "lowTom": {
+    "sample": "lowTom 1.ogg",
+    "roundRobin": [
+     "lowTom 2.ogg"
+    ],
+    "gain": 4
+   },
+   "midTom": {
+    "sample": "midTom 1.ogg",
+    "roundRobin": [
+     "midTom 2.ogg"
+    ],
+    "tune": -250,
+    "gain": 4
+   },
+   "highTom": {
+    "sample": "highTom 1.ogg",
+    "roundRobin": [
+     "highTom 2.ogg"
+    ],
+    "gain": 4
+   },
+   "crash": {
+    "sample": "crash 1.ogg",
+    "roundRobin": [
+     "crash 2.ogg"
+    ],
+    "gain": 4
+   },
+   "ride": {
+    "sample": "ride 1.ogg",
+    "roundRobin": [
+     "ride 2.ogg",
+     "ride 3.ogg"
+    ],
+    "gain": 4
+   },
+   "clap": {
+    "sample": "clap.ogg",
+    "gain": 4
+   }
+  },
+  "program": 0
+ }
+}

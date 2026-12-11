@@ -1,0 +1,171 @@
+{
+ "name": "Brass Section",
+ "source": "VSCO 2 CE",
+ "category": "Brass",
+ "kind": "brass",
+ "instrument": "strings",
+ "sources": [
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus",
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/Tenor%20Trombone/sus",
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/Trumpet/sus"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "BrassSection E2.ogg",
+    "root": "E2",
+    "high": "F2",
+    "loop": true,
+    "loopStart": 34094,
+    "loopEnd": 83873,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.35
+   },
+   {
+    "sample": "BrassSection G2.ogg",
+    "root": "G2",
+    "low": "F#2",
+    "high": "G#2",
+    "loop": true,
+    "loopStart": 37895,
+    "loopEnd": 76162,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.35
+   },
+   {
+    "sample": "BrassSection As2.ogg",
+    "root": "A#2",
+    "low": "A2",
+    "high": "B2",
+    "loop": true,
+    "loopStart": 32230,
+    "loopEnd": 89387,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.35
+   },
+   {
+    "sample": "BrassSection Cs3.ogg",
+    "root": "C#3",
+    "low": "C3",
+    "high": "D3",
+    "loop": true,
+    "loopStart": 41604,
+    "loopEnd": 76915,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.35
+   },
+   {
+    "sample": "BrassSection E3.ogg",
+    "root": "E3",
+    "low": "D#3",
+    "high": "F3",
+    "loop": true,
+    "loopStart": 26522,
+    "loopEnd": 78819,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.35
+   },
+   {
+    "sample": "BrassSection G3.ogg",
+    "root": "G3",
+    "low": "F#3",
+    "high": "G#3",
+    "loop": true,
+    "loopStart": 35913,
+    "loopEnd": 93064,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.35
+   },
+   {
+    "sample": "BrassSection As3.ogg",
+    "root": "A#3",
+    "low": "A3",
+    "high": "B3",
+    "loop": true,
+    "loopStart": 28377,
+    "loopEnd": 63745,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.35
+   },
+   {
+    "sample": "BrassSection Cs4.ogg",
+    "root": "C#4",
+    "low": "C4",
+    "high": "D4",
+    "loop": true,
+    "loopStart": 26481,
+    "loopEnd": 61800,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.35
+   },
+   {
+    "sample": "BrassSection E4.ogg",
+    "root": "E4",
+    "low": "D#4",
+    "high": "F4",
+    "loop": true,
+    "loopStart": 38659,
+    "loopEnd": 78249,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.35
+   },
+   {
+    "sample": "BrassSection G4.ogg",
+    "root": "G4",
+    "low": "F#4",
+    "high": "G#4",
+    "loop": true,
+    "loopStart": 28388,
+    "loopEnd": 66183,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.35
+   },
+   {
+    "sample": "BrassSection As4.ogg",
+    "root": "A#4",
+    "low": "A4",
+    "high": "B4",
+    "loop": true,
+    "loopStart": 28365,
+    "loopEnd": 83483,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.35
+   },
+   {
+    "sample": "BrassSection Cs5.ogg",
+    "root": "C#5",
+    "low": "C5",
+    "high": "D5",
+    "loop": true,
+    "loopStart": 35919,
+    "loopEnd": 80627,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.35
+   },
+   {
+    "sample": "BrassSection E5.ogg",
+    "root": "E5",
+    "low": "D#5",
+    "loop": true,
+    "loopStart": 28364,
+    "loopEnd": 75769,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.35
+   }
+  ],
+  "program": 61
+ }
+}

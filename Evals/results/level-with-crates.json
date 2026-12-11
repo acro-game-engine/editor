@@ -1,0 +1,263 @@
+{
+  "checks" : [
+    {
+      "description" : "a floor",
+      "kind" : "count",
+      "outcome" : "pass"
+    },
+    {
+      "description" : "three crates: cubes with a material file",
+      "kind" : "entities",
+      "outcome" : "pass"
+    },
+    {
+      "description" : "the crates' material has a texture",
+      "kind" : "material",
+      "outcome" : "pass"
+    },
+    {
+      "description" : "a light",
+      "kind" : "count",
+      "outcome" : "pass"
+    },
+    {
+      "description" : "the sun is aimed down at the crates (rotated about X), not left at its default",
+      "kind" : "entities",
+      "outcome" : "pass"
+    },
+    {
+      "description" : "a camera",
+      "kind" : "count",
+      "outcome" : "pass"
+    },
+    {
+      "description" : "nothing is missing",
+      "kind" : "tool",
+      "outcome" : "pass"
+    },
+    {
+      "description" : "the build is one AI undo step",
+      "kind" : "undo",
+      "outcome" : "pass"
+    },
+    {
+      "description" : "the game camera sees three crates on a lit floor (graded by eye)",
+      "kind" : "screenshot",
+      "outcome" : "skipped (needs a window)"
+    }
+  ],
+  "id" : "level-with-crates",
+  "mode" : "headless",
+  "prompt" : "Make a small level with a floor, three lit textured crates and a camera. Use the texture crate.png in the project.",
+  "steps" : [
+    {
+      "arguments" : {
+        "path" : "."
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 0,
+      "tool" : "project.new"
+    },
+    {
+      "arguments" : {
+        "confirm" : true,
+        "template" : "empty"
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 1,
+      "tool" : "scene.new"
+    },
+    {
+      "arguments" : {
+        "folder" : "",
+        "sources" : [
+          "crate.png"
+        ]
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 0,
+      "tool" : "asset.import"
+    },
+    {
+      "arguments" : {
+        "path" : "crate.png"
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 1,
+      "tool" : "asset.get"
+    },
+    {
+      "arguments" : {
+        "calls" : [
+          {
+            "arguments" : {
+              "material" : {
+                "roughness" : 0.8,
+                "shading" : "pbr",
+                "texture" : "asset:e12e98e68fe5207e6ef73a4dce91522e#texture"
+              },
+              "name" : "Crate"
+            },
+            "command" : "asset.newMaterial"
+          },
+          {
+            "arguments" : {
+              "name" : "Floor",
+              "position" : [
+                0,
+                0,
+                0
+              ],
+              "template" : "plane"
+            },
+            "command" : "entity.create"
+          },
+          {
+            "arguments" : {
+              "name" : "Crate 1",
+              "position" : [
+                -1.5,
+                0.5,
+                0
+              ],
+              "template" : "cube"
+            },
+            "command" : "entity.create"
+          },
+          {
+            "arguments" : {
+              "name" : "Crate 2",
+              "position" : [
+                0,
+                0.5,
+                0.5
+              ],
+              "template" : "cube"
+            },
+            "command" : "entity.create"
+          },
+          {
+            "arguments" : {
+              "name" : "Crate 3",
+              "position" : [
+                1.4,
+                0.5,
+                -0.4
+              ],
+              "template" : "cube"
+            },
+            "command" : "entity.create"
+          },
+          {
+            "arguments" : {
+              "asset" : "asset:{$0.asset}",
+              "entity" : "$2.entity",
+              "kind" : "material"
+            },
+            "command" : "asset.assign"
+          },
+          {
+            "arguments" : {
+              "asset" : "asset:{$0.asset}",
+              "entity" : "$3.entity",
+              "kind" : "material"
+            },
+            "command" : "asset.assign"
+          },
+          {
+            "arguments" : {
+              "asset" : "asset:{$0.asset}",
+              "entity" : "$4.entity",
+              "kind" : "material"
+            },
+            "command" : "asset.assign"
+          },
+          {
+            "arguments" : {
+              "name" : "Sun",
+              "position" : [
+                3,
+                6,
+                4
+              ],
+              "template" : "empty"
+            },
+            "command" : "entity.create"
+          },
+          {
+            "arguments" : {
+              "component" : "DirectionalLight",
+              "entity" : "$8.entity"
+            },
+            "command" : "component.add"
+          },
+          {
+            "arguments" : {
+              "entity" : "$8.entity",
+              "target" : [
+                0,
+                0,
+                0
+              ]
+            },
+            "command" : "transform.lookAt"
+          },
+          {
+            "arguments" : {
+              "name" : "Camera",
+              "position" : [
+                0,
+                3,
+                7
+              ],
+              "template" : "empty"
+            },
+            "command" : "entity.create"
+          },
+          {
+            "arguments" : {
+              "component" : "Camera",
+              "entity" : "$11.entity"
+            },
+            "command" : "component.add"
+          },
+          {
+            "arguments" : {
+              "entity" : "$11.entity",
+              "target" : [
+                0,
+                0.5,
+                0
+              ]
+            },
+            "command" : "transform.lookAt"
+          }
+        ],
+        "label" : "Build the level"
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 2,
+      "tool" : "edit.batch"
+    },
+    {
+      "arguments" : {
+
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 3,
+      "tool" : "diagnostics.get"
+    },
+    {
+      "outcome" : "skipped (needs a window)",
+      "phase" : "transcript",
+      "step" : 4,
+      "tool" : "view.screenshot"
+    }
+  ]
+}

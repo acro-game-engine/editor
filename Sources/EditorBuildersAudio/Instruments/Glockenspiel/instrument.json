@@ -1,0 +1,67 @@
+{
+ "name": "Glockenspiel",
+ "source": "VSCO 2 CE",
+ "category": "Percussion",
+ "kind": "mallets",
+ "instrument": "bell",
+ "sources": [
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Percussion/Glock"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Glockenspiel G5.ogg",
+    "root": "G5",
+    "high": "A5",
+    "tune": -8,
+    "gain": 4,
+    "release": 0.8
+   },
+   {
+    "sample": "Glockenspiel C6.ogg",
+    "root": "C6",
+    "low": "A#5",
+    "high": "D#6",
+    "tune": -12,
+    "gain": 4,
+    "release": 0.8
+   },
+   {
+    "sample": "Glockenspiel G6.ogg",
+    "root": "G6",
+    "low": "E6",
+    "high": "A6",
+    "tune": -12,
+    "gain": 4,
+    "release": 0.8
+   },
+   {
+    "sample": "Glockenspiel C7.ogg",
+    "root": "C7",
+    "low": "A#6",
+    "high": "D#7",
+    "tune": -15,
+    "gain": 4,
+    "release": 0.8
+   },
+   {
+    "sample": "Glockenspiel G7.ogg",
+    "root": "G7",
+    "low": "E7",
+    "high": "A7",
+    "tune": -16,
+    "gain": 4,
+    "release": 0.8
+   },
+   {
+    "sample": "Glockenspiel C8.ogg",
+    "root": "C8",
+    "low": "A#7",
+    "tune": -24,
+    "gain": 4,
+    "release": 0.8
+   }
+  ],
+  "program": 9
+ }
+}

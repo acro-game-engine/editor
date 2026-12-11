@@ -1,0 +1,85 @@
+{
+ "name": "Steel Drum",
+ "source": "jSteelDrum",
+ "category": "World/FX",
+ "kind": "mallets",
+ "instrument": "bell",
+ "sources": [
+  "https://github.com/sfzinstruments/jlearman.SteelDrum/tree/dc15a36ad69a43b0d240fcbd0cc78fbc61b2b47e/flac"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "SteelDrum C4.ogg",
+    "root": "C4",
+    "high": "C#4",
+    "tune": -9,
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "SteelDrum Ds4.ogg",
+    "root": "D#4",
+    "low": "D4",
+    "high": "E4",
+    "tune": -14,
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "SteelDrum Fs4.ogg",
+    "root": "F#4",
+    "low": "F4",
+    "high": "G4",
+    "tune": 14,
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "SteelDrum A4.ogg",
+    "root": "A4",
+    "low": "G#4",
+    "high": "A#4",
+    "tune": -11,
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "SteelDrum C5.ogg",
+    "root": "C5",
+    "low": "B4",
+    "high": "C#5",
+    "tune": 13,
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "SteelDrum Ds5.ogg",
+    "root": "D#5",
+    "low": "D5",
+    "high": "E5",
+    "tune": -6,
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "SteelDrum Fs5.ogg",
+    "root": "F#5",
+    "low": "F5",
+    "high": "G5",
+    "tune": -17,
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "SteelDrum A5.ogg",
+    "root": "A5",
+    "low": "G#5",
+    "tune": 27,
+    "gain": 4,
+    "release": 0.4
+   }
+  ],
+  "program": 114
+ }
+}

@@ -1,0 +1,193 @@
+{
+ "name": "Trombone",
+ "source": "VSCO 2 CE",
+ "category": "Brass",
+ "kind": "brass",
+ "instrument": "softLead",
+ "sources": [
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/Tenor%20Trombone/sus"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Trombone As1 v1.ogg",
+    "root": "A#1",
+    "high": "B1",
+    "velocityHigh": 84,
+    "loop": true,
+    "loopStart": 32200,
+    "loopEnd": 63991,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   },
+   {
+    "sample": "Trombone Cs2 v1.ogg",
+    "root": "C#2",
+    "low": "C2",
+    "high": "D#2",
+    "velocityHigh": 84,
+    "loop": true,
+    "loopStart": 39780,
+    "loopEnd": 85599,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   },
+   {
+    "sample": "Trombone F2 v1.ogg",
+    "root": "F2",
+    "low": "E2",
+    "high": "G2",
+    "velocityHigh": 84,
+    "loop": true,
+    "loopStart": 26680,
+    "loopEnd": 83754,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   },
+   {
+    "sample": "Trombone As2 v1.ogg",
+    "root": "A#2",
+    "low": "G#2",
+    "high": "C3",
+    "velocityHigh": 84,
+    "loop": true,
+    "loopStart": 28423,
+    "loopEnd": 82158,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   },
+   {
+    "sample": "Trombone D3 v1.ogg",
+    "root": "D3",
+    "low": "C#3",
+    "high": "D#3",
+    "velocityHigh": 84,
+    "loop": true,
+    "loopStart": 36032,
+    "loopEnd": 75078,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   },
+   {
+    "sample": "Trombone F3 v1.ogg",
+    "root": "F3",
+    "low": "E3",
+    "high": "G#3",
+    "velocityHigh": 84,
+    "loop": true,
+    "loopStart": 39761,
+    "loopEnd": 75119,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   },
+   {
+    "sample": "Trombone C4 v1.ogg",
+    "root": "C4",
+    "low": "A3",
+    "high": "C#4",
+    "velocityHigh": 84,
+    "loop": true,
+    "loopStart": 39737,
+    "loopEnd": 96879,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   },
+   {
+    "sample": "Trombone Ds4 v1.ogg",
+    "root": "D#4",
+    "low": "D4",
+    "velocityHigh": 84,
+    "loop": true,
+    "loopStart": 26468,
+    "loopEnd": 64595,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   },
+   {
+    "sample": "Trombone F2 v2.ogg",
+    "root": "F2",
+    "high": "G2",
+    "velocityLow": 85,
+    "loop": true,
+    "loopStart": 39692,
+    "loopEnd": 84147,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   },
+   {
+    "sample": "Trombone As2 v2.ogg",
+    "root": "A#2",
+    "low": "G#2",
+    "high": "C3",
+    "velocityLow": 85,
+    "loop": true,
+    "loopStart": 45604,
+    "loopEnd": 84577,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   },
+   {
+    "sample": "Trombone D3 v2.ogg",
+    "root": "D3",
+    "low": "C#3",
+    "high": "D#3",
+    "velocityLow": 85,
+    "loop": true,
+    "loopStart": 32135,
+    "loopEnd": 73283,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   },
+   {
+    "sample": "Trombone F3 v2.ogg",
+    "root": "F3",
+    "low": "E3",
+    "high": "G#3",
+    "velocityLow": 85,
+    "loop": true,
+    "loopStart": 39638,
+    "loopEnd": 94698,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   },
+   {
+    "sample": "Trombone C4 v2.ogg",
+    "root": "C4",
+    "low": "A3",
+    "high": "C#4",
+    "velocityLow": 85,
+    "loop": true,
+    "loopStart": 73892,
+    "loopEnd": 106762,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   },
+   {
+    "sample": "Trombone Ds4 v2.ogg",
+    "root": "D#4",
+    "low": "D4",
+    "velocityLow": 85,
+    "loop": true,
+    "loopStart": 32144,
+    "loopEnd": 63043,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.3
+   }
+  ],
+  "program": 57
+ }
+}

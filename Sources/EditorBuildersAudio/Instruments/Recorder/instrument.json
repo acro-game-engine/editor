@@ -1,0 +1,103 @@
+{
+ "name": "Recorder",
+ "source": "VCSL",
+ "category": "Woodwinds",
+ "kind": "woodwind",
+ "instrument": "softLead",
+ "sources": [
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Aerophones/Edge-blown%20Aerophones/Baroque%20Alto%20Recorder/Sustain"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Recorder F4.ogg",
+    "root": "F4",
+    "high": "F#4",
+    "tune": -5,
+    "loop": true,
+    "loopStart": 37881,
+    "loopEnd": 93203,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Recorder Gs4.ogg",
+    "root": "G#4",
+    "low": "G4",
+    "high": "A#4",
+    "tune": -3,
+    "loop": true,
+    "loopStart": 32178,
+    "loopEnd": 76570,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Recorder C5.ogg",
+    "root": "C5",
+    "low": "B4",
+    "high": "D5",
+    "tune": -5,
+    "loop": true,
+    "loopStart": 37817,
+    "loopEnd": 79092,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Recorder E5.ogg",
+    "root": "E5",
+    "low": "D#5",
+    "high": "F#5",
+    "loop": true,
+    "loopStart": 26467,
+    "loopEnd": 65303,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Recorder Gs5.ogg",
+    "root": "G#5",
+    "low": "G5",
+    "high": "A#5",
+    "tune": -6,
+    "loop": true,
+    "loopStart": 26462,
+    "loopEnd": 71094,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Recorder C6.ogg",
+    "root": "C6",
+    "low": "B5",
+    "high": "D6",
+    "tune": -6,
+    "loop": true,
+    "loopStart": 37839,
+    "loopEnd": 77226,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   },
+   {
+    "sample": "Recorder E6.ogg",
+    "root": "E6",
+    "low": "D#6",
+    "tune": -3,
+    "loop": true,
+    "loopStart": 28377,
+    "loopEnd": 63796,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.2
+   }
+  ],
+  "program": 74
+ }
+}

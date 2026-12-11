@@ -1,0 +1,143 @@
+{
+ "name": "Accordion",
+ "source": "FreePats Button Accordion HN",
+ "category": "World/FX",
+ "kind": "keys",
+ "instrument": "organ",
+ "sources": [
+  "https://github.com/freepats/button-accordion-HN/tree/d70d16456fd99305d1c24c612b205ab38846eb0f/"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Accordion B2.ogg",
+    "root": "B2",
+    "high": "C3",
+    "tune": -23,
+    "loop": true,
+    "loopStart": 20046,
+    "loopEnd": 46337,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.15
+   },
+   {
+    "sample": "Accordion D3.ogg",
+    "root": "D3",
+    "low": "C#3",
+    "high": "E3",
+    "tune": -29,
+    "loop": true,
+    "loopStart": 22735,
+    "loopEnd": 58014,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.15
+   },
+   {
+    "sample": "Accordion Fs3.ogg",
+    "root": "F#3",
+    "low": "F3",
+    "high": "G3",
+    "tune": -7,
+    "loop": true,
+    "loopStart": 25405,
+    "loopEnd": 61190,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.15
+   },
+   {
+    "sample": "Accordion A3.ogg",
+    "root": "A3",
+    "low": "G#3",
+    "high": "A#3",
+    "tune": -22,
+    "loop": true,
+    "loopStart": 35648,
+    "loopEnd": 63808,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.15
+   },
+   {
+    "sample": "Accordion C4.ogg",
+    "root": "C4",
+    "low": "B3",
+    "high": "D4",
+    "tune": -17,
+    "loop": true,
+    "loopStart": 35304,
+    "loopEnd": 62024,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.15
+   },
+   {
+    "sample": "Accordion E4.ogg",
+    "root": "E4",
+    "low": "D#4",
+    "high": "F4",
+    "tune": -14,
+    "loop": true,
+    "loopStart": 29627,
+    "loopEnd": 56050,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.15
+   },
+   {
+    "sample": "Accordion G4.ogg",
+    "root": "G4",
+    "low": "F#4",
+    "high": "A4",
+    "tune": -18,
+    "loop": true,
+    "loopStart": 31510,
+    "loopEnd": 58843,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.15
+   },
+   {
+    "sample": "Accordion B4.ogg",
+    "root": "B4",
+    "low": "A#4",
+    "high": "C5",
+    "tune": -14,
+    "loop": true,
+    "loopStart": 29611,
+    "loopEnd": 56663,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.15
+   },
+   {
+    "sample": "Accordion D5.ogg",
+    "root": "D5",
+    "low": "C#5",
+    "high": "E5",
+    "tune": -15,
+    "loop": true,
+    "loopStart": 18741,
+    "loopEnd": 53711,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.15
+   },
+   {
+    "sample": "Accordion G5.ogg",
+    "root": "G5",
+    "low": "F5",
+    "tune": -8,
+    "loop": true,
+    "loopStart": 17117,
+    "loopEnd": 56688,
+    "gain": 4,
+    "attack": 0.03,
+    "release": 0.15
+   }
+  ],
+  "program": 21
+ }
+}

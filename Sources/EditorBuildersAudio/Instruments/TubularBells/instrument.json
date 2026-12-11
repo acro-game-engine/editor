@@ -1,0 +1,67 @@
+{
+ "name": "Tubular Bells",
+ "source": "VCSL",
+ "category": "Percussion",
+ "kind": "mallets",
+ "instrument": "bell",
+ "sources": [
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "TubularBells C5.ogg",
+    "root": "C5",
+    "high": "D5",
+    "tune": -5,
+    "gain": 4,
+    "release": 1.0
+   },
+   {
+    "sample": "TubularBells E5.ogg",
+    "root": "E5",
+    "low": "D#5",
+    "high": "F5",
+    "tune": -6,
+    "gain": 4,
+    "release": 1.0
+   },
+   {
+    "sample": "TubularBells G5.ogg",
+    "root": "G5",
+    "low": "F#5",
+    "high": "A5",
+    "tune": -4,
+    "gain": 4,
+    "release": 1.0
+   },
+   {
+    "sample": "TubularBells B5.ogg",
+    "root": "B5",
+    "low": "A#5",
+    "high": "C6",
+    "tune": -9,
+    "gain": 4,
+    "release": 1.0
+   },
+   {
+    "sample": "TubularBells D6.ogg",
+    "root": "D6",
+    "low": "C#6",
+    "high": "D#6",
+    "tune": -8,
+    "gain": 4,
+    "release": 1.0
+   },
+   {
+    "sample": "TubularBells F6.ogg",
+    "root": "F6",
+    "low": "E6",
+    "tune": -6,
+    "gain": 4,
+    "release": 1.0
+   }
+  ],
+  "program": 14
+ }
+}

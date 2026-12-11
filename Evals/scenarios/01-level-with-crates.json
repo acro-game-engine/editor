@@ -1,0 +1,44 @@
+{
+  "id": "level-with-crates",
+  "prompt": "Make a small level with a floor, three lit textured crates and a camera. Use the texture crate.png in the project.",
+  "fixtures": [{"generate": "crate-texture", "to": "crate.png"}],
+  "setup": [
+    {"tool": "project.new", "arguments": {"path": "."}},
+    {"tool": "scene.new", "arguments": {"template": "empty", "confirm": true}}
+  ],
+  "transcript": [
+    {"tool": "asset.import", "arguments": {"sources": ["crate.png"], "folder": ""}, "note": "relative to the project folder (the sandbox root)"},
+    {"tool": "asset.get", "arguments": {"path": "crate.png"}},
+    {"tool": "edit.batch", "arguments": {"label": "Build the level", "calls": [
+      {"command": "asset.newMaterial", "arguments": {"name": "Crate", "material": {"shading": "pbr", "texture": "@1.asset.objects.0.reference", "roughness": 0.8}}},
+      {"command": "entity.create", "arguments": {"template": "plane", "name": "Floor", "position": [0, 0, 0]}},
+      {"command": "entity.create", "arguments": {"template": "cube", "name": "Crate 1", "position": [-1.5, 0.5, 0]}},
+      {"command": "entity.create", "arguments": {"template": "cube", "name": "Crate 2", "position": [0, 0.5, 0.5]}},
+      {"command": "entity.create", "arguments": {"template": "cube", "name": "Crate 3", "position": [1.4, 0.5, -0.4]}},
+      {"command": "asset.assign", "arguments": {"entity": "$2.entity", "asset": "asset:{$0.asset}", "kind": "material"}},
+      {"command": "asset.assign", "arguments": {"entity": "$3.entity", "asset": "asset:{$0.asset}", "kind": "material"}},
+      {"command": "asset.assign", "arguments": {"entity": "$4.entity", "asset": "asset:{$0.asset}", "kind": "material"}},
+      {"command": "entity.create", "arguments": {"template": "empty", "name": "Sun", "position": [3, 6, 4]}},
+      {"command": "component.add", "arguments": {"entity": "$8.entity", "component": "DirectionalLight"}},
+      {"command": "transform.lookAt", "arguments": {"entity": "$8.entity", "target": [0, 0, 0]}},
+      {"command": "entity.create", "arguments": {"template": "empty", "name": "Camera", "position": [0, 3, 7]}},
+      {"command": "component.add", "arguments": {"entity": "$11.entity", "component": "Camera"}},
+      {"command": "transform.lookAt", "arguments": {"entity": "$11.entity", "target": [0, 0.5, 0]}}
+    ]}, "note": "the material, the entities, a sun aimed at the crates and a camera aimed at the scene: one undo step, \"AI: Build the level\""},
+    {"tool": "diagnostics.get", "arguments": {}},
+    {"tool": "view.screenshot", "arguments": {"source": "game", "maxSize": 800}, "requires": "window"}
+  ],
+  "checks": [
+    {"kind": "count", "description": "a floor", "find": {"name": "Floor"}, "min": 1},
+    {"kind": "entities", "description": "three crates: cubes with a material file", "find": {"name": "Crate"}, "min": 3,
+     "fields": {"MeshRenderer.mesh": {"equals": "cube"}, "MeshRenderer.material": {"startsWith": "asset:"}}},
+    {"kind": "material", "description": "the crates' material has a texture", "find": {"name": "Crate"}, "fields": {"texture": {"startsWith": "asset:"}}},
+    {"kind": "count", "description": "a light", "find": {"component": "DirectionalLight"}, "min": 1},
+    {"kind": "entities", "description": "the sun is aimed down at the crates (rotated about X), not left at its default", "find": {"name": "Sun", "exact": true}, "min": 1,
+     "fields": {"Transform.rotation.0": {"atMost": -0.2}}},
+    {"kind": "count", "description": "a camera", "find": {"component": "Camera"}, "min": 1},
+    {"kind": "tool", "description": "nothing is missing", "tool": "diagnostics.get", "expect": {"missingMeshes": [], "importErrors": []}},
+    {"kind": "undo", "description": "the build is one AI undo step", "label": "AI: Build the level"},
+    {"kind": "screenshot", "description": "the game camera sees three crates on a lit floor (graded by eye)", "arguments": {"source": "game"}, "requires": "window"}
+  ]
+}

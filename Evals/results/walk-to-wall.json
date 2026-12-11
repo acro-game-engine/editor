@@ -1,0 +1,236 @@
+{
+  "checks" : [
+    {
+      "description" : "still playing, paused",
+      "kind" : "tool",
+      "outcome" : "pass"
+    },
+    {
+      "description" : "the Player stopped at the wall's face (z = -0.75 - 0.5), not through it",
+      "kind" : "position",
+      "outcome" : "pass"
+    },
+    {
+      "description" : "the game view shows the player against the wall (graded by eye)",
+      "kind" : "screenshot",
+      "outcome" : "skipped (needs a window)"
+    }
+  ],
+  "id" : "walk-to-wall",
+  "mode" : "headless",
+  "prompt" : "Playtest: walk the Player forward until it hits a wall, then leave the game paused there.",
+  "steps" : [
+    {
+      "arguments" : {
+        "confirm" : true
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 0,
+      "tool" : "scene.new"
+    },
+    {
+      "arguments" : {
+        "exact" : true,
+        "name" : "Floor"
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 1,
+      "tool" : "entity.find"
+    },
+    {
+      "arguments" : {
+        "component" : "Collider",
+        "entity" : "62182e54c4f8adfc541ca83b17189b30"
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 2,
+      "tool" : "component.add"
+    },
+    {
+      "arguments" : {
+        "name" : "Player",
+        "position" : [
+          0,
+          0.5,
+          4
+        ],
+        "template" : "cube"
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 3,
+      "tool" : "entity.create"
+    },
+    {
+      "arguments" : {
+        "component" : "Collider",
+        "entity" : "f410bc721b0b8b411610e949ff084a54"
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 4,
+      "tool" : "component.add"
+    },
+    {
+      "arguments" : {
+        "component" : "RigidBody",
+        "entity" : "f410bc721b0b8b411610e949ff084a54"
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 5,
+      "tool" : "component.add"
+    },
+    {
+      "arguments" : {
+        "component" : "KeyboardMover",
+        "entity" : "f410bc721b0b8b411610e949ff084a54"
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 6,
+      "tool" : "component.add"
+    },
+    {
+      "arguments" : {
+        "name" : "Wall",
+        "position" : [
+          0,
+          1,
+          -1
+        ],
+        "template" : "cube"
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 7,
+      "tool" : "entity.create"
+    },
+    {
+      "arguments" : {
+        "entity" : "96e5b3fcdf4713755dd04c1546471099",
+        "path" : "Transform.scale",
+        "value" : [
+          8,
+          2,
+          0.5
+        ]
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 8,
+      "tool" : "component.setField"
+    },
+    {
+      "arguments" : {
+        "component" : "Collider",
+        "entity" : "96e5b3fcdf4713755dd04c1546471099"
+      },
+      "outcome" : "ok",
+      "phase" : "setup",
+      "step" : 9,
+      "tool" : "component.add"
+    },
+    {
+      "arguments" : {
+        "exact" : true,
+        "name" : "Player"
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 0,
+      "tool" : "entity.find"
+    },
+    {
+      "arguments" : {
+        "entity" : "f410bc721b0b8b411610e949ff084a54"
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 1,
+      "tool" : "entity.get"
+    },
+    {
+      "arguments" : {
+        "paused" : true
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 2,
+      "tool" : "play.start"
+    },
+    {
+      "arguments" : {
+        "steps" : [
+          {
+            "duration" : 6,
+            "key" : "w"
+          }
+        ]
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 3,
+      "tool" : "input.inject"
+    },
+    {
+      "arguments" : {
+        "maxFrames" : 600,
+        "until" : {
+          "entity" : "f410bc721b0b8b411610e949ff084a54",
+          "stopped" : true
+        }
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 4,
+      "tool" : "play.step"
+    },
+    {
+      "arguments" : {
+        "entity" : "f410bc721b0b8b411610e949ff084a54"
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 5,
+      "tool" : "entity.get"
+    },
+    {
+      "arguments" : {
+
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 6,
+      "tool" : "input.clear"
+    },
+    {
+      "arguments" : {
+        "direction" : [
+          0,
+          0,
+          -1
+        ],
+        "maxDistance" : 2,
+        "origin" : [
+          -0.03339702,
+          0.49888575,
+          -0.25060943
+        ]
+      },
+      "outcome" : "ok",
+      "phase" : "transcript",
+      "step" : 7,
+      "tool" : "scene.raycast"
+    },
+    {
+      "outcome" : "skipped (needs a window)",
+      "phase" : "transcript",
+      "step" : 8,
+      "tool" : "view.screenshot"
+    }
+  ]
+}

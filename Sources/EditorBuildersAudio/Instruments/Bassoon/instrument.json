@@ -1,0 +1,145 @@
+{
+ "name": "Bassoon",
+ "source": "VSCO 2 CE",
+ "category": "Woodwinds",
+ "kind": "woodwind",
+ "instrument": "softLead",
+ "sources": [
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Bassoon/sus"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Bassoon As1.ogg",
+    "root": "A#1",
+    "high": "B1",
+    "loop": true,
+    "loopStart": 37822,
+    "loopEnd": 72638,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Bassoon Cs2.ogg",
+    "root": "C#2",
+    "low": "C2",
+    "high": "D#2",
+    "loop": true,
+    "loopStart": 37849,
+    "loopEnd": 72217,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Bassoon F2.ogg",
+    "root": "F2",
+    "low": "E2",
+    "high": "G2",
+    "loop": true,
+    "loopStart": 37807,
+    "loopEnd": 69122,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Bassoon A2.ogg",
+    "root": "A2",
+    "low": "G#2",
+    "high": "A#2",
+    "loop": true,
+    "loopStart": 37820,
+    "loopEnd": 74302,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Bassoon C3.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "D#3",
+    "loop": true,
+    "loopStart": 32160,
+    "loopEnd": 69243,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Bassoon G3.ogg",
+    "root": "G3",
+    "low": "E3",
+    "high": "A3",
+    "loop": true,
+    "loopStart": 26521,
+    "loopEnd": 57561,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Bassoon C4.ogg",
+    "root": "C4",
+    "low": "A#3",
+    "high": "C#4",
+    "loop": true,
+    "loopStart": 26482,
+    "loopEnd": 69293,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Bassoon Ds4.ogg",
+    "root": "D#4",
+    "low": "D4",
+    "high": "F4",
+    "loop": true,
+    "loopStart": 39730,
+    "loopEnd": 79823,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Bassoon Gs4.ogg",
+    "root": "G#4",
+    "low": "F#4",
+    "high": "A#4",
+    "loop": true,
+    "loopStart": 35959,
+    "loopEnd": 73442,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Bassoon C5.ogg",
+    "root": "C5",
+    "low": "B4",
+    "high": "C#5",
+    "loop": true,
+    "loopStart": 39700,
+    "loopEnd": 71047,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Bassoon Ds5.ogg",
+    "root": "D#5",
+    "low": "D5",
+    "loop": true,
+    "loopStart": 39713,
+    "loopEnd": 93426,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   }
+  ],
+  "program": 70
+ }
+}

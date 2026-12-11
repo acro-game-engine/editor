@@ -1,0 +1,208 @@
+{
+ "name": "Harp",
+ "source": "VSCO 2 CE",
+ "category": "Strings",
+ "kind": "plucked",
+ "instrument": "pluck",
+ "sources": [
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Harp"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Harp E1.ogg",
+    "root": "E1",
+    "high": "F1",
+    "tune": 17,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp G1.ogg",
+    "root": "G1",
+    "low": "F#1",
+    "high": "A1",
+    "tune": 22,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp B1.ogg",
+    "root": "B1",
+    "low": "A#1",
+    "high": "C2",
+    "tune": 14,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp D2.ogg",
+    "root": "D2",
+    "low": "C#2",
+    "high": "D#2",
+    "tune": 5,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp F2.ogg",
+    "root": "F2",
+    "low": "E2",
+    "high": "G2",
+    "tune": 7,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp A2.ogg",
+    "root": "A2",
+    "low": "G#2",
+    "high": "A#2",
+    "tune": 4,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp C3.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "D3",
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp E3.ogg",
+    "root": "E3",
+    "low": "D#3",
+    "high": "F3",
+    "tune": 4,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp G3.ogg",
+    "root": "G3",
+    "low": "F#3",
+    "high": "A3",
+    "tune": 8,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp B3.ogg",
+    "root": "B3",
+    "low": "A#3",
+    "high": "C4",
+    "tune": 11,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp D4.ogg",
+    "root": "D4",
+    "low": "C#4",
+    "high": "D#4",
+    "tune": 12,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp F4.ogg",
+    "root": "F4",
+    "low": "E4",
+    "high": "G4",
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp A4.ogg",
+    "root": "A4",
+    "low": "G#4",
+    "high": "A#4",
+    "tune": 10,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp C5.ogg",
+    "root": "C5",
+    "low": "B4",
+    "high": "D5",
+    "tune": 11,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp E5.ogg",
+    "root": "E5",
+    "low": "D#5",
+    "high": "F5",
+    "tune": 11,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp G5.ogg",
+    "root": "G5",
+    "low": "F#5",
+    "high": "A5",
+    "tune": 7,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp B5.ogg",
+    "root": "B5",
+    "low": "A#5",
+    "high": "C6",
+    "tune": 8,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp D6.ogg",
+    "root": "D6",
+    "low": "C#6",
+    "high": "D#6",
+    "tune": 7,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp F6.ogg",
+    "root": "F6",
+    "low": "E6",
+    "high": "G6",
+    "tune": 5,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp A6.ogg",
+    "root": "A6",
+    "low": "G#6",
+    "high": "B6",
+    "tune": 15,
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp D7.ogg",
+    "root": "D7",
+    "low": "C7",
+    "high": "D#7",
+    "gain": 4,
+    "release": 0.6
+   },
+   {
+    "sample": "Harp F7.ogg",
+    "root": "F7",
+    "low": "E7",
+    "tune": 17,
+    "gain": 4,
+    "release": 0.6
+   }
+  ],
+  "program": 46
+ }
+}

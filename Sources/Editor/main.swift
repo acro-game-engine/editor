@@ -1,0 +1,203 @@
+import EditorBuilders
+import EditorCore
+import Engine
+import Foundation
+#if os(Windows)
+import ucrt
+#endif
+
+// The in-engine editor: `swift run -c release Editor [path/to/scene.json] [--project <folder>] [--backend metal|vulkan]`.
+// Everything lives in EditorCore; this only reads the command line and runs it.
+
+let usage = """
+    Usage: Editor [scene.json] [--project <folder>] [--launcher] [--game <target | module.dylib> [--game-package <folder>]] [--game-watch | --no-game-watch]
+                  [--backend metal|vulkan] [--mcp [--mcp-new-editor]] [--headless] [--mcp-port <port>] [--mcp-http | --no-mcp-http] [--mcp-read-only]
+           Editor --mcp-tool-docs
+           Editor --cook <project> [...] | --build-game <project> [...] | --build-server <project> [...]   (see Editor --cook --help)
+           Editor --update [--check]   (installs the latest release over this editor; see Editor --update --help)
+           Editor --memory-check <project> [--platform macos|linux|windows|web] [--json]   (memory budgets for CI; exit 3 when over)
+
+    Opens the scene file, or starts with a new scene; --project opens a project (Project.json,
+    Assets/, Library/) and imports its assets. Without either the editor starts on the launcher
+    (recent projects, New Project, Open…), or in the last project when the launcher's "Reopen last
+    project" is on; --launcher always starts on it. Environment: EDITOR_PREFS=<file> moves the
+    prefs file (dock layout, last scene, theme, uiScale, recent projects); EDITOR_THEME=<Dark|Light|High Contrast>
+    and EDITOR_UI_SCALE=<0.85…2> override the prefs; EDITOR_WINDOW_SIZE=<w>x<h> sizes the window;
+    ENGINE_SCREENSHOT=<png> renders a deterministic frame and quits.
+
+    Game code: a project's "game" setting (Project.json) names its game module, which the editor
+    builds and loads when the project opens: its components in Add Component, its systems in play
+    mode, Reload Game Code to rebuild and reload it with the scene kept. Saving its sources reloads it
+    too (the editor setting "Reload when its sources are saved", on by default; --game-watch /
+    --no-game-watch turn it on or off for this run). --game <target> overrides it with that SwiftPM
+    target, in the package --game-package names, else the one at or above the --project folder or
+    the working directory; --game <path>.dylib loads a prebuilt module. For example, with the
+    samples repository beside the editor's:
+        swift run Editor --project ../samples/Projects/SampleGame
+        swift run Editor --game SampleGame --game-package ../samples
+
+    MCP (AI clients drive the editor; see README): the editor serves Streamable HTTP on
+    127.0.0.1:7333 (--mcp-port, EDITOR_MCP_PORT; the next free port if taken) with a bearer token
+    written to <project>/Library/mcp.json; --no-mcp-http or EDITOR_MCP_HTTP=0 turns it off.
+    --mcp serves a client on stdin/stdout instead (`claude mcp add acro -- swift run Editor --mcp`);
+    add --mcp-http to serve HTTP too. With --project, --mcp attaches to an editor that already has
+    that project open (relaying to its HTTP server) instead of opening another; --mcp-new-editor
+    opens one anyway. --headless runs without a window (needs --mcp or --mcp-http).
+    --mcp-read-only exposes only read-only tools. --mcp-tool-docs prints the tool reference
+    (docs/MCPTools.md) generated from the command registry.
+    """
+
+// Double-clicked on Windows, the console closes on exit: show errors and crashes in a message box.
+StartupErrors.install(title: "Editor")
+#if os(Windows)
+// The editor links the engine as Engine.dll (the engine is another package, where Engine is a
+// `.dynamic` product on Windows), so game modules import the engine's symbols from Engine.dll:
+// they link Engine.lib, which the build writes beside Editor.exe, not an Editor.lib
+// (GameModuleBuilder.defaultHostImportLibrary). ACRO_HOST_IMPORT_LIBRARY still overrides it.
+if (ProcessInfo.processInfo.environment["ACRO_HOST_IMPORT_LIBRARY"] ?? "").isEmpty,
+   let executable = Bundle.main.executableURL?.resolvingSymlinksInPath() {
+    let engineLibrary = executable.deletingLastPathComponent().appendingPathComponent("Engine.lib")
+    if FileManager.default.fileExists(atPath: engineLibrary.path) { _ = _putenv_s("ACRO_HOST_IMPORT_LIBRARY", engineLibrary.path) }
+}
+#endif
+// The builder tabs (Mesh Builder, Terrain Builder…) live in modules of their own; hand them to EditorCore.
+MainActor.assumeIsolated { EditorBuilders.registerAll() }
+
+var config = EngineConfig(title: "Editor", width: 1440, height: 900, showDebugOverlay: false)
+config.icon = EditorAppIcon.image()
+// Below this the panels' minimum sizes no longer fit (docs/EditorUIReview.md #23).
+config.minimumWindowSize = (Int(EditorApp.minimumWindowSize.x), Int(EditorApp.minimumWindowSize.y))
+// EDITOR_WINDOW_SIZE=<w>x<h> (points) opens the window at that size, even past the screen (UI reviews).
+if let size = ProcessInfo.processInfo.environment["EDITOR_WINDOW_SIZE"]?.split(separator: "x").compactMap({ Int($0) }), size.count == 2 {
+    config.width = size[0]
+    config.height = size[1]
+    config.allowsWindowLargerThanScreen = true
+}
+var scenePath: String?
+var projectPath: String?
+var mcpStdio = false
+var headless = false
+var mcpNewEditor = false
+var mcpHTTP: Bool?
+var mcpPort: UInt16?
+var mcpReadOnly = false
+var game: GameModuleSettings?
+var gamePackage: String?
+var gameWatch: Bool?
+var launcher = false
+var arguments = Array(CommandLine.arguments.dropFirst())
+
+// Updating the editor itself (EditorUpdater.swift, docs/Updating.md).
+if EditorUpdateCLI.handles(arguments) {
+    exit(EditorUpdateCLI.run(arguments))
+}
+
+// The memory budget check for CI (MemoryCheckCLI.swift).
+if MemoryCheckCLI.handles(arguments) {
+    exit(MainActor.assumeIsolated { MemoryCheckCLI.run(arguments) })
+}
+
+// Cooking and exporting run without a window (EditorPackagingCLI).
+if EditorPackagingCLI.handles(arguments) {
+    exit(MainActor.assumeIsolated { EditorPackagingCLI.run(arguments) })
+}
+
+func fail(_ message: String) -> Never {
+    StartupErrors.fatal(message)
+}
+
+while !arguments.isEmpty {
+    let argument = arguments.removeFirst()
+    switch argument {
+    case "--backend":
+        guard let name = arguments.first, let backend = GraphicsBackend(rawValue: name) else {
+            fail("--backend needs one of: \(GraphicsBackend.available.map(\.rawValue).joined(separator: ", "))")
+        }
+        arguments.removeFirst()
+        config.backend = backend
+    case "--project":
+        guard let path = arguments.first else { fail("--project needs a folder") }
+        arguments.removeFirst()
+        projectPath = path
+    case "--game":
+        guard let value = arguments.first else { fail("--game needs a target name or a module path") }
+        arguments.removeFirst()
+        game = GameModuleSettings(argument: value)
+    case "--game-package":
+        guard let value = arguments.first else { fail("--game-package needs a package folder") }
+        arguments.removeFirst()
+        gamePackage = value
+    case "--game-watch":
+        gameWatch = true
+    case "--no-game-watch":
+        gameWatch = false
+    case "--launcher":
+        launcher = true
+    case "--mcp":
+        mcpStdio = true
+    case "--headless":
+        headless = true
+    case "--mcp-new-editor":
+        mcpNewEditor = true
+    case "--mcp-http":
+        mcpHTTP = true
+    case "--no-mcp-http":
+        mcpHTTP = false
+    case "--mcp-read-only":
+        mcpReadOnly = true
+    case "--mcp-tool-docs":
+        print(EditorToolReference.markdown(), terminator: "")
+        exit(0)
+    case "--mcp-port":
+        guard let port = arguments.first.flatMap({ UInt16($0) }) else { fail("--mcp-port needs a port number") }
+        arguments.removeFirst()
+        mcpPort = port
+    case "--help", "-h":
+        print(usage)
+        exit(0)
+    default:
+        if argument.hasPrefix("-") { fail("Unknown option '\(argument)'\n\n\(usage)") }
+        scenePath = argument
+    }
+}
+
+var options = EditorOptions.fromEnvironment(scenePath: scenePath, projectPath: projectPath)
+options.mcp.stdio = mcpStdio
+// With stdio the client launched the editor; HTTP only when asked (another editor may hold the port).
+options.mcp.http = mcpHTTP ?? (mcpStdio ? false : options.mcp.http)
+if let mcpPort { options.mcp.port = mcpPort }
+options.mcp.readOnly = mcpReadOnly
+options.gameWatch = gameWatch
+if let gamePackage {
+    guard game?.target != nil else { fail("--game-package goes with --game <target>") }
+    let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+    game?.package = URL(fileURLWithPath: gamePackage, relativeTo: cwd).standardizedFileURL.path
+}
+options.game = game
+// The launcher: with --launcher; on a plain windowed launch (not for screenshots, nor when an MCP
+// client started the editor over stdio, nor headless).
+if launcher {
+    options.launcher = .always
+} else if scenePath == nil, projectPath == nil, !headless, !mcpStdio, !options.deterministic {
+    options.launcher = .auto
+}
+
+// --mcp on a project an editor already has open: attach to that editor (over its HTTP server)
+// rather than opening a second window. --mcp-new-editor always starts one.
+if mcpStdio, !headless, !mcpNewEditor, let projectPath, let code = EditorMCP.attachToRunningEditor(projectPath: projectPath) {
+    exit(code)
+}
+
+if headless {
+    exit(EditorHeadless.run(options: options))
+}
+
+do {
+    // The app first: with --mcp it claims stdout before the engine prints anything.
+    let app = EditorApp(options: options)
+    let engine = try Engine(config: config)
+    try engine.run(app)
+    app.shutdown(quitReason: engine.quitReason)
+} catch {
+    fail("Fatal: \(error)")
+}

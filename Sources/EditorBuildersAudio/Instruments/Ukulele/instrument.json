@@ -1,0 +1,71 @@
+{
+ "name": "Ukulele",
+ "source": "FreePats Ukulele",
+ "category": "World/FX",
+ "kind": "plucked",
+ "instrument": "pluck",
+ "sources": [
+  "https://github.com/freepats/ukulele1/tree/86d345f6f7b79a106ace98eca0da19b087786dba/samples"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Ukulele C4.ogg",
+    "root": "C4",
+    "high": "D4",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "Ukulele E4.ogg",
+    "root": "E4",
+    "low": "D#4",
+    "high": "F4",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "Ukulele G4.ogg",
+    "root": "G4",
+    "low": "F#4",
+    "high": "A4",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "Ukulele B4.ogg",
+    "root": "B4",
+    "low": "A#4",
+    "high": "C#5",
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "Ukulele Ds5.ogg",
+    "root": "D#5",
+    "low": "D5",
+    "high": "F5",
+    "tune": 3,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "Ukulele G5.ogg",
+    "root": "G5",
+    "low": "F#5",
+    "high": "A5",
+    "tune": 7,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "Ukulele C6.ogg",
+    "root": "C6",
+    "low": "A#5",
+    "gain": 4,
+    "release": 0.25
+   }
+  ],
+  "program": 24
+ }
+}

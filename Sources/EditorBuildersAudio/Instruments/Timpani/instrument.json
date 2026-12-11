@@ -1,0 +1,54 @@
+{
+ "name": "Timpani",
+ "source": "VSCO 2 CE",
+ "category": "Percussion",
+ "kind": "percussion",
+ "instrument": "bass",
+ "sources": [
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Percussion/Timpani",
+  "https://github.com/sgossner/VSCO-2-CE/blob/6dd651d55dde97fd4028699be9d4481f26917891/Timpani.sfz"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Timpani Fs2.ogg",
+    "root": "F#2",
+    "high": "G#2",
+    "gain": 4,
+    "release": 0.8
+   },
+   {
+    "sample": "Timpani As2.ogg",
+    "root": "A#2",
+    "low": "A2",
+    "high": "B2",
+    "gain": 4,
+    "release": 0.8
+   },
+   {
+    "sample": "Timpani Cs3.ogg",
+    "root": "C#3",
+    "low": "C3",
+    "high": "D3",
+    "gain": 4,
+    "release": 0.8
+   },
+   {
+    "sample": "Timpani E3.ogg",
+    "root": "E3",
+    "low": "D#3",
+    "high": "F3",
+    "gain": 4,
+    "release": 0.8
+   },
+   {
+    "sample": "Timpani Fs3.ogg",
+    "root": "F#3",
+    "low": "F#3",
+    "gain": 4,
+    "release": 0.8
+   }
+  ],
+  "program": 47
+ }
+}

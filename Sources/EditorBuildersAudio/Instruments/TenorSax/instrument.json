@@ -1,0 +1,141 @@
+{
+ "name": "Tenor Sax",
+ "source": "VCSL",
+ "category": "Woodwinds",
+ "kind": "woodwind",
+ "instrument": "lead",
+ "sources": [
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Aerophones/Reed%20Aerophones/Tenor%20Saxophone/Vibrato"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "TenorSax As2.ogg",
+    "root": "A#2",
+    "high": "C3",
+    "tune": 5,
+    "loop": true,
+    "loopStart": 41631,
+    "loopEnd": 84442,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "TenorSax D3.ogg",
+    "root": "D3",
+    "low": "C#3",
+    "high": "E3",
+    "tune": -6,
+    "loop": true,
+    "loopStart": 43307,
+    "loopEnd": 81024,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "TenorSax Fs3.ogg",
+    "root": "F#3",
+    "low": "F3",
+    "high": "G#3",
+    "loop": true,
+    "loopStart": 36569,
+    "loopEnd": 72785,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "TenorSax As3.ogg",
+    "root": "A#3",
+    "low": "A3",
+    "high": "C4",
+    "tune": 8,
+    "loop": true,
+    "loopStart": 26530,
+    "loopEnd": 63571,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "TenorSax D4.ogg",
+    "root": "D4",
+    "low": "C#4",
+    "high": "E4",
+    "tune": -6,
+    "loop": true,
+    "loopStart": 41620,
+    "loopEnd": 92585,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "TenorSax Fs4.ogg",
+    "root": "F#4",
+    "low": "F4",
+    "high": "G#4",
+    "tune": 9,
+    "loop": true,
+    "loopStart": 29019,
+    "loopEnd": 64419,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "TenorSax As4.ogg",
+    "root": "A#4",
+    "low": "A4",
+    "high": "C5",
+    "tune": 3,
+    "loop": true,
+    "loopStart": 28986,
+    "loopEnd": 65313,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "TenorSax D5.ogg",
+    "root": "D5",
+    "low": "C#5",
+    "high": "E5",
+    "tune": -7,
+    "loop": true,
+    "loopStart": 41603,
+    "loopEnd": 79793,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "TenorSax G5.ogg",
+    "root": "G5",
+    "low": "F5",
+    "high": "G#5",
+    "tune": -7,
+    "loop": true,
+    "loopStart": 39084,
+    "loopEnd": 79259,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "TenorSax As5.ogg",
+    "root": "A#5",
+    "low": "A5",
+    "loop": true,
+    "loopStart": 44115,
+    "loopEnd": 100112,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   }
+  ],
+  "program": 66
+ }
+}

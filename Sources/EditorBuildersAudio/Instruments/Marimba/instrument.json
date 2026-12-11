@@ -1,0 +1,94 @@
+{
+ "name": "Marimba",
+ "source": "VSCO 2 CE",
+ "category": "Percussion",
+ "kind": "mallets",
+ "instrument": "pluck",
+ "sources": [
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Percussion/Marimba"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Marimba F2.ogg",
+    "root": "F2",
+    "high": "G#2",
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "Marimba C3.ogg",
+    "root": "C3",
+    "low": "A2",
+    "high": "D#3",
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "Marimba G3.ogg",
+    "root": "G3",
+    "low": "E3",
+    "high": "A3",
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "Marimba B3.ogg",
+    "root": "B3",
+    "low": "A#3",
+    "high": "D4",
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "Marimba F4.ogg",
+    "root": "F4",
+    "low": "D#4",
+    "high": "G#4",
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "Marimba C5.ogg",
+    "root": "C5",
+    "low": "A4",
+    "high": "D#5",
+    "tune": -4,
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "Marimba G5.ogg",
+    "root": "G5",
+    "low": "E5",
+    "high": "A5",
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "Marimba B5.ogg",
+    "root": "B5",
+    "low": "A#5",
+    "high": "D6",
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "Marimba F6.ogg",
+    "root": "F6",
+    "low": "D#6",
+    "high": "G#6",
+    "gain": 4,
+    "release": 0.4
+   },
+   {
+    "sample": "Marimba C7.ogg",
+    "root": "C7",
+    "low": "A6",
+    "gain": 4,
+    "release": 0.4
+   }
+  ],
+  "program": 12
+ }
+}

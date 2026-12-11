@@ -1,0 +1,335 @@
+{
+ "name": "Electric Piano",
+ "source": "VCSL",
+ "category": "Keys",
+ "kind": "keys",
+ "instrument": "keys",
+ "sources": [
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "ElectricPiano E1 v1.ogg",
+    "root": "E1",
+    "high": "F#1",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano Gs1 v1.ogg",
+    "root": "G#1",
+    "low": "G1",
+    "high": "A#1",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano C2 v1.ogg",
+    "root": "C2",
+    "low": "B1",
+    "high": "D2",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano E2 v1.ogg",
+    "root": "E2",
+    "low": "D#2",
+    "high": "F#2",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano Gs2 v1.ogg",
+    "root": "G#2",
+    "low": "G2",
+    "high": "A#2",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano C3 v1.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "D3",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano E3 v1.ogg",
+    "root": "E3",
+    "low": "D#3",
+    "high": "F#3",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano Gs3 v1.ogg",
+    "root": "G#3",
+    "low": "G3",
+    "high": "A#3",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano C4 v1.ogg",
+    "root": "C4",
+    "low": "B3",
+    "high": "D4",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano E4 v1.ogg",
+    "root": "E4",
+    "low": "D#4",
+    "high": "F#4",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano Gs4 v1.ogg",
+    "root": "G#4",
+    "low": "G4",
+    "high": "A#4",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano C5 v1.ogg",
+    "root": "C5",
+    "low": "B4",
+    "high": "D5",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano E5 v1.ogg",
+    "root": "E5",
+    "low": "D#5",
+    "high": "F#5",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano Gs5 v1.ogg",
+    "root": "G#5",
+    "low": "G5",
+    "high": "A#5",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano C6 v1.ogg",
+    "root": "C6",
+    "low": "B5",
+    "high": "D6",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano E6 v1.ogg",
+    "root": "E6",
+    "low": "D#6",
+    "high": "F#6",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano Gs6 v1.ogg",
+    "root": "G#6",
+    "low": "G6",
+    "high": "A#6",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano C7 v1.ogg",
+    "root": "C7",
+    "low": "B6",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano E1 v2.ogg",
+    "root": "E1",
+    "high": "F#1",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano Gs1 v2.ogg",
+    "root": "G#1",
+    "low": "G1",
+    "high": "A#1",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano C2 v2.ogg",
+    "root": "C2",
+    "low": "B1",
+    "high": "D2",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano E2 v2.ogg",
+    "root": "E2",
+    "low": "D#2",
+    "high": "F#2",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano Gs2 v2.ogg",
+    "root": "G#2",
+    "low": "G2",
+    "high": "A#2",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano C3 v2.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "D3",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano E3 v2.ogg",
+    "root": "E3",
+    "low": "D#3",
+    "high": "F#3",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano Gs3 v2.ogg",
+    "root": "G#3",
+    "low": "G3",
+    "high": "A#3",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano C4 v2.ogg",
+    "root": "C4",
+    "low": "B3",
+    "high": "D4",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano E4 v2.ogg",
+    "root": "E4",
+    "low": "D#4",
+    "high": "F#4",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano Gs4 v2.ogg",
+    "root": "G#4",
+    "low": "G4",
+    "high": "A#4",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano C5 v2.ogg",
+    "root": "C5",
+    "low": "B4",
+    "high": "D5",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano E5 v2.ogg",
+    "root": "E5",
+    "low": "D#5",
+    "high": "F#5",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano Gs5 v2.ogg",
+    "root": "G#5",
+    "low": "G5",
+    "high": "A#5",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano C6 v2.ogg",
+    "root": "C6",
+    "low": "B5",
+    "high": "D6",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano E6 v2.ogg",
+    "root": "E6",
+    "low": "D#6",
+    "high": "F#6",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano Gs6 v2.ogg",
+    "root": "G#6",
+    "low": "G6",
+    "high": "A#6",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   },
+   {
+    "sample": "ElectricPiano C7 v2.ogg",
+    "root": "C7",
+    "low": "B6",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.35
+   }
+  ],
+  "program": 5
+ }
+}

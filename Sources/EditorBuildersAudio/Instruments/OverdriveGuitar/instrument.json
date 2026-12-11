@@ -1,0 +1,131 @@
+{
+ "name": "Overdrive Guitar",
+ "source": "FreePats Electric Guitar FSBS (dist1)",
+ "category": "Guitars & Bass",
+ "kind": "plucked",
+ "instrument": "lead",
+ "sources": [
+  "https://github.com/freepats/electric-guitar-FSBS-dist1/tree/bbae17f0ad16f5edd7ec22178d181f3e3f6696fa/samples/bridge"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "OverdriveGuitar C2.ogg",
+    "root": "C2",
+    "high": "D2",
+    "tune": -12,
+    "gain": 4,
+    "release": 0.2
+   },
+   {
+    "sample": "OverdriveGuitar E2.ogg",
+    "root": "E2",
+    "low": "D#2",
+    "high": "F#2",
+    "tune": -6,
+    "gain": 4,
+    "release": 0.2
+   },
+   {
+    "sample": "OverdriveGuitar A2.ogg",
+    "root": "A2",
+    "low": "G2",
+    "high": "A#2",
+    "tune": -7,
+    "gain": 4,
+    "release": 0.2
+   },
+   {
+    "sample": "OverdriveGuitar C3.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "D3",
+    "gain": 4,
+    "release": 0.2
+   },
+   {
+    "sample": "OverdriveGuitar E3.ogg",
+    "root": "E3",
+    "low": "D#3",
+    "high": "F3",
+    "tune": -5,
+    "gain": 4,
+    "release": 0.2
+   },
+   {
+    "sample": "OverdriveGuitar G3.ogg",
+    "root": "G3",
+    "low": "F#3",
+    "high": "A3",
+    "tune": 4,
+    "gain": 4,
+    "release": 0.2
+   },
+   {
+    "sample": "OverdriveGuitar B3.ogg",
+    "root": "B3",
+    "low": "A#3",
+    "high": "C#4",
+    "gain": 4,
+    "release": 0.2
+   },
+   {
+    "sample": "OverdriveGuitar E4.ogg",
+    "root": "E4",
+    "low": "D4",
+    "high": "F4",
+    "gain": 4,
+    "release": 0.2
+   },
+   {
+    "sample": "OverdriveGuitar G4.ogg",
+    "root": "G4",
+    "low": "F#4",
+    "high": "A4",
+    "gain": 4,
+    "release": 0.2
+   },
+   {
+    "sample": "OverdriveGuitar B4.ogg",
+    "root": "B4",
+    "low": "A#4",
+    "high": "C5",
+    "gain": 4,
+    "release": 0.2
+   },
+   {
+    "sample": "OverdriveGuitar D5.ogg",
+    "root": "D5",
+    "low": "C#5",
+    "high": "D#5",
+    "tune": -4,
+    "gain": 4,
+    "release": 0.2
+   },
+   {
+    "sample": "OverdriveGuitar F5.ogg",
+    "root": "F5",
+    "low": "E5",
+    "high": "F#5",
+    "gain": 4,
+    "release": 0.2
+   },
+   {
+    "sample": "OverdriveGuitar Gs5.ogg",
+    "root": "G#5",
+    "low": "G5",
+    "high": "A#5",
+    "gain": 4,
+    "release": 0.2
+   },
+   {
+    "sample": "OverdriveGuitar Cs6.ogg",
+    "root": "C#6",
+    "low": "B5",
+    "gain": 4,
+    "release": 0.2
+   }
+  ],
+  "program": 29
+ }
+}

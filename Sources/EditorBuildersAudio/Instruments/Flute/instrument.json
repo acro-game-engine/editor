@@ -1,0 +1,133 @@
+{
+ "name": "Flute",
+ "source": "VSCO 2 CE",
+ "category": "Woodwinds",
+ "kind": "woodwind",
+ "instrument": "softLead",
+ "sources": [
+  "https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Flute C4.ogg",
+    "root": "C4",
+    "high": "D4",
+    "loop": true,
+    "loopStart": 34401,
+    "loopEnd": 69030,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Flute E4.ogg",
+    "root": "E4",
+    "low": "D#4",
+    "high": "F#4",
+    "loop": true,
+    "loopStart": 39692,
+    "loopEnd": 87113,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Flute A4.ogg",
+    "root": "A4",
+    "low": "G4",
+    "high": "A#4",
+    "loop": true,
+    "loopStart": 34468,
+    "loopEnd": 91706,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Flute C5.ogg",
+    "root": "C5",
+    "low": "B4",
+    "high": "D5",
+    "loop": true,
+    "loopStart": 31834,
+    "loopEnd": 87546,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Flute E5.ogg",
+    "root": "E5",
+    "low": "D#5",
+    "high": "F#5",
+    "loop": true,
+    "loopStart": 34401,
+    "loopEnd": 86780,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Flute A5.ogg",
+    "root": "A5",
+    "low": "G5",
+    "high": "A#5",
+    "loop": true,
+    "loopStart": 34420,
+    "loopEnd": 66242,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Flute C6.ogg",
+    "root": "C6",
+    "low": "B5",
+    "high": "D6",
+    "loop": true,
+    "loopStart": 51964,
+    "loopEnd": 96422,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Flute E6.ogg",
+    "root": "E6",
+    "low": "D#6",
+    "high": "F#6",
+    "loop": true,
+    "loopStart": 34400,
+    "loopEnd": 65305,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Flute A6.ogg",
+    "root": "A6",
+    "low": "G6",
+    "high": "A#6",
+    "loop": true,
+    "loopStart": 37049,
+    "loopEnd": 88139,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   },
+   {
+    "sample": "Flute C7.ogg",
+    "root": "C7",
+    "low": "B6",
+    "loop": true,
+    "loopStart": 39705,
+    "loopEnd": 73102,
+    "gain": 4,
+    "attack": 0.02,
+    "release": 0.25
+   }
+  ],
+  "program": 73
+ }
+}

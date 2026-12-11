@@ -1,0 +1,226 @@
+{
+ "name": "Clean Electric Guitar",
+ "source": "FreePats Electric Guitar FSBS (clean)",
+ "category": "Guitars & Bass",
+ "kind": "plucked",
+ "instrument": "pluck",
+ "sources": [
+  "https://github.com/freepats/electric-guitar-FSBS-clean/tree/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "CleanGuitar C2 v1.ogg",
+    "root": "C2",
+    "high": "D2",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar E2 v1.ogg",
+    "root": "E2",
+    "low": "D#2",
+    "high": "F#2",
+    "velocityHigh": 84,
+    "tune": 5,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar A2 v1.ogg",
+    "root": "A2",
+    "low": "G2",
+    "high": "A#2",
+    "velocityHigh": 84,
+    "tune": 15,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar C3 v1.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "D3",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar E3 v1.ogg",
+    "root": "E3",
+    "low": "D#3",
+    "high": "F3",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar G3 v1.ogg",
+    "root": "G3",
+    "low": "F#3",
+    "high": "A3",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar B3 v1.ogg",
+    "root": "B3",
+    "low": "A#3",
+    "high": "C#4",
+    "velocityHigh": 84,
+    "tune": -4,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar E4 v1.ogg",
+    "root": "E4",
+    "low": "D4",
+    "high": "A4",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar D5 v1.ogg",
+    "root": "D5",
+    "low": "A#4",
+    "velocityHigh": 84,
+    "tune": -5,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar C2 v2.ogg",
+    "root": "C2",
+    "high": "D2",
+    "velocityLow": 85,
+    "tune": 5,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar E2 v2.ogg",
+    "root": "E2",
+    "low": "D#2",
+    "high": "F#2",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar A2 v2.ogg",
+    "root": "A2",
+    "low": "G2",
+    "high": "A#2",
+    "velocityLow": 85,
+    "tune": -20,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar C3 v2.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "D3",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar E3 v2.ogg",
+    "root": "E3",
+    "low": "D#3",
+    "high": "F3",
+    "velocityLow": 85,
+    "tune": -6,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar G3 v2.ogg",
+    "root": "G3",
+    "low": "F#3",
+    "high": "A3",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar B3 v2.ogg",
+    "root": "B3",
+    "low": "A#3",
+    "high": "C#4",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar E4 v2.ogg",
+    "root": "E4",
+    "low": "D4",
+    "high": "F4",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar G4 v2.ogg",
+    "root": "G4",
+    "low": "F#4",
+    "high": "A4",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar B4 v2.ogg",
+    "root": "B4",
+    "low": "A#4",
+    "high": "C5",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar D5 v2.ogg",
+    "root": "D5",
+    "low": "C#5",
+    "high": "D#5",
+    "velocityLow": 85,
+    "tune": -5,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar F5 v2.ogg",
+    "root": "F5",
+    "low": "E5",
+    "high": "F#5",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar Gs5 v2.ogg",
+    "root": "G#5",
+    "low": "G5",
+    "high": "A#5",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.25
+   },
+   {
+    "sample": "CleanGuitar Cs6 v2.ogg",
+    "root": "C#6",
+    "low": "B5",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.25
+   }
+  ],
+  "program": 27
+ }
+}

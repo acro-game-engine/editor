@@ -1,0 +1,112 @@
+{
+ "name": "Hand Percussion",
+ "source": "FreePats World Percussion + VCSL",
+ "category": "Percussion",
+ "kind": "drums",
+ "instrument": "drums",
+ "sources": [
+  "https://github.com/freepats/world-percussion/tree/e54eb2912a0d6d4444ab205d52f778e27da0fc96/samples/Bongos",
+  "https://github.com/freepats/world-percussion/tree/e54eb2912a0d6d4444ab205d52f778e27da0fc96/samples/Claves",
+  "https://github.com/freepats/world-percussion/tree/e54eb2912a0d6d4444ab205d52f778e27da0fc96/samples/Conga",
+  "https://github.com/freepats/world-percussion/tree/e54eb2912a0d6d4444ab205d52f778e27da0fc96/samples/EggShaker",
+  "https://github.com/freepats/world-percussion/tree/e54eb2912a0d6d4444ab205d52f778e27da0fc96/samples/HandClap",
+  "https://github.com/freepats/world-percussion/tree/e54eb2912a0d6d4444ab205d52f778e27da0fc96/samples/HighConga",
+  "https://github.com/freepats/world-percussion/tree/e54eb2912a0d6d4444ab205d52f778e27da0fc96/samples/LowConga",
+  "https://github.com/freepats/world-percussion/tree/e54eb2912a0d6d4444ab205d52f778e27da0fc96/samples/Maracas",
+  "https://github.com/freepats/world-percussion/tree/e54eb2912a0d6d4444ab205d52f778e27da0fc96/samples/MutedConga",
+  "https://github.com/freepats/world-percussion/tree/e54eb2912a0d6d4444ab205d52f778e27da0fc96/samples/Tambourine",
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Cowbells",
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tambourine%201"
+ ],
+ "samples": {
+  "drums": {
+   "kick": {
+    "sample": "kick 1.ogg",
+    "roundRobin": [
+     "kick 2.ogg"
+    ],
+    "gain": 4
+   },
+   "lowTom": {
+    "sample": "lowTom 1.ogg",
+    "roundRobin": [
+     "lowTom 2.ogg"
+    ],
+    "gain": 4
+   },
+   "midTom": {
+    "sample": "midTom 1.ogg",
+    "roundRobin": [
+     "midTom 2.ogg"
+    ],
+    "gain": 4
+   },
+   "highTom": {
+    "sample": "highTom 1.ogg",
+    "roundRobin": [
+     "highTom 2.ogg",
+     "highTom 3.ogg"
+    ],
+    "gain": 4
+   },
+   "snare": {
+    "sample": "snare 1.ogg",
+    "roundRobin": [
+     "snare 2.ogg"
+    ],
+    "gain": 4
+   },
+   "rim": {
+    "sample": "rim 1.ogg",
+    "roundRobin": [
+     "rim 2.ogg"
+    ],
+    "gain": 4
+   },
+   "clap": {
+    "sample": "clap 1.ogg",
+    "roundRobin": [
+     "clap 2.ogg"
+    ],
+    "gain": 4
+   },
+   "closedHat": {
+    "sample": "closedHat 1.ogg",
+    "roundRobin": [
+     "closedHat 2.ogg",
+     "closedHat 3.ogg"
+    ],
+    "gain": 4
+   },
+   "pedalHat": {
+    "sample": "pedalHat 1.ogg",
+    "roundRobin": [
+     "pedalHat 2.ogg"
+    ],
+    "gain": 4
+   },
+   "openHat": {
+    "sample": "openHat 1.ogg",
+    "roundRobin": [
+     "openHat 2.ogg"
+    ],
+    "gain": 4
+   },
+   "crash": {
+    "sample": "crash 1.ogg",
+    "roundRobin": [
+     "crash 2.ogg"
+    ],
+    "gain": 4
+   },
+   "ride": {
+    "sample": "ride 1.ogg",
+    "roundRobin": [
+     "ride 2.ogg"
+    ],
+    "gain": 4
+   }
+  },
+  "program": 0
+ }
+}

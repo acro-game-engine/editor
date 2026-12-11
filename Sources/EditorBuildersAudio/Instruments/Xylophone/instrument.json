@@ -1,0 +1,85 @@
+{
+ "name": "Xylophone",
+ "source": "VCSL",
+ "category": "Percussion",
+ "kind": "mallets",
+ "instrument": "bell",
+ "sources": [
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Xylophone/Medium%20Mallets"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "Xylophone G4.ogg",
+    "root": "G4",
+    "high": "A4",
+    "tune": -12,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Xylophone C5.ogg",
+    "root": "C5",
+    "low": "A#4",
+    "high": "D#5",
+    "tune": -12,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Xylophone G5.ogg",
+    "root": "G5",
+    "low": "E5",
+    "high": "A5",
+    "tune": -14,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Xylophone C6.ogg",
+    "root": "C6",
+    "low": "A#5",
+    "high": "D#6",
+    "tune": -15,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Xylophone G6.ogg",
+    "root": "G6",
+    "low": "E6",
+    "high": "A6",
+    "tune": -16,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Xylophone C7.ogg",
+    "root": "C7",
+    "low": "A#6",
+    "high": "D#7",
+    "tune": -17,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Xylophone G7.ogg",
+    "root": "G7",
+    "low": "E7",
+    "high": "A7",
+    "tune": -20,
+    "gain": 4,
+    "release": 0.3
+   },
+   {
+    "sample": "Xylophone C8.ogg",
+    "root": "C8",
+    "low": "A#7",
+    "tune": -16,
+    "gain": 4,
+    "release": 0.3
+   }
+  ],
+  "program": 13
+ }
+}

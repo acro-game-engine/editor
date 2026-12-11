@@ -1,0 +1,683 @@
+{
+ "name": "Grand Piano",
+ "source": "VCSL",
+ "category": "Keys",
+ "kind": "keys",
+ "instrument": "keys",
+ "sources": [
+  "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Grand%20Piano%2C%20Kawai/Sustains"
+ ],
+ "samples": {
+  "zones": [
+   {
+    "sample": "GrandPiano A0 v1.ogg",
+    "root": "A0",
+    "high": "A#0",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C1 v1.ogg",
+    "root": "C1",
+    "low": "B0",
+    "high": "C#1",
+    "velocityHigh": 84,
+    "tune": -4,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Ds1 v1.ogg",
+    "root": "D#1",
+    "low": "D1",
+    "high": "E1",
+    "velocityHigh": 84,
+    "tune": 11,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Fs1 v1.ogg",
+    "root": "F#1",
+    "low": "F1",
+    "high": "G1",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano A1 v1.ogg",
+    "root": "A1",
+    "low": "G#1",
+    "high": "A#1",
+    "velocityHigh": 84,
+    "tune": 3,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C2 v1.ogg",
+    "root": "C2",
+    "low": "B1",
+    "high": "C#2",
+    "velocityHigh": 84,
+    "tune": 9,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Ds2 v1.ogg",
+    "root": "D#2",
+    "low": "D2",
+    "high": "E2",
+    "velocityHigh": 84,
+    "tune": 8,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Fs2 v1.ogg",
+    "root": "F#2",
+    "low": "F2",
+    "high": "G2",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano A2 v1.ogg",
+    "root": "A2",
+    "low": "G#2",
+    "high": "A#2",
+    "velocityHigh": 84,
+    "tune": 6,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C3 v1.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "C#3",
+    "velocityHigh": 84,
+    "tune": 3,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano D3 v1.ogg",
+    "root": "D3",
+    "low": "D3",
+    "high": "D#3",
+    "velocityHigh": 84,
+    "tune": 5,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano E3 v1.ogg",
+    "root": "E3",
+    "low": "E3",
+    "high": "F3",
+    "velocityHigh": 84,
+    "tune": 6,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Fs3 v1.ogg",
+    "root": "F#3",
+    "low": "F#3",
+    "high": "G3",
+    "velocityHigh": 84,
+    "tune": 3,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Gs3 v1.ogg",
+    "root": "G#3",
+    "low": "G#3",
+    "high": "A3",
+    "velocityHigh": 84,
+    "tune": 4,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano As3 v1.ogg",
+    "root": "A#3",
+    "low": "A#3",
+    "high": "B3",
+    "velocityHigh": 84,
+    "tune": 6,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C4 v1.ogg",
+    "root": "C4",
+    "low": "C4",
+    "high": "C#4",
+    "velocityHigh": 84,
+    "tune": 3,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano D4 v1.ogg",
+    "root": "D4",
+    "low": "D4",
+    "high": "D#4",
+    "velocityHigh": 84,
+    "tune": 8,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano E4 v1.ogg",
+    "root": "E4",
+    "low": "E4",
+    "high": "F4",
+    "velocityHigh": 84,
+    "tune": 6,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Fs4 v1.ogg",
+    "root": "F#4",
+    "low": "F#4",
+    "high": "G4",
+    "velocityHigh": 84,
+    "tune": 8,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Gs4 v1.ogg",
+    "root": "G#4",
+    "low": "G#4",
+    "high": "A4",
+    "velocityHigh": 84,
+    "tune": 3,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano As4 v1.ogg",
+    "root": "A#4",
+    "low": "A#4",
+    "high": "B4",
+    "velocityHigh": 84,
+    "tune": 5,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C5 v1.ogg",
+    "root": "C5",
+    "low": "C5",
+    "high": "C#5",
+    "velocityHigh": 84,
+    "tune": 5,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano D5 v1.ogg",
+    "root": "D5",
+    "low": "D5",
+    "high": "D#5",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano E5 v1.ogg",
+    "root": "E5",
+    "low": "E5",
+    "high": "F5",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Fs5 v1.ogg",
+    "root": "F#5",
+    "low": "F#5",
+    "high": "G5",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Gs5 v1.ogg",
+    "root": "G#5",
+    "low": "G#5",
+    "high": "A5",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano As5 v1.ogg",
+    "root": "A#5",
+    "low": "A#5",
+    "high": "B5",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C6 v1.ogg",
+    "root": "C6",
+    "low": "C6",
+    "high": "C#6",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Ds6 v1.ogg",
+    "root": "D#6",
+    "low": "D6",
+    "high": "E6",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Fs6 v1.ogg",
+    "root": "F#6",
+    "low": "F6",
+    "high": "G6",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano A6 v1.ogg",
+    "root": "A6",
+    "low": "G#6",
+    "high": "A#6",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C7 v1.ogg",
+    "root": "C7",
+    "low": "B6",
+    "high": "C#7",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Ds7 v1.ogg",
+    "root": "D#7",
+    "low": "D7",
+    "high": "F#7",
+    "velocityHigh": 84,
+    "tune": -6,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano A7 v1.ogg",
+    "root": "A7",
+    "low": "G7",
+    "high": "A#7",
+    "velocityHigh": 84,
+    "tune": 7,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C8 v1.ogg",
+    "root": "C8",
+    "low": "B7",
+    "velocityHigh": 84,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano A0 v2.ogg",
+    "root": "A0",
+    "high": "A#0",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C1 v2.ogg",
+    "root": "C1",
+    "low": "B0",
+    "high": "C#1",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Ds1 v2.ogg",
+    "root": "D#1",
+    "low": "D1",
+    "high": "E1",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Fs1 v2.ogg",
+    "root": "F#1",
+    "low": "F1",
+    "high": "G1",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano A1 v2.ogg",
+    "root": "A1",
+    "low": "G#1",
+    "high": "A#1",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C2 v2.ogg",
+    "root": "C2",
+    "low": "B1",
+    "high": "C#2",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Ds2 v2.ogg",
+    "root": "D#2",
+    "low": "D2",
+    "high": "E2",
+    "velocityLow": 85,
+    "tune": 7,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Fs2 v2.ogg",
+    "root": "F#2",
+    "low": "F2",
+    "high": "G2",
+    "velocityLow": 85,
+    "tune": -9,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano A2 v2.ogg",
+    "root": "A2",
+    "low": "G#2",
+    "high": "A#2",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C3 v2.ogg",
+    "root": "C3",
+    "low": "B2",
+    "high": "C#3",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano D3 v2.ogg",
+    "root": "D3",
+    "low": "D3",
+    "high": "D#3",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano E3 v2.ogg",
+    "root": "E3",
+    "low": "E3",
+    "high": "F3",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Fs3 v2.ogg",
+    "root": "F#3",
+    "low": "F#3",
+    "high": "G3",
+    "velocityLow": 85,
+    "tune": -6,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Gs3 v2.ogg",
+    "root": "G#3",
+    "low": "G#3",
+    "high": "A3",
+    "velocityLow": 85,
+    "tune": -3,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano As3 v2.ogg",
+    "root": "A#3",
+    "low": "A#3",
+    "high": "B3",
+    "velocityLow": 85,
+    "tune": -7,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C4 v2.ogg",
+    "root": "C4",
+    "low": "C4",
+    "high": "C#4",
+    "velocityLow": 85,
+    "tune": -5,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano D4 v2.ogg",
+    "root": "D4",
+    "low": "D4",
+    "high": "D#4",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano E4 v2.ogg",
+    "root": "E4",
+    "low": "E4",
+    "high": "F4",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Fs4 v2.ogg",
+    "root": "F#4",
+    "low": "F#4",
+    "high": "G4",
+    "velocityLow": 85,
+    "tune": 3,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Gs4 v2.ogg",
+    "root": "G#4",
+    "low": "G#4",
+    "high": "A4",
+    "velocityLow": 85,
+    "tune": -8,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano As4 v2.ogg",
+    "root": "A#4",
+    "low": "A#4",
+    "high": "B4",
+    "velocityLow": 85,
+    "tune": -6,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C5 v2.ogg",
+    "root": "C5",
+    "low": "C5",
+    "high": "C#5",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano D5 v2.ogg",
+    "root": "D5",
+    "low": "D5",
+    "high": "D#5",
+    "velocityLow": 85,
+    "tune": -5,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano E5 v2.ogg",
+    "root": "E5",
+    "low": "E5",
+    "high": "F5",
+    "velocityLow": 85,
+    "tune": -6,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Fs5 v2.ogg",
+    "root": "F#5",
+    "low": "F#5",
+    "high": "G5",
+    "velocityLow": 85,
+    "tune": -4,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Gs5 v2.ogg",
+    "root": "G#5",
+    "low": "G#5",
+    "high": "A5",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano As5 v2.ogg",
+    "root": "A#5",
+    "low": "A#5",
+    "high": "B5",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C6 v2.ogg",
+    "root": "C6",
+    "low": "C6",
+    "high": "C#6",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Ds6 v2.ogg",
+    "root": "D#6",
+    "low": "D6",
+    "high": "E6",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Fs6 v2.ogg",
+    "root": "F#6",
+    "low": "F6",
+    "high": "G6",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano A6 v2.ogg",
+    "root": "A6",
+    "low": "G#6",
+    "high": "A#6",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C7 v2.ogg",
+    "root": "C7",
+    "low": "B6",
+    "high": "C#7",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Ds7 v2.ogg",
+    "root": "D#7",
+    "low": "D7",
+    "high": "E7",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano Fs7 v2.ogg",
+    "root": "F#7",
+    "low": "F7",
+    "high": "G7",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano A7 v2.ogg",
+    "root": "A7",
+    "low": "G#7",
+    "high": "A#7",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   },
+   {
+    "sample": "GrandPiano C8 v2.ogg",
+    "root": "C8",
+    "low": "B7",
+    "velocityLow": 85,
+    "gain": 4,
+    "release": 0.45
+   }
+  ],
+  "program": 0
+ }
+}
