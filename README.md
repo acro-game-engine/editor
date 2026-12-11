@@ -19,7 +19,7 @@ cd editor
 swift run -c release Editor
 ```
 
-Use release builds (`-c release`) unless you are debugging; debug builds are much slower per frame. Platform dependencies are the engine's: see [Building](https://github.com/acro-game-engine/engine#building) in its README (on Linux, `sudo apt install libvulkan-dev libglfw3-dev zlib1g-dev pkg-config glslc`). On Windows the engine has to be checked out beside the editor (or named by `ACRO_ENGINE`): its per-module DLL packages are path dependencies, so it can't come from its URL there. Windows is configured but untested.
+Use release builds (`-c release`) unless you are debugging; debug builds are much slower per frame. Platform dependencies are the engine's: see [Building](https://github.com/acro-game-engine/engine#building) in its README (on Linux, `sudo apt install libvulkan-dev libglfw3-dev zlib1g-dev pkg-config glslc`). On Windows the engine has to be checked out beside the editor (or named by `ACRO_ENGINE`): its per-module DLL packages are path dependencies, so it can't come from its URL there.
 
 ## Using the editor
 
