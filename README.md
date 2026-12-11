@@ -1,6 +1,6 @@
 # Acro Editor
 
-The editor for [Acro](https://github.com/acro-game-engine/engine), a cross-platform 3D game engine written in Swift. Edit scenes and projects, author content with the builder tools (meshes, terrain, worlds, 2D, animation, logic, audio and music), write game code in Swift and reload it while the editor runs, and build games for every platform. An AI agent can drive the editor through its built-in MCP server.
+The editor for [Acro](https://github.com/acro-game-engine/engine), a cross-platform 2D and 3D game engine written in Swift. Edit scenes and projects, author content with the builder tools (meshes, terrain, worlds, 2D, animation, logic, audio and music), write game code in Swift and reload it while the editor runs, and build games for every platform. An AI agent can drive the editor through its built-in MCP server.
 
 Related repositories:
 
