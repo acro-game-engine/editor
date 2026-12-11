@@ -23,6 +23,27 @@ let engineIdentity = localEngine.map { URL(fileURLWithPath: $0).standardizedFile
 let engine: Target.Dependency = .product(name: "Engine", package: engineIdentity)
 let engineMCP: Target.Dependency = .product(name: "EngineMCP", package: engineIdentity)
 
+// The engine's per-module DLLs (Windows, or ACRO_ENGINE_DLLS=1 elsewhere; the engine's Package.swift,
+// "Engine DLLs on Windows"): there the Engine product is Engine.dll alone, and an executable links
+// only the import libraries of the products its targets name. The editor's code calls into every
+// engine module directly (EngineUI's widgets, EngineScene's undo stack...), so EditorCore also
+// names each module's own package (the engine's Sources/Engine*/Package.swift, whatever modules
+// it has), or Editor.exe and the test runner don't link.
+#if os(Windows)
+let engineDLLs = true
+#else
+let engineDLLs = environment["ACRO_ENGINE_DLLS"].map { $0 != "0" && !$0.isEmpty } ?? false
+#endif
+let engineModulePackages: [String] = {
+    guard engineDLLs, let localEngine else { return [] }
+    let sources = URL(fileURLWithPath: localEngine).appendingPathComponent("Sources")
+    let folders = (try? FileManager.default.contentsOfDirectory(atPath: sources.path)) ?? []
+    return folders.filter { $0.hasPrefix("Engine") && $0 != "Engine" && $0 != "EngineMCP"
+        && FileManager.default.fileExists(atPath: sources.appendingPathComponent($0).appendingPathComponent("Package.swift").path) }.sorted()
+}()
+let engineModuleDependencies: [Package.Dependency] = engineModulePackages.map { .package(path: "\(localEngine!)/Sources/\($0)") }
+let engineModules: [Target.Dependency] = engineModulePackages.map { .product(name: $0, package: $0.lowercased()) }
+
 // Game modules resolve Engine's symbols against the host process when loaded, so the hosts (the
 // editor, and the test runner that loads modules) export them: executables do on macOS; on Linux
 // they need --export-dynamic. On Windows the engine is Engine.dll and modules link Engine.lib
@@ -51,11 +72,11 @@ let package = Package(
     products: [
         .executable(name: "Editor", targets: ["Editor"]),
     ],
-    dependencies: [enginePackage],
+    dependencies: [enginePackage] + engineModuleDependencies,
     targets: [
         // The editor's logic and the builder tabs' modules (unit-tested by EditorTests), and a thin
         // executable that runs it (`swift run Editor [scene.json]`).
-        .target(name: "EditorCore", dependencies: [engine, engineMCP], linkerSettings: windowsLinkerSettings),
+        .target(name: "EditorCore", dependencies: [engine, engineMCP] + engineModules, linkerSettings: windowsLinkerSettings),
         // The builder tabs, in modules that depend only on EditorCore so release builds compile
         // them in parallel (EditorCore/EditorBuilders.swift). EditorBuilders registers them all.
         .target(name: "EditorBuildersMesh", dependencies: ["EditorCore", engine, engineMCP], linkerSettings: windowsLinkerSettings),
