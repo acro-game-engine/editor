@@ -37,7 +37,7 @@ A project's `"game"` setting (`Project.json`) names its game code, a SwiftPM tar
 ## Tests
 
 ```sh
-swift test --filter <Suite>
+swift test --filter <suite>
 ```
 
 The tests that load game modules use the fixtures in `Tests/` (`GameModuleTest*`, and `Tests/Fixtures/Samples`, a copy of the samples' SampleGame code and project). The slow end-to-end export tests (`BUILD_GAME_EXPORT_TEST=1`, `WEB_EXPORT_TEST=1`) export the samples repository's SampleGame from `../samples` (or `ACRO_SAMPLES`).
