@@ -2,10 +2,10 @@ import EditorCore
 import Engine
 import Foundation
 
-/// The builder tabs of this module: the Timeline, the Animation Graph Builder and the Character Builder (see EditorCore/EditorBuilders.swift).
+/// The builder tabs of this module: the Timeline, the Animation Graph Builder, the Character Builder and the Cloth tab (see EditorCore/EditorBuilders.swift).
 @MainActor
 package enum EditorBuildersAnimation {
-    package static var modules: [EditorBuilderModule] { [timeline, animationGraph, character] }
+    package static var modules: [EditorBuilderModule] { [timeline, animationGraph, character, cloth] }
 
     static let timelineAsset = EditorBuilderAsset(isFile: { $0.isTimelineFile($1) }, newTitle: "New Timeline", newCommand: TimelineNewCommand.id,
                                              create: { $0.run(TimelineNewCommand.self, .init(folder: $1))?.asset },
@@ -95,6 +95,34 @@ package enum EditorBuildersAnimation {
             }
         }
     }
+
+    static let clothAsset = EditorBuilderAsset(isFile: { $0.isClothFile($1) }, newTitle: "New Cloth", newCommand: ClothNewCommand.id,
+                                               create: { $0.run(ClothNewCommand.self, .init(folder: $1))?.asset },
+                                               open: { $0.run(ClothOpenCommand.self, .init(asset: AssetReference($1))) })
+
+    static var cloth: EditorBuilderModule {
+        EditorBuilderModule(panelID: EditorLayout.clothBuilder, title: "Cloth", passesPointerThrough: true, commands: EditorClothCommands.all,
+                            asset: clothAsset, inspector: { context in
+            let session = context.session, id = context.asset
+            guard session.isClothFile(id) else { return nil }
+            let open = Button("Open in Cloth Builder", role: .primary, name: "openClothBuilder") { [unowned session] in
+                session.run(ClothOpenCommand.self, .init(asset: AssetReference(id)))
+            }
+            open.command = ClothOpenCommand.id.rawValue
+            open.tooltip = "Edit this cloth in the Cloth tab, simulating live in the wind (or double-click it in the Assets panel)"
+            let profile = session.assets?.cloth(of: id)
+            return [HStack(spacing: 6, [open, Spacer()]),
+                    context.note("A simulated \(profile?.shape.rawValue ?? "panel"): cloth.apply puts it on a scene entity (a flag on a pole) or a character (the Character Builder's Cloth section).")]
+        }) { app in
+            let workspace = ClothWorkspace(session: app.session)
+            return .viewport(workspace, app: app) { [unowned app, unowned workspace] in
+                app.session.onOpenCloth = { [unowned app, unowned workspace] id in
+                    guard workspace.open(id) else { return }
+                    app.showBuilderPanel(EditorLayout.clothBuilder)
+                }
+            }
+        }
+    }
 }
 
 extension TimelineWorkspace: EditorViewportBuilder {}
@@ -108,6 +136,8 @@ extension EditorApp {
     public var animGraphWorkspace: AnimationGraphWorkspace! { builderWorkspace(AnimationGraphWorkspace.self) }
     /// The Character Builder tab (CharacterBuilderWorkspace.swift).
     public var characterWorkspace: CharacterBuilderWorkspace! { builderWorkspace(CharacterBuilderWorkspace.self) }
+    /// The Cloth tab (ClothWorkspace.swift).
+    public var clothWorkspace: ClothWorkspace! { builderWorkspace(ClothWorkspace.self) }
 }
 
 extension AssetBrowserModel {
@@ -122,4 +152,8 @@ extension AssetBrowserModel {
     /// Creates a character in the current folder (`character.new`) and selects it.
     @discardableResult
     public func newCharacter() -> AssetID? { newBuilderAsset(EditorBuildersAnimation.characterAsset) }
+
+    /// Creates a cloth in the current folder (`cloth.new`) and selects it.
+    @discardableResult
+    public func newCloth() -> AssetID? { newBuilderAsset(EditorBuildersAnimation.clothAsset) }
 }

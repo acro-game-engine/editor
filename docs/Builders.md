@@ -372,6 +372,37 @@ Presets: `ocean` (open sea in an 8 m/s breeze: long swell, deep blue, crest foam
 
 Tools: `water.new`, `water.get`, `water.set`, `water.edit`, `water.place`, `water.lake`, `water.river`, `water.sample`, `water.open`, `water.preview {hours, size}`, `water.examples`.
 
+## Cloth Builder
+
+A `.cloth` file is simulated cloth: a flag, a banner, a cape or a skirt. The cloth runs on the CPU at the game's fixed step (60 a second) with an XPBD solver: edges that barely stretch, bending between neighboring triangles, tethers that keep every point within reach of the pinned edge, drag and lift from the scene's wind and weather, and collisions with character capsules, spheres and the floor.
+
+Make one with the Assets panel's New Cloth (or `cloth.new {preset}`) and open it in the Cloth tab: the file's preview (a flag or banner on its pole, a cape or skirt on a mannequin) simulating live, with a Wind slider, Pause and Restart in the toolbar, preset buttons and the file's keys as a form; each change is one undo step. Right-drag orbits, the wheel zooms. `cloth.preview {wind, seconds}` returns a PNG of the preview after it has settled.
+
+Presets: `cape` (a knee-length wool cape from the shoulders, tethered and colliding with the body), `flag` (a 1.5 x 1 m cotton flag held along its left edge), `skirt` (a calf-length skirt around the hips, kept near the legs), `banner` (a heavy 0.8 x 2 m canvas banner hanging from its top edge).
+
+```json
+{"shape": "panel", "size": [2, 1.2], "segments": [28, 16], "pin": "left",
+ "mass": 0.15, "stretch": 0.97, "bend": 0.05, "tether": 1.05,
+ "drag": 1, "lift": 0.5, "wind": 1.3, "color": [0.8, 0.15, 0.1]}
+```
+
+- Shape: `shape` `panel` (a sheet `size` [w, h] meters: flags and banners), `cape` (from the shoulders down the back, wider at the hem by `flare`), `skirt` (a cone around the hips, `size.x` the waist around) or `mesh` (the mesh of the entity it is put on, skinned or not); `segments` [across, down].
+- Pins: `pin` `top`, `left`, `right`, `corners`, `paint` (vertices whose vertex color channel `pinPaint` is at least 0.5) or `none`; `pinDepth` holds a strip; `bone` is what the pinned edge follows on a character (default `chest` for capes, `hips` for skirts).
+- Material: `mass` (kg/m²: cotton 0.15, canvas 0.35, leather 0.8), `stretch` 0-1 (1 doesn't stretch), `bend` 0-1 (0 silk, 1 card), `tether` (1.05: at most 5% longer than the path from the pins; 0 off), `maxDistance` (skinned cloth's reach from its skinned pose), `damping`.
+- Air: `drag`, `lift` (ripples), `wind` (times the scene's wind and weather), `gravity` (times).
+- Collision: `collide`, `thickness`, `friction`, `colliders` [{`bone`, `center`, `radius`, `end` for a capsule}], `floor` (a world height), `selfCollision` (off by default; it costs the most).
+- Quality: `substeps` per fixed step (more is stiffer and steadier).
+- Look: `color` (sRGB), `roughness`, `texture`.
+
+**Putting it on.** `cloth.apply` does it in one undoable step:
+- `{entity}`: a panel, cape or skirt sheet becomes a child entity "Cloth" under the entity at `position` (a flag on a pole entity); a `mesh`-shaped cloth simulates the entity's own `MeshRenderer` (or its first descendant's).
+- `{character, name}`: the garment is written to the `.character` file's `cloth` key, fitted to the rig (a cape at the shoulders, a skirt at the hips), skinned to its bone and kept off the body by capsules on the bones. The Character Builder's **Cloth** section does the same (pick a `.cloth` file and **Wear**; **Remove** takes it off).
+- `remove: true` takes it off.
+
+The `Cloth` component (`cloth`: a path, `asset:<id>` or `preset:<name>`; extra `colliders` on other entities; `collidesWithCharacters`; `isSimulating`) is what simulates. It runs in play mode, in games, in the Cloth tab and in the Character Builder; the edit-mode Scene view shows the rest shape. Pinned points follow the entity (or the skinned bones); free points are pushed out of nearby `CharacterController` capsules and sphere and capsule colliders.
+
+Tools: `cloth.new`, `cloth.get`, `cloth.set`, `cloth.edit`, `cloth.open`, `cloth.preview {wind, seconds, size}`, `cloth.examples`, `cloth.presets`, `cloth.apply`.
+
 ## Terrain Builder
 
 Terrain assets (`.terrain`, JSON under `Assets/`) describe outdoor ground as a heightmap. The importer splits it into chunk meshes with smooth normals and a triangle-mesh collider each, sets up the painted texture layers for per-pixel blending on the GPU, and builds a prefab of the chunks plus the scattered props (props sharing a mesh and material draw as one instanced batch). Placed copies update when the file changes.
@@ -406,6 +437,8 @@ Clips from other assets go in the same `clips` list as objects: `{"name": "wave"
 To see placed characters move while you edit, turn on **View > Animate in Scene View** (`view.animateInEditMode`): every character, glTF model with asset clips and animation graph in the scene plays its Animator from its starting state (a character's `defaultClip`, usually idle) in the Scene view without entering play mode. It is an editor-only display: the pose is never written into the scene, so saving, undo and the inspector keep the authored transforms.
 
 Editor MCP clients can use `character.new {template, proportions, colors}`, `character.edit {proportions, colors, attach, detach, updateAttachments, template, clips}`, `character.set`, `character.get` (bones, clips and their references), `character.bones {template}` (a template's bones without a file) and `character.open {clip}`. See [MCPTools.md](MCPTools.md) for schemas and parameters.
+
+**Cloth.** The `cloth` key maps garment names to `.cloth` files (`{"cape": "Cloth/Cape.cloth"}`). Each garment is fitted to the rig (capes hang from the shoulders, skirts from the hips), skinned to its bone and imported as an entity "Cloth <Name>" with a `Cloth` component whose capsules follow the bones; it simulates in the Character Builder's view and in play mode. Add one in the sidebar's **Cloth** section or with `cloth.apply {character}` (see "Cloth Builder").
 
 Not yet: retargeting clips from skeletons whose bones rest rotated differently (most glTF rigs; clips from other assets play by plain name match), editing the skeleton or adding bones, and authored clip curves; the Animation Graph Builder is meant to replace the generated state machine.
 

@@ -247,6 +247,7 @@ public final class CharacterBuilderView {
     private var gridEntities: [Entity] = []
     private var listed: [String] = []
     private var newAsset = 0
+    private var newCloth = 0
     private var newBone = Int.max  // the template's hand bone until one is picked
     private var pending: (character: CharacterBuild, label: String, select: String?)?
     private static var selections: [AssetID: String] = [:]
@@ -411,6 +412,7 @@ public final class CharacterBuilderView {
         layOutRagdoll()
         layOutIK()
         layOutCombat()
+        layOutCloth()
 
         let problems = character.problems + CharacterCheck.problems(character, in: session)
         if !problems.isEmpty {
@@ -528,6 +530,60 @@ public final class CharacterBuilderView {
             let hitboxes = rig.hitboxes(combat).map { "\($0.name) on \($0.bone) in \($0.state ?? $0.clip ?? "?") \(String(format: "%.2f–%.2f", $0.start, $0.end))" }
             view.addChild(note("\(rig.hurtboxes(combat).count) hurtboxes on the bones. Hitboxes: \(hitboxes.isEmpty ? "none" : hitboxes.joined(separator: "; ")). Edit tracks with character.combat {hitboxes}; show them in the Scene view with combat.overlay."))
         }
+    }
+
+    /// The cloth section (Roadmap 6A): garments from `.cloth` files fitted to the rig (`cloth.apply`).
+    private func layOutCloth() {
+        view.addChild(Separator())
+        view.addChild(Label("Cloth", role: .secondary))
+        for (name, path) in character.cloth.sorted(by: { $0.key < $1.key }) {
+            let open = Button("Open", name: "characterClothOpen.\(name)") { [unowned self] in
+                session.run(ClothOpenCommand.self, .init(path: path))
+            }
+            open.command = ClothOpenCommand.id.rawValue
+            open.tooltip = "Edit \(path) in the Cloth tab"
+            let remove = Button("Remove", name: "characterClothRemove.\(name)") { [unowned self] in
+                var edited = character
+                edited.cloth[name] = nil
+                apply(edited, label: "Remove Cloth \(name)")
+            }
+            remove.command = CharacterEditCommand.id.rawValue
+            remove.tooltip = "Take this garment off"
+            let label = Label(name + "  ·  " + path, role: .caption)
+            label.style.shrink = 1
+            view.addChild(HStack(spacing: 4, [label, Spacer(), open, remove]))
+        }
+        let files = clothPaths()
+        guard !files.isEmpty else {
+            view.addChild(note("Make a cape or skirt with New Cloth in the Assets panel (or cloth.new), then put it on here."))
+            return
+        }
+        newCloth = min(newCloth, files.count - 1)
+        let picker = Dropdown(options: files, selectedIndex: newCloth, name: "characterClothAsset") { [unowned self] i in newCloth = i }
+        picker.tooltip = "The .cloth file to wear (a cape hangs from the shoulders, a skirt from the hips)"
+        let add = Button("Wear", name: "characterClothAdd") { [unowned self] in
+            let path = files[newCloth]
+            let shape = assets?.id(forPath: path).flatMap { assets?.cloth(of: $0) }?.shape ?? .cape
+            var edited = character
+            var name = shape.rawValue, n = 2
+            while edited.cloth[name] != nil {
+                name = "\(shape.rawValue) \(n)"
+                n += 1
+            }
+            edited.cloth[name] = path
+            apply(edited, label: "Wear \(name)")
+        }
+        add.command = CharacterEditCommand.id.rawValue
+        view.addChild(HStack(spacing: 4, [picker, add]))
+        if !character.cloth.isEmpty {
+            view.addChild(note("Garments are skinned to their bone, kept off the body by capsules on the bones, and simulate here and in play mode in the scene's wind."))
+        }
+    }
+
+    /// The project's `.cloth` files.
+    func clothPaths() -> [String] {
+        guard let assets else { return [] }
+        return assets.allRecords.filter { $0.importer == BuiltInImporterName.cloth }.map(\.path).sorted()
     }
 
     private func addGrid<C: Component>(_ proxy: C, name: String, onCommit: @escaping (C) -> Void) {
