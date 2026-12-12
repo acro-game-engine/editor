@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 529 tools.
+named by its id (see README › Use the editor › AI control). 533 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -55,6 +55,7 @@ optional arguments.
 | `launcher` | [`launcher.dismiss`](#launcherdismiss), [`launcher.settings`](#launchersettings), [`launcher.show`](#launchershow) |
 | `layout` | [`layout.reset`](#layoutreset) |
 | `lighting` | [`lighting.bake`](#lightingbake), [`lighting.debug`](#lightingdebug) |
+| `lobby` | [`lobby.act`](#lobbyact), [`lobby.start`](#lobbystart), [`lobby.state`](#lobbystate), [`lobby.stop`](#lobbystop) |
 | `log` | [`log.clear`](#logclear), [`log.read`](#logread) |
 | `loot` | [`loot.edit`](#lootedit), [`loot.examples`](#lootexamples), [`loot.get`](#lootget), [`loot.group`](#lootgroup), [`loot.new`](#lootnew), [`loot.preview`](#lootpreview), [`loot.set`](#lootset), [`loot.state`](#lootstate) |
 | `mail` | [`mail.send`](#mailsend), [`mail.state`](#mailstate) |
@@ -4418,6 +4419,118 @@ Result:
 - `probes`: boolean
 - `reflectionProbes`: integer
 - `volumes`: boolean
+
+## lobby
+
+### `lobby.act`
+
+**Lobby Action**
+
+Makes simulated `player` (1-based) act in the lobby: ready, unready, chat (`value`), leave (the host leaving migrates the host), join (`value`: a code, default the lobby's), create, start (host: `value` the match address), kick (host: `target` player), setting / sessionData / memberData (`key`, `value`), list (public lobbies). Then runs `seconds` (default 1) of simulated time and returns the lobby. Host-only actions by a member fail as they would in the game (see the player's events).
+
+Arguments:
+
+- `action`: "ready" \| "unready" \| "chat" \| "leave" \| "join" \| "create" \| "start" \| "kick" \| "setting" \| "sessionData" \| "memberData" \| "list"
+- `key?`: string
+- `player`: integer
+- `seconds?`: number
+- `target?`: integer
+- `value?`: string
+
+Result:
+
+- `active`: boolean
+- `chat`: [string]
+- `code?`: string
+- `host?`: string
+- `hostMigrations`: integer
+- `lobbies`: integer
+- `match?`: {address: string, epoch: integer, hostID: integer}
+- `members`: [string]
+- `name?`: string
+- `phase?`: string
+- `players`: [{events: [string], inLobby: boolean, isHost: boolean, memberID?: string, name: string, player: integer}]
+- `sessionData`: object
+- `settings?`: {data: object, isPublic: boolean, joinInProgress: boolean, maxMembers: integer, mode: string, name: string}
+
+### `lobby.start`
+
+**Start Lobby Simulation**
+
+Simulates a session game's lobby with `players` local players (1-8, default 2) on a loopback lobby service: player 1 creates it (`name`, `maxMembers`, `mode`, `isPublic`) and the others join by its code. Replaces a running simulation. In play mode player 1's lobby is the game's `world.lobby` (lobby Visual Script nodes, the lobby screen). Then lobby.act and lobby.state.
+
+Arguments:
+
+- `isPublic?`: boolean
+- `maxMembers?`: integer
+- `mode?`: string
+- `name?`: string
+- `names?`: [string]
+- `players?`: integer
+
+Result:
+
+- `active`: boolean
+- `chat`: [string]
+- `code?`: string
+- `host?`: string
+- `hostMigrations`: integer
+- `lobbies`: integer
+- `match?`: {address: string, epoch: integer, hostID: integer}
+- `members`: [string]
+- `name?`: string
+- `phase?`: string
+- `players`: [{events: [string], inLobby: boolean, isHost: boolean, memberID?: string, name: string, player: integer}]
+- `sessionData`: object
+- `settings?`: {data: object, isPublic: boolean, joinInProgress: boolean, maxMembers: integer, mode: string, name: string}
+
+### `lobby.state`
+
+**Lobby State** · _read-only_
+
+The simulated lobby: code, phase, host, members (ready, host), settings, session data, the match, chat, each player's view and recent events, and the service's lobby count and host migrations. `active` false without lobby.start.
+
+Arguments: none.
+
+Result:
+
+- `active`: boolean
+- `chat`: [string]
+- `code?`: string
+- `host?`: string
+- `hostMigrations`: integer
+- `lobbies`: integer
+- `match?`: {address: string, epoch: integer, hostID: integer}
+- `members`: [string]
+- `name?`: string
+- `phase?`: string
+- `players`: [{events: [string], inLobby: boolean, isHost: boolean, memberID?: string, name: string, player: integer}]
+- `sessionData`: object
+- `settings?`: {data: object, isPublic: boolean, joinInProgress: boolean, maxMembers: integer, mode: string, name: string}
+
+### `lobby.stop`
+
+**Stop Lobby Simulation**
+
+Ends the lobby simulation (and clears the game's `world.lobby` in play mode when it was the simulation's).
+
+Arguments: none.
+
+Result:
+
+- `active`: boolean
+- `chat`: [string]
+- `code?`: string
+- `host?`: string
+- `hostMigrations`: integer
+- `lobbies`: integer
+- `match?`: {address: string, epoch: integer, hostID: integer}
+- `members`: [string]
+- `name?`: string
+- `phase?`: string
+- `players`: [{events: [string], inLobby: boolean, isHost: boolean, memberID?: string, name: string, player: integer}]
+- `sessionData`: object
+- `settings?`: {data: object, isPublic: boolean, joinInProgress: boolean, maxMembers: integer, mode: string, name: string}
 
 ## log
 
