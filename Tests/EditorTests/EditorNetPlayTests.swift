@@ -330,4 +330,181 @@ import Testing
         #expect(!headless.run(Playtest(steps: [.tool("net.start")])).errors.isEmpty)
         session.stop()
     }
+
+    // MARK: Network debugger (Roadmap 4B)
+
+    @Test func bandwidthAndDesyncTools() throws {
+        let session = makeSession()
+        let (spinner, _) = try setUpScene(session)
+        #expect(!session.commands.isAvailable(NetDesyncStartCommand.self) && !session.commands.isAvailable(NetBandwidthCommand.self))
+        try session.commands.run(NetStartCommand.self, .init(clients: 2, latencyMs: 40, loss: 0.02))
+        #expect(throws: (any Error).self) { try session.commands.run(NetDesyncReportCommand.self, .init()) }
+        var state = try session.commands.run(NetDesyncStartCommand.self, .init(client: 2, frames: 600))
+        #expect(state.recording && state.client == 2 && state.maxFrames == 600)
+        #expect(throws: (any Error).self) { try session.commands.run(NetDesyncStartCommand.self, .init(client: 9)) }
+        try session.commands.run(PlayStepCommand.self, .init(frames: 90))
+
+        // Bandwidth by component and by entity: the spinning entities cost the most.
+        let bandwidth = try session.commands.run(NetBandwidthCommand.self, .init(client: 2, limit: 3))
+        #expect((bandwidth.components.first { $0.component == Transform.componentName }?.bytesPerSecond ?? 0) > 0, "\(bandwidth)")
+        #expect(bandwidth.components.map(\.bytesPerSecond) == bandwidth.components.map(\.bytesPerSecond).sorted(by: >))
+        #expect(bandwidth.relevantEntities > 0 && bandwidth.snapshotBytesPerSecond > 0)
+        #expect(bandwidth.entities.count == 3 && bandwidth.truncated)
+        #expect(bandwidth.entities.contains { $0.name == "Spinner" || $0.name == "Moon" }, "\(bandwidth.entities)")
+        #expect(bandwidth.entities.map(\.bytesPerSecond) == bandwidth.entities.map(\.bytesPerSecond).sorted(by: >))
+        let stats = try session.commands.run(NetStatsCommand.self)
+        #expect(stats.server.allSatisfy { ($0.topEntities?.count ?? 0) > 0 })
+
+        // In sync so far.
+        var report = try session.commands.run(NetDesyncReportCommand.self, .init())
+        #expect(report.report.inSync && report.report.comparedFrames > 20 && report.summary.hasPrefix("In sync"), "\(report.summary)")
+
+        // Client 2's world renames the spinner behind replication's back: found, named, with both values.
+        let client = session.netPlay!.client(2)!
+        let copy = try #require(client.world.entity(for: spinner))
+        client.world.add(Name("Renamed On The Client"), to: copy)
+        try session.commands.run(PlayStepCommand.self, .init(frames: 20))
+        report = try session.commands.run(NetDesyncReportCommand.self, .init())
+        let divergence = try #require(report.report.divergence)
+        #expect(divergence.entity == spinner && divergence.name == "Spinner" && divergence.component == Name.componentName, "\(divergence)")
+        #expect(divergence.client?.contains("Renamed On The Client") == true && divergence.server?.contains("Spinner") == true)
+        #expect(report.summary.hasPrefix("Diverged at tick \(divergence.tick): Spinner"), "\(report.summary)")
+
+        // Stopping keeps the recording for the report; play.stop drops it all.
+        state = try session.commands.run(NetDesyncStopCommand.self)
+        let frames = state.serverFrames
+        #expect(!state.recording && frames > 0)
+        try session.commands.run(PlayStepCommand.self, .init(frames: 10))
+        report = try session.commands.run(NetDesyncReportCommand.self, .init())
+        #expect(report.state.serverFrames == frames && report.report.divergence?.entity == spinner)
+        try session.commands.run(PlayStopCommand.self)
+        #expect(session.netPlay == nil)
+    }
+
+    @Test func replicateToolMarksComponentsAndFieldsInTheSceneFile() throws {
+        let session = makeSession()
+        let world = session.world
+        let spinner = world.spawn(Transform(), MeshRenderer(mesh: .cube), Name("Spinner"), Spin(axis: Vec3(0, 1, 0), speed: 2))
+        let id = world.id(of: spinner)!
+        var result = try session.commands.run(NetReplicateCommand.self, .init(entity: id))
+        #expect(!result.replicated && result.components.contains { $0.component == Spin.componentName && !$0.replicated })
+        let depth = session.undo.undoDepth
+        result = try session.commands.run(NetReplicateCommand.self, .init(entity: id, component: Spin.componentName, fields: ["speed"]))
+        #expect(session.undo.undoDepth == depth + 1)
+        let spin = try #require(result.components.first { $0.component == Spin.componentName })
+        #expect(spin.replicated && spin.fields == ["speed"] && spin.availableFields.contains("axis") && spin.onEntity)
+        let transform = try #require(result.components.first { $0.component == Transform.componentName })
+        #expect(transform.replicated && transform.fields == nil && transform.availableFields.isEmpty, "Transform always goes whole")
+        #expect(world.get(Replicated.self, for: spinner) == Replicated(components: [Transform.componentName, Spin.componentName],
+                                                                          fields: [Spin.componentName: ["speed"]]))
+        #expect(throws: (any Error).self) {
+            try session.commands.run(NetReplicateCommand.self, .init(entity: id, component: Spin.componentName, fields: ["nope"]))
+        }
+        #expect(throws: (any Error).self) {
+            try session.commands.run(NetReplicateCommand.self, .init(entity: id, component: Transform.componentName, fields: ["position"]))
+        }
+
+        // Saved as the Replicated component's `components` and `fields`, and read back the same.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("NetDebug4B-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("NetDebug4B.scene")
+        try session.document.save(to: url)
+        let text = try String(contentsOf: url, encoding: .utf8)
+        #expect(text.contains("\"fields\"") && text.contains("\"speed\""), "\(text)")
+        let loaded = EditorDocument()
+        try loaded.open(url)
+        var reloaded: [Replicated] = []
+        loaded.world.query(Replicated.self) { _, replicated in reloaded.append(replicated) }
+        #expect(reloaded.map(\.fields) == [[Spin.componentName: ["speed"]]])
+
+        // Undo puts it back; whole again; off; the entity's Replicated removed.
+        #expect(session.performUndo())
+        #expect(world.get(Replicated.self, for: spinner) == nil)
+        #expect(session.performRedo())
+        result = try session.commands.run(NetReplicateCommand.self, .init(entity: id, component: Spin.componentName))
+        #expect(result.components.first { $0.component == Spin.componentName }?.fields == nil)
+        result = try session.commands.run(NetReplicateCommand.self, .init(entity: id, component: Spin.componentName, replicated: false))
+        #expect(world.get(Replicated.self, for: spinner)?.components == [Transform.componentName])
+        result = try session.commands.run(NetReplicateCommand.self, .init(entity: id, replicated: false))
+        #expect(!result.replicated && world.get(Replicated.self, for: spinner) == nil)
+
+        // Network play sends only the marked field: a client keeps its own axis.
+        try session.commands.run(NetReplicateCommand.self, .init(entity: id, component: Spin.componentName, fields: ["speed"]))
+        try session.commands.run(NetStartCommand.self, .init(clients: 1))
+        try session.commands.run(PlayStepCommand.self, .init(frames: 30))
+        let client = session.netPlay!.clients[0]
+        let copy = try #require(client.world.entity(for: id))
+        client.world.add(Spin(axis: Vec3(1, 0, 0), speed: 2), to: copy)
+        var server = world.get(Spin.self, for: spinner)!
+        server.speed = 7
+        server.axis = Vec3(0, 0, 1)
+        world.add(server, to: spinner)
+        try session.commands.run(PlayStepCommand.self, .init(frames: 30))
+        #expect(client.world.get(Spin.self, for: copy)?.speed == 7 && client.world.get(Spin.self, for: copy)?.axis == Vec3(1, 0, 0))
+        try session.commands.run(PlayStopCommand.self)
+    }
+
+    @Test func inspectorReplicationSectionAndNetworkPanel() throws {
+        let app = EditorApp(options: EditorOptions(deterministic: true))
+        app.setupWithoutWindow(size: Vec2(1600, 1000), scale: 1)
+        let session = app.session
+        let world = session.world
+        let spinner = world.spawn(Transform(), MeshRenderer(mesh: .cube), Name("Spinner"), Spin(axis: Vec3(0, 1, 0), speed: 2))
+        let id = world.id(of: spinner)!
+        session.selection.select(id)
+        app.syncPanels()
+        let section = app.inspector.replicationSection
+        #expect(!section.view.isHidden && !section.toggle.isOn)
+
+        // The toggle adds the Replicated component; a component's box sends it; Fields picks fields.
+        section.toggle.onChange?(true)
+        app.syncPanels()
+        #expect(world.get(Replicated.self, for: spinner)?.components == [Transform.componentName])
+        let spinBox = try #require(section.view.descendant(named: "replicate.\(Spin.componentName)") as? Checkbox)
+        #expect(!spinBox.isOn)
+        spinBox.onChange?(true)
+        app.syncPanels()
+        #expect(world.get(Replicated.self, for: spinner)?.replicates(Spin.componentName) == true)
+        let fieldsButton = try #require(section.view.descendant(named: "replicateFields.\(Spin.componentName)") as? Button)
+        fieldsButton.activate()
+        app.syncPanels()
+        let axisBox = try #require(section.view.descendant(named: "replicateField.\(Spin.componentName).axis") as? Checkbox)
+        #expect(axisBox.isOn, "whole: every field on")
+        axisBox.onChange?(false)
+        app.syncPanels()
+        let fields = world.get(Replicated.self, for: spinner)?.fields(of: Spin.componentName)
+        #expect(fields != nil && fields?.contains("axis") == false && fields?.contains("speed") == true, "\(String(describing: fields))")
+        #expect((section.view.descendant(named: "replicateNote.\(Spin.componentName)") as? Label)?.text.contains("fields") == true)
+        let all = try #require(section.view.descendant(named: "replicateAll.\(Spin.componentName)") as? Checkbox)
+        #expect(!all.isOn)
+        all.onChange?(true)
+        app.syncPanels()
+        #expect(world.get(Replicated.self, for: spinner)?.fields.isEmpty == true)
+        section.toggle.onChange?(false)
+        app.syncPanels()
+        #expect(world.get(Replicated.self, for: spinner) == nil)
+
+        // The Network panel: idle, then the tables during network play, then a desync comparison.
+        let panel = app.networkPanel!
+        panel.refresh(time: 0, force: true)
+        #expect(panel.view.descendant(named: "networkIdle")?.parent?.isHidden == false)
+        #expect(EditorLayout.panelIDs.contains(EditorLayout.network))
+        panel.startButton.activate()
+        #expect(session.netPlay?.clients.count == 2)
+        try session.commands.run(PlayStepCommand.self, .init(frames: 60))
+        panel.refresh(time: 1, force: true)
+        #expect(panel.clientsTable.rowCount == 3 && panel.clientsTable.cells(1).first == "Client 1", "\(panel.clientsTable.cells(1))")
+        #expect(panel.componentsTable.rowCount > 1 && panel.entitiesTable.rowCount > 1)
+        #expect(panel.componentsTable.cells(0).first == "Component")
+        panel.recordButton.activate()
+        #expect(session.netPlay?.desync?.recording == true)
+        try session.commands.run(PlayStepCommand.self, .init(frames: 30))
+        panel.compareButton.activate()
+        panel.refresh(time: 2, force: true)
+        #expect(panel.lastDesync?.report.inSync == true)
+        #expect((panel.view.descendant(named: "networkDesync") as? Label)?.text.contains("In sync") == true)
+        try session.commands.run(PlayStopCommand.self)
+        _ = id
+    }
 }

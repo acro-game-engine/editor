@@ -25,6 +25,12 @@ import Foundation
 // Stopping play (or `net.stop`, or reloading game code) ends network play and drops the client
 // worlds.
 //
+// The network debugger (Roadmap 4B): the Network panel (NetworkDebuggerPanel.swift) shows the
+// numbers of `net.stats` and `net.bandwidth` (bytes per second by component and by entity,
+// relevant entities, budget drops per client), and desync replay (`net.desync.start` /
+// `.stop` / `.report`) records the server's and one client's replicated state frame by frame
+// (`NetDesyncRecorder`) and reports the first tick where the client's world differs.
+//
 // Typed messages and gameplay: the server has a `NetServerMessages` and every client a
 // `NetClientMessages` (the loaded game module's protocol version and handlers, as on a dedicated
 // server), plus the networked gameplay services on both sides (`NetGameplayServer` /
@@ -98,6 +104,46 @@ public final class EditorNetPlay {
     public let profiler: ServerProfiler
     /// Clients whose interest-management viewpoint `net.relevance` set (the others follow the scene's camera).
     private var fixedViewpoints: Set<Int> = []
+
+    /// Desync replay (`net.desync.*`): the client recorded and both recorders (kept after
+    /// `stop` for the report).
+    public struct Desync {
+        public var client: Int
+        public let server: NetDesyncRecorder
+        public let recorder: NetDesyncRecorder
+        public var recording: Bool
+    }
+    public private(set) var desync: Desync?
+
+    /// Starts recording the server's and client `index`'s replicated state frame by frame
+    /// (anything recorded before is dropped).
+    func startDesync(client index: Int, frames: Int) throws {
+        let client = try client(index).orThrow("No client \(index) (net.stats lists them)")
+        stopDesync()
+        let server = NetDesyncRecorder(side: .server, maxFrames: frames)
+        let recorder = NetDesyncRecorder(side: .client, maxFrames: frames)
+        self.server.desyncRecorder = server
+        client.net.desyncRecorder = recorder
+        desync = Desync(client: index, server: server, recorder: recorder, recording: true)
+    }
+
+    /// Stops recording; what was recorded stays for `desyncReport`.
+    func stopDesync() {
+        guard var current = desync else { return }
+        server.desyncRecorder = nil
+        client(current.client)?.net.desyncRecorder = nil
+        current.recording = false
+        desync = current
+    }
+
+    /// Compares the recordings (see `NetDesyncReport.compare`), entities named as in the scene.
+    func desyncReport(lagFrames: Int) -> NetDesyncReport? {
+        guard let desync else { return nil }
+        let world = session.world
+        return NetDesyncReport.compare(server: desync.server, client: desync.recorder, lagFrames: lagFrames) { id in
+            world.entity(for: id).flatMap { world.get(Name.self, for: $0)?.value }
+        }
+    }
 
     static let replicatedComponents = [Transform.componentName, MeshRenderer.componentName, Name.componentName]
 

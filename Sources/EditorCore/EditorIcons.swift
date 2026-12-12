@@ -484,6 +484,7 @@ public enum EditorIcons {
         EditorLayout.stats: "gauge",
         EditorLayout.profiler: "chart-column",
         EditorLayout.memory: "memory-stick",
+        EditorLayout.network: "globe",
         EditorLayout.assets: "folder",
         EditorLayout.activity: "bot",
         EditorLayout.scripts: "file-code",

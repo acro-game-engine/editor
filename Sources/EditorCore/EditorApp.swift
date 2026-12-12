@@ -167,6 +167,8 @@ public final class EditorApp: Game, EditorHost {
     /// The GPU profiler timeline and the memory budgets (ProfilerPanel.swift).
     private(set) var profilerPanel: ProfilerPanel!
     private(set) var memoryPanel: MemoryPanel!
+    /// The network debugger (NetworkDebuggerPanel.swift).
+    private(set) var networkPanel: NetworkDebuggerPanel!
     let viewportWidget = ViewportWidget()
     /// The Game panel's content: what the scene's camera sees.
     let gameWidget = ViewportWidget(name: "gameViewport", label: "Game view")
@@ -613,6 +615,7 @@ public final class EditorApp: Game, EditorHost {
         activity = ActivityPanel(session: session)
         profilerPanel = ProfilerPanel(session: session)
         memoryPanel = MemoryPanel(session: session)
+        networkPanel = NetworkDebuggerPanel(session: session)
         assetBrowser = AssetBrowserPanel(session: session)
         assetBrowser.grid.thumbnail = { [unowned self] entry in
             guard let reference = entry.thumbnail, let kind = entry.thumbnailKind else { return nil }
@@ -659,6 +662,7 @@ public final class EditorApp: Game, EditorHost {
         dock.addPanel(DockPanel(id: EditorLayout.stats, title: "Stats", content: stats.view))
         dock.addPanel(DockPanel(id: EditorLayout.profiler, title: "Profiler", content: profilerPanel.view, minSize: Vec2(240, 160)))
         dock.addPanel(DockPanel(id: EditorLayout.memory, title: "Memory", content: memoryPanel.view, minSize: Vec2(240, 100)))
+        dock.addPanel(DockPanel(id: EditorLayout.network, title: "Network", content: networkPanel.view, minSize: Vec2(240, 100)))
         dock.addPanel(DockPanel(id: EditorLayout.assets, title: "Assets", content: assetBrowser.view, minSize: Vec2(240, 120)))
         dock.addPanel(DockPanel(id: EditorLayout.scripts, title: "Scripts", content: scriptEditor.view, minSize: Vec2(240, 120)))
         dock.addPanel(DockPanel(id: EditorLayout.files, title: "Files", content: files.view, minSize: Vec2(160, 100)))
@@ -682,8 +686,8 @@ public final class EditorApp: Game, EditorHost {
                                                                                      : .edge(.bottom))
             if let selected { dock.focusPanel(selected) }
         }
-        // And the Profiler and Memory panels after Stats (without selecting them).
-        for id in [EditorLayout.profiler, EditorLayout.memory] where !dock.isOpen(id) {
+        // And the Profiler, Memory and Network panels after Stats (without selecting them).
+        for id in [EditorLayout.profiler, EditorLayout.memory, EditorLayout.network] where !dock.isOpen(id) {
             let anchor = dock.isOpen(EditorLayout.stats) ? EditorLayout.stats : EditorLayout.console
             let selected = EditorLayout.activePanel(in: dock.layout, groupOf: anchor)
             dock.dock(id, at: dock.isOpen(anchor) ? .tab(with: anchor) : .edge(.bottom))
@@ -1222,6 +1226,7 @@ public final class EditorApp: Game, EditorHost {
         stats.refresh(snapshot, time: engine.time)
         if isFront(EditorLayout.profiler) { profilerPanel.refresh(time: engine.time) }
         if isFront(EditorLayout.memory) { memoryPanel.refresh(time: engine.time) }
+        if isFront(EditorLayout.network) { networkPanel.refresh(time: engine.time) }
         toolbar.refresh()
 
         // Size the target to the panel before painting, so the image drawn this frame is the one rendered.
