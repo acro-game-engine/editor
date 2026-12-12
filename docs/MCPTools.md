@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 478 tools.
+named by its id (see README › Use the editor › AI control). 489 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -100,6 +100,7 @@ optional arguments.
 | `vfx` | [`vfx.edit`](#vfxedit), [`vfx.get`](#vfxget), [`vfx.new`](#vfxnew), [`vfx.open`](#vfxopen), [`vfx.set`](#vfxset) |
 | `view` | [`view.animateInEditMode`](#viewanimateineditmode), [`view.appearance`](#viewappearance), [`view.frameSelection`](#viewframeselection), [`view.gameCamera`](#viewgamecamera), [`view.goTo`](#viewgoto), [`view.home`](#viewhome), [`view.pick`](#viewpick), [`view.scenePostFX`](#viewscenepostfx), [`view.screenshot`](#viewscreenshot) |
 | `vscript` | [`vscript.attach`](#vscriptattach), [`vscript.edit`](#vscriptedit), [`vscript.get`](#vscriptget), [`vscript.new`](#vscriptnew), [`vscript.nodes`](#vscriptnodes), [`vscript.open`](#vscriptopen), [`vscript.set`](#vscriptset), [`vscript.step`](#vscriptstep), [`vscript.validate`](#vscriptvalidate) |
+| `water` | [`water.edit`](#wateredit), [`water.examples`](#waterexamples), [`water.get`](#waterget), [`water.lake`](#waterlake), [`water.new`](#waternew), [`water.open`](#wateropen), [`water.place`](#waterplace), [`water.preview`](#waterpreview), [`water.river`](#waterriver), [`water.sample`](#watersample), [`water.set`](#waterset) |
 | `weather` | [`weather.assign`](#weatherassign), [`weather.edit`](#weatheredit), [`weather.examples`](#weatherexamples), [`weather.force`](#weatherforce), [`weather.get`](#weatherget), [`weather.new`](#weathernew), [`weather.open`](#weatheropen), [`weather.preview`](#weatherpreview), [`weather.schedule`](#weatherschedule), [`weather.set`](#weatherset), [`weather.state`](#weatherstate) |
 | `world` | [`world.edit`](#worldedit), [`world.examples`](#worldexamples), [`world.generate`](#worldgenerate), [`world.get`](#worldget), [`world.new`](#worldnew), [`world.open`](#worldopen), [`world.preview`](#worldpreview), [`world.save`](#worldsave), [`world.set`](#worldset), [`world.state`](#worldstate) |
 
@@ -10082,6 +10083,225 @@ Result:
 - `issues`: [{severity: string}]
 - `valid`: boolean
 - `warnings`: integer
+
+## water
+
+### `water.edit`
+
+**Edit Water** · _undoable_
+
+Changes some keys of a .water profile in one undoable step: optionally restart from a `preset`, then merge `changes` (nested objects merge; `waves` replaces the whole list). Returns the full contents, the waves and warnings. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `changes?`: any — Any JSON value.
+- `path?`: string
+- `preset?`: string
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `crestHeight`: number
+- `path`: string
+- `profile`: {absorption?: number[3], choppiness?: number, clarity?: number, color?: number[3], density?: number, drag?: number, flowSpeed?: number, foam?: {amount?: number, color?: number[3], crests?: number, scale?: number, shoreDepth?: number}, reflectivity?: number, refraction?: number, rippleScale?: number, ripples?: number, roughness?: number, screenSpaceReflections?: boolean, seed?: integer, shallowColor?: number[3], spread?: number, waveScale?: number, waves?: [object], wind?: number, windDirection?: number}
+- `warnings`: [string]
+- `waves`: [{amplitude?: number, direction?: number, phase?: number, speed?: number, steepness?: number, wavelength?: number}]
+
+### `water.examples`
+
+**Water Examples** · _read-only_, _idempotent_
+
+Lists the water presets (ocean, lake, pond, river, tropical, storm, swamp) with what each looks like; with `preset`, returns that preset's whole profile to copy into water.new/water.set.
+
+Arguments:
+
+- `preset?`: string
+
+### `water.get`
+
+**Get Water** · _read-only_, _idempotent_
+
+Reads a .water profile: every key (defaults included), the waves it makes and warnings about out-of-range values.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `path?`: string
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `crestHeight`: number
+- `path`: string
+- `profile`: {absorption?: number[3], choppiness?: number, clarity?: number, color?: number[3], density?: number, drag?: number, flowSpeed?: number, foam?: {amount?: number, color?: number[3], crests?: number, scale?: number, shoreDepth?: number}, reflectivity?: number, refraction?: number, rippleScale?: number, ripples?: number, roughness?: number, screenSpaceReflections?: boolean, seed?: integer, shallowColor?: number[3], spread?: number, waveScale?: number, waves?: [object], wind?: number, windDirection?: number}
+- `warnings`: [string]
+- `waves`: [{amplitude?: number, direction?: number, phase?: number, speed?: number, steepness?: number, wavelength?: number}]
+
+### `water.lake`
+
+**Fill Lake** · _undoable_
+
+The Terrain Builder's water hook: fills a placed terrain's basin with a lake up to `level` (world Y). Floods the terrain from (`x`, `z`) (default: its lowest point) over the ground below the level and puts a WaterBody box (a .water file or `preset`, default lake) over what it reached, at that height; the shore is where the terrain rises out of it (with foam). Returns the entity, how many grid samples flooded and the deepest point. A flood that reaches the terrain's edge spills over the whole region: lower the level. Undoable. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `level`: number
+- `name?`: string
+- `path?`: string
+- `preset?`: string
+- `terrain?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `x?`: number
+- `z?`: number
+
+Result:
+
+- `body`: {flowSpeed?: number, points?: [number[3]], priority?: integer, profile?: string, shape?: "ocean" \| "box" \| "river", size?: number[2], width?: number}
+- `entity`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `height`: number
+- `maxDepth?`: number
+- `samples?`: integer
+
+### `water.new`
+
+**New Water**
+
+Writes a .water profile in `folder` (default: the Assets root) from a `preset` (default lake) with optional `settings` overrides (nested objects merge), and imports it. Returns the asset, its contents, the waves it makes and warnings. Put it in the scene with water.place, water.lake or water.river; tweak it with water.edit. A .water profile is a water surface's look and waves (every key optional): waves [{direction degrees (0 +X, 90 +Z), wavelength m, amplitude m, steepness 0..1, speed (x dispersion), phase}] (at most 8; empty: generated from the wind), wind m/s (4; 0 flat, 3 a lake, 8 open sea, 15 a storm: Pierson-Moskowitz peak wavelength and height), windDirection degrees, spread degrees (50), choppiness 0..1 (0.5: crest sharpness), seed, waveScale (x heights); color [r,g,b] linear (the light deep water scatters), shallowColor [r,g,b] (tint of the bed seen through it), absorption [r,g,b] per meter (Beer-Lambert; larger is murkier), clarity m (0: use absorption as is; else how far you see), roughness 0.01..0.3, refraction 0..2, reflectivity 0..1, screenSpaceReflections (true; falls back to reflection probes and the sky), foam {shoreDepth m (foam where the water is shallower), crests 0..1, amount, color, scale m}, ripples (strength), rippleScale m, flowSpeed m/s (rivers), density kg/m³ (buoyancy; 1000 fresh, 1025 sea), drag (x Buoyancy drag). Presets: ocean (open sea in a fresh breeze (8 m/s): long swell, deep blue, crest foam); lake (a calm lake (3 m/s wind): small waves, green-blue, clear); pond (a small still pond: tiny ripples, murky green); river (a clear river: small choppy waves, flowing 1.5 m/s, foam on the banks); tropical (a shallow tropical lagoon: turquoise and very clear); storm (a stormy sea (15 m/s): big steep waves, dark water, lots of foam); swamp (a brown, opaque, still swamp). A WaterBody component uses it (profile: path, "asset:<id>" or "preset:<name>"; shape ocean (endless, follows the camera) | box (size [x, z], a lake; the ground cuts the shore) | river (points along the centerline, width); the entity's Y is the rest height). RigidBody entities with a Buoyancy component (points, volume, depthRange, linearDrag, angularDrag, buoyancyScale) float on it.
+
+Arguments:
+
+- `folder?`: string
+- `name?`: string
+- `preset?`: string
+- `settings?`: any — Any JSON value.
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `crestHeight`: number
+- `path`: string
+- `profile`: {absorption?: number[3], choppiness?: number, clarity?: number, color?: number[3], density?: number, drag?: number, flowSpeed?: number, foam?: {amount?: number, color?: number[3], crests?: number, scale?: number, shoreDepth?: number}, reflectivity?: number, refraction?: number, rippleScale?: number, ripples?: number, roughness?: number, screenSpaceReflections?: boolean, seed?: integer, shallowColor?: number[3], spread?: number, waveScale?: number, waves?: [object], wind?: number, windDirection?: number}
+- `warnings`: [string]
+- `waves`: [{amplitude?: number, direction?: number, phase?: number, speed?: number, steepness?: number, wavelength?: number}]
+
+### `water.open`
+
+**Open in Water Builder** · _idempotent_
+
+Opens a .water file in the editor's Water tab (a lake in a sandy basin with posts and floating things under the profile, presets and the profile's keys as a form) and brings the tab to the front. view.screenshot {source: "panel", panel: "waterBuilder"} shows it.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `path?`: string
+
+Result:
+
+- `path`: string
+
+### `water.place`
+
+**Place Water** · _undoable_
+
+Puts a water surface in the scene: a new entity with a WaterBody (shape ocean, box with `size` [x, z] or river; at `position`, whose Y is the water's rest height) using a .water file or `preset`; or, with `entity`, changes that entity's WaterBody (profile, and shape / size when given). For lakes in a terrain use water.lake, for rivers along a path water.river. Undoable. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `entity?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `name?`: string
+- `path?`: string
+- `position?`: number[3] — [x, y, z]
+- `preset?`: string
+- `shape?`: "ocean" \| "box" \| "river"
+- `size?`: number[2] — [x, y]
+
+Result:
+
+- `body`: {flowSpeed?: number, points?: [number[3]], priority?: integer, profile?: string, shape?: "ocean" \| "box" \| "river", size?: number[2], width?: number}
+- `entity`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `height`: number
+- `maxDepth?`: number
+- `samples?`: integer
+
+### `water.preview`
+
+**Preview Water** · _read-only_, _idempotent_, _deferred_
+
+Returns one PNG of a .water profile (or `preset`) as a lake in a sandy basin with a floating crate and posts, one tile per hour (`hours`, default 10 and 18.5; `size` tile width, default 384). Drawn as the editor's views draw water (waves, reflections, the sun's glint and crest foam over the body color; refraction, screen-space reflections and shore foam are the game camera's). Needs the editor window.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `hours?`: [number]
+- `path?`: string
+- `preset?`: string
+- `size?`: integer
+
+Result:
+
+- `image`: {data?: string, height: integer, mimeType: string, width: integer}
+- `summary`: string
+- `warnings`: [string]
+
+### `water.river`
+
+**River Along Path** · _undoable_
+
+The Path Builder's water hook: puts a flowing river (a WaterBody of shape river, a .water file or `preset`, default river) along a placed .path, from its first point to its last, following its curve and heights (on its terrain when it follows one). The width and surface height default to the path's water strip (the river preset's "Water" profile), else its widest flat profile. Undoable. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `flowSpeed?`: number
+- `name?`: string
+- `path?`: string
+- `pathEntity?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `preset?`: string
+- `surfaceOffset?`: number
+- `width?`: number
+
+Result:
+
+- `body`: {flowSpeed?: number, points?: [number[3]], priority?: integer, profile?: string, shape?: "ocean" \| "box" \| "river", size?: number[2], width?: number}
+- `entity`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `height`: number
+- `maxDepth?`: number
+- `samples?`: integer
+
+### `water.sample`
+
+**Sample Water** · _read-only_
+
+Asks the scene's water about world `points` at wave time `time` (default now): which WaterBody covers each, the surface's height there (the same Gerstner waves the renderer draws, as buoyancy uses), how deep the point is under it, the surface normal and a river's current. Read-only.
+
+Arguments:
+
+- `points`: [number[3]]
+- `time?`: number
+
+### `water.set`
+
+**Set Water** · _undoable_, _idempotent_
+
+Replaces a .water profile's whole contents (`profile`, or a `preset`) and reimports it; water bodies using it update. Undoable. For a few changes, water.edit is shorter. A .water profile is a water surface's look and waves (every key optional): waves [{direction degrees (0 +X, 90 +Z), wavelength m, amplitude m, steepness 0..1, speed (x dispersion), phase}] (at most 8; empty: generated from the wind), wind m/s (4; 0 flat, 3 a lake, 8 open sea, 15 a storm: Pierson-Moskowitz peak wavelength and height), windDirection degrees, spread degrees (50), choppiness 0..1 (0.5: crest sharpness), seed, waveScale (x heights); color [r,g,b] linear (the light deep water scatters), shallowColor [r,g,b] (tint of the bed seen through it), absorption [r,g,b] per meter (Beer-Lambert; larger is murkier), clarity m (0: use absorption as is; else how far you see), roughness 0.01..0.3, refraction 0..2, reflectivity 0..1, screenSpaceReflections (true; falls back to reflection probes and the sky), foam {shoreDepth m (foam where the water is shallower), crests 0..1, amount, color, scale m}, ripples (strength), rippleScale m, flowSpeed m/s (rivers), density kg/m³ (buoyancy; 1000 fresh, 1025 sea), drag (x Buoyancy drag). Presets: ocean (open sea in a fresh breeze (8 m/s): long swell, deep blue, crest foam); lake (a calm lake (3 m/s wind): small waves, green-blue, clear); pond (a small still pond: tiny ripples, murky green); river (a clear river: small choppy waves, flowing 1.5 m/s, foam on the banks); tropical (a shallow tropical lagoon: turquoise and very clear); storm (a stormy sea (15 m/s): big steep waves, dark water, lots of foam); swamp (a brown, opaque, still swamp). A WaterBody component uses it (profile: path, "asset:<id>" or "preset:<name>"; shape ocean (endless, follows the camera) | box (size [x, z], a lake; the ground cuts the shore) | river (points along the centerline, width); the entity's Y is the rest height). RigidBody entities with a Buoyancy component (points, volume, depthRange, linearDrag, angularDrag, buoyancyScale) float on it. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `path?`: string
+- `preset?`: string
+- `profile?`: {absorption?: number[3], choppiness?: number, clarity?: number, color?: number[3], density?: number, drag?: number, flowSpeed?: number, foam?: {amount?: number, color?: number[3], crests?: number, scale?: number, shoreDepth?: number}, reflectivity?: number, refraction?: number, rippleScale?: number, ripples?: number, roughness?: number, screenSpaceReflections?: boolean, seed?: integer, shallowColor?: number[3], spread?: number, waveScale?: number, waves?: [object], wind?: number, windDirection?: number}
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `crestHeight`: number
+- `path`: string
+- `profile`: {absorption?: number[3], choppiness?: number, clarity?: number, color?: number[3], density?: number, drag?: number, flowSpeed?: number, foam?: {amount?: number, color?: number[3], crests?: number, scale?: number, shoreDepth?: number}, reflectivity?: number, refraction?: number, rippleScale?: number, ripples?: number, roughness?: number, screenSpaceReflections?: boolean, seed?: integer, shallowColor?: number[3], spread?: number, waveScale?: number, waves?: [object], wind?: number, windDirection?: number}
+- `warnings`: [string]
+- `waves`: [{amplitude?: number, direction?: number, phase?: number, speed?: number, steepness?: number, wavelength?: number}]
 
 ## weather
 

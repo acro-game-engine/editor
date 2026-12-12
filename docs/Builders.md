@@ -343,6 +343,35 @@ Tools: `weather.new`, `weather.get`, `weather.set`, `weather.edit` (`types: {"st
 
 The Weather tab, `weather.preview` and the editor's Scene view show precipitation, surfaces, clouds and lightning, but not the screen-space dust, the fog on the sky or rain shafts, which are the game camera's post-processing.
 
+## Water Builder
+
+A `.water` file is a water surface's look and waves. A `WaterBody` puts one in the scene as an endless ocean, a lake (a box the ground cuts into a shore) or a river along a line of points; `Buoyancy` makes rigid bodies float on it.
+
+Make one with the Assets panel's New Water (or `water.new {preset}`) and open it in the Water tab: a lake in a sandy basin with posts, a floating crate and buoys under the profile, presets, and the profile's keys as a form; each change is one undo step. Right-drag orbits, the wheel zooms. `water.preview` returns a PNG with a tile per hour.
+
+Presets: `ocean` (open sea in an 8 m/s breeze: long swell, deep blue, crest foam), `lake` (calm, 3 m/s: small waves, green-blue, clear), `pond` (small and still: tiny ripples, murky green), `river` (small choppy waves flowing 1.5 m/s, foam on the banks), `tropical` (a shallow turquoise lagoon, very clear), `storm` (15 m/s: big steep waves, dark water, lots of foam), `swamp` (brown, opaque and still).
+
+```json
+{"wind": 6, "windDirection": 30, "choppiness": 0.6,
+ "color": [0.02, 0.09, 0.12], "clarity": 6,
+ "foam": {"shoreDepth": 0.8, "crests": 0.4},
+ "density": 1025}
+```
+
+- Waves: `waves` (up to 8: `direction` in degrees, `wavelength` and `amplitude` in meters, `steepness` 0-1, `speed` times the natural dispersion, `phase`); when empty, `wind` (m/s: 0 flat, 3 a lake, 8 open sea, 15 a storm), `windDirection`, `spread`, `choppiness` and `seed` make them; `waveScale` scales their heights.
+- Look: `color` (the light deep water scatters, linear), `shallowColor` (the bed's tint through it), `absorption` [r, g, b] per meter or `clarity` (meters you can see into it), `roughness`, `refraction`, `reflectivity`, `screenSpaceReflections`, `foam` (`shoreDepth`, `crests`, `amount`, `color`, `scale`), `ripples` and `rippleScale`.
+- Rivers and floating: `flowSpeed` (m/s), `density` (kg/m³: 1000 fresh, 1025 sea), `drag` (times each `Buoyancy`'s drag).
+
+**In the scene.** `water.place` adds a surface (shape `ocean`, `box` with `size` [x, z], or `river`; the entity's height is the water's rest height) or changes an entity's `WaterBody`. Two hooks place water from the other builders:
+- `water.lake {level}` (Terrain): floods a placed terrain's basin from its lowest point (or `x`, `z`) up to `level` and puts a lake box over what the flood reached. A level that spills over the terrain's edge covers the whole region it reached.
+- `water.river` (Path): lays a flowing river along a placed `.path` (the first `river` kind, else the first path), at the height and width of its water strip, from the first point to the last. Things floating in it drift downstream.
+
+**Floating.** Give a `RigidBody` with a collider a `Buoyancy` (sample `points`, default the collider's bounds corners pulled in a quarter, and its center; `volume`; `linearDrag`, `angularDrag`, `buoyancyScale`). It settles at its density: a 500 kg/m³ crate floats half under, a rock sinks. `water.sample {points}` reports the surface height, depth, normal and current at points, the same numbers buoyancy uses and the GPU draws.
+
+**How it looks.** In play mode and games, the camera's post-processing draws the water: refraction of what is under it, color by how much water the view crosses (shallow water shows the bed, deep water its color), reflections (screen-space, falling back to reflection probes and the sky), the sun's glint, foam on crests and along every shore and floating thing, and the scene's fog. The Water tab, `water.preview` and the Scene view draw a simpler version (waves, reflections from probes and the sky, glint, crest foam over the body color), without refraction, screen-space reflections or shore foam. At most four water bodies draw at once (the nearest, by `priority`).
+
+Tools: `water.new`, `water.get`, `water.set`, `water.edit`, `water.place`, `water.lake`, `water.river`, `water.sample`, `water.open`, `water.preview {hours, size}`, `water.examples`.
+
 ## Terrain Builder
 
 Terrain assets (`.terrain`, JSON under `Assets/`) describe outdoor ground as a heightmap. The importer splits it into chunk meshes with smooth normals and a triangle-mesh collider each, sets up the painted texture layers for per-pixel blending on the GPU, and builds a prefab of the chunks plus the scattered props (props sharing a mesh and material draw as one instanced batch). Placed copies update when the file changes.

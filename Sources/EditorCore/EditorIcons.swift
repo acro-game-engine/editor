@@ -25,6 +25,8 @@ public enum EditorIcons {
         PostFXVolume.componentName: "aperture",
         SkyVolume.componentName: "cloud-sun",
         WeatherVolume.componentName: "cloud-rain",
+        WaterBody.componentName: "waves",
+        Buoyancy.componentName: "waves",
         WorldStreaming.componentName: "layout-grid",
         WorldStreamingSource.componentName: "compass",
         StreamedCell.componentName: "layout-grid",
@@ -141,6 +143,8 @@ public enum EditorIcons {
         "message-square": #"<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>"#,
         // A stack of coins (Lucide's coins): the Vendor component.
         "coins": #"<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>"#,
+        // Three wavy lines (Lucide's waves): water surfaces and the Water Builder.
+        "waves": #"<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>"#,
         // A cable hanging between two posts.
         "cable": #"<path d="M3 4c3 16 15 16 18 0"/><path d="M3 2v4"/><path d="M21 2v4"/>"#,
         // Two labels, one behind the other (Lucide's tags): the Tag component.
@@ -338,6 +342,7 @@ public enum EditorIcons {
         if world.has(PostFXVolume.self, for: entity) { return (.postProcess, PostFXVolume.componentName) }
         if world.has(SkyVolume.self, for: entity) { return (.environment, SkyVolume.componentName) }
         if world.has(WeatherVolume.self, for: entity) { return (.environment, WeatherVolume.componentName) }
+        if world.has(WaterBody.self, for: entity) { return (.environment, WaterBody.componentName) }
         if world.has(WorldStreaming.self, for: entity) { return (.environment, WorldStreaming.componentName) }
         if world.has(TimeOfDay.self, for: entity) { return (.environment, TimeOfDay.componentName) }
         if world.has(PlanarReflection.self, for: entity) { return (.postProcess, PlanarReflection.componentName) }
@@ -428,6 +433,7 @@ public enum EditorIcons {
         case "postfx": return .material
         case "sky": return .material
         case "weather": return .material
+        case "water": return .material
         case "world": return .scene
         case "prefab": return .prefab
         case "scene": return .scene
@@ -495,6 +501,7 @@ public enum EditorIcons {
         EditorLayout.postFXBuilder: "aperture",
         EditorLayout.skyBuilder: "cloud-sun",
         EditorLayout.weatherBuilder: "cloud-rain",
+        EditorLayout.waterBuilder: "waves",
         EditorLayout.dataTable: "layout-grid",
         EditorLayout.terrainBuilder: "layers",
         EditorLayout.spriteBuilder: "palette",

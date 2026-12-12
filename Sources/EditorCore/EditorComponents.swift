@@ -66,6 +66,10 @@ public enum EditorComponentCatalog {
         ComponentRegistry.register(WeatherVolume.self)
         register(WeatherVolume.self) { WeatherVolume(profile: "preset:temperate", isGlobal: true) }
         register(TimeOfDay.self) { TimeOfDay() }
+        // Water (Roadmap 5A): surfaces and floating bodies.
+        ComponentRegistry.register(WaterBody.self, Buoyancy.self)
+        register(WaterBody.self) { WaterBody(profile: "preset:lake", shape: .box) }
+        register(Buoyancy.self) { Buoyancy() }
         // Streamed worlds (ACRO_NEEDS 19); StreamedCell marks what streaming spawned (never saved).
         ComponentRegistry.register(WorldStreaming.self, WorldStreamingSource.self, StreamedCell.self)
         register(WorldStreaming.self) { WorldStreaming() }

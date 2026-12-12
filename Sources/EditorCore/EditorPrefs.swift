@@ -121,6 +121,8 @@ public enum EditorLayout {
     public static let skyBuilder = "skyBuilder"
     /// The Weather tab (opened with a `.weather` file, tabbed with the Scene view; not in the default layout).
     public static let weatherBuilder = "weatherBuilder"
+    /// The Water tab (opened with a `.water` file, tabbed with the Scene view; not in the default layout).
+    public static let waterBuilder = "waterBuilder"
     /// The Data Table tab (opened with a `.table` file, tabbed with the Scene view; not in the default layout).
     public static let dataTable = "dataTable"
     public static let terrainBuilder = "terrainBuilder"
@@ -155,7 +157,7 @@ public enum EditorLayout {
     /// The Strings tab (opened with a `.strings` file, tabbed with the Scene view; not in the default layout).
     public static let stringsBuilder = "strings"
     public static let panelIDs = [viewport, game, hierarchy, inspector, console, stats, profiler, memory, network, assets, activity, scripts, files, meshBuilder, vfxBuilder,
-                                  soundBuilder, postFXBuilder, skyBuilder, weatherBuilder, dataTable, terrainBuilder, spriteBuilder, tilemapBuilder, gridMapBuilder, pathBuilder,
+                                  soundBuilder, postFXBuilder, skyBuilder, weatherBuilder, waterBuilder, dataTable, terrainBuilder, spriteBuilder, tilemapBuilder, gridMapBuilder, pathBuilder,
                                   behaviorTree, uiBuilder, dialogueBuilder, timeline, animationGraph, characterBuilder, materialBuilder, visualScript,
                                   groomBuilder, musicBuilder, abilityBuilder, stringsBuilder]
 
