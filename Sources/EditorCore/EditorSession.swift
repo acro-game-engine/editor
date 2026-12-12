@@ -160,6 +160,9 @@ public final class EditorSession {
     /// The ability or aura open in the Ability tab (`ability.open`, `aura.open`), and how the app shows it.
     public var openAbility: AssetID?
     public var onOpenAbility: ((AssetID) -> Void)?
+    /// The brain open in the Brain tab (`brain.open`), and how the app shows it.
+    public var openBrain: AssetID?
+    public var onOpenBrain: ((AssetID) -> Void)?
     /// Shows `DialoguePlayer` conversations while playing (the app's box over the Game view).
     public var dialoguePresenter: (any DialoguePresenter)?
     /// Where `UILayoutPlayer` layouts show while playing (the app's layer over the Game view), and

@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 489 tools.
+named by its id (see README › Use the editor › AI control). 498 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -22,6 +22,7 @@ optional arguments.
 | `audio` | [`audio.info`](#audioinfo), [`audio.preview`](#audiopreview) |
 | `aura` | [`aura.edit`](#auraedit), [`aura.get`](#auraget), [`aura.new`](#auranew), [`aura.open`](#auraopen), [`aura.set`](#auraset) |
 | `behavior` | [`behavior.assign`](#behaviorassign), [`behavior.debug`](#behaviordebug), [`behavior.edit`](#behavioredit), [`behavior.get`](#behaviorget), [`behavior.navigation`](#behaviornavigation), [`behavior.new`](#behaviornew), [`behavior.open`](#behavioropen), [`behavior.set`](#behaviorset) |
+| `brain` | [`brain.assign`](#brainassign), [`brain.edit`](#brainedit), [`brain.examples`](#brainexamples), [`brain.get`](#brainget), [`brain.new`](#brainnew), [`brain.open`](#brainopen), [`brain.preview`](#brainpreview), [`brain.set`](#brainset), [`brain.state`](#brainstate) |
 | `builder` | [`builder.select`](#builderselect) |
 | `cameraRig` | [`cameraRig.activate`](#camerarigactivate), [`cameraRig.setTarget`](#camerarigsettarget), [`cameraRig.state`](#camerarigstate) |
 | `character` | [`character.action`](#characteraction), [`character.bones`](#characterbones), [`character.combat`](#charactercombat), [`character.edit`](#characteredit), [`character.get`](#characterget), [`character.ik`](#characterik), [`character.new`](#characternew), [`character.open`](#characteropen), [`character.ragdoll`](#characterragdoll), [`character.set`](#characterset), [`character.state`](#characterstate) |
@@ -1440,6 +1441,206 @@ Result:
 - `path`: string
 - `root`: string
 - `warnings`: [string]
+
+## brain
+
+### `brain.assign`
+
+**Assign Brain** · _undoable_
+
+Makes an entity run a .brain while playing: adds or updates its BrainRunner component (brain, optional target entity, speed, seed and blackboard overrides) and, unless `perception` is false, a Perception component (sight cone, hearing and memory; its findings fill the blackboard) as one undoable step. An entity with a BehaviorTreeRunner too runs only the tree. Give what it should notice (the player) a PerceptionTarget component. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `blackboard?`: object
+- `entity`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `path?`: string
+- `perception?`: boolean
+- `seed?`: integer
+- `speed?`: number
+- `target?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+
+Result:
+
+- `path`: string
+
+### `brain.edit`
+
+**Edit Brain** · _undoable_
+
+Changes part of a .brain file in one undoable step, in this order: preset (replace everything first), removeActions, addActions, updateActions, removeGoals, addGoals, updateGoals, blackboard, then kind / tickRate / momentum / randomness / speed / turnSpeed / replanInterval. NPCs running it while playing pick up the change. Returns the actions, goals and warnings. Example: {"addActions": [{"id": "flee", "considerations": [{"input": "@health", "curve": "polynomial", "invert": true}], "nodes": [{"id": "run", "type": "flee", "target": "perceivedTarget"}]}], "updateActions": {"attack": {"weight": 1.5}}}. A brain (.brain) is NPC AI that picks what to do, an alternative to a behavior tree at the top: `kind` utility (every action is scored and the best runs) or goap (the most wanted unmet goal is planned for with A* over the actions' preconditions and effects). `actions`: [{id, name?, weight (utility, default 1), considerations [...], tree (a .behavior file) and node (run only that node's subtree), or nodes (an inline behavior tree, first node the root), set {key: value} (written when it starts), cost (goap, default 1), preconditions {fact: value}, effects {fact: value} (written when it succeeds), interruptible (default true), cooldown (s)}]; an action with no tree is instant. `goals` (goap): [{id, priority, considerations, conditions {fact: value}, loop (a standing goal, planned again once met)}]. A consideration is {input, min (0), max (1), curve linear|polynomial|logistic|logit|step|points, slope, exponent, shift, offset, threshold (step), points [[x, y]...], invert, target (for @distance), name}: the input (a blackboard key, or @awareness, @distance, @health, @random, @running, @idle, @current) is mapped to 0…1 between min and max, through the curve; an action's score is weight × its considerations' product (compensated for their count). Facts are blackboard values: true/false (unset is false), numbers (unset is 0), text, null (unset). Brain settings: blackboard (starting values), tickRate (decisions per second, default 4), momentum (the running action's score × 1 + momentum, 0.15), randomness (seeded noise added to scores), speed / turnSpeed (inline trees), maxPlanLength, maxPlanNodes, replanInterval (s, goap). With a Perception component the NPC's blackboard has awareness, perceivedTarget, lastKnownPosition, heardPosition, seesTarget, suspicious and alerted. Problems are reported in `warnings`. An entity runs a brain with a BrainRunner component (brain.assign) while playing. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `addActions?`: [{considerations?: [object], cooldown?: number, cost?: number, effects?: object, id?: string, interruptible?: boolean, name?: string, node?: string, nodes?: [object], preconditions?: object, set?: object, tree?: string, weight?: number}]
+- `addGoals?`: [{conditions?: object, considerations?: [object], id?: string, loop?: boolean, name?: string, priority?: number}]
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `blackboard?`: object
+- `kind?`: "utility" \| "goap"
+- `momentum?`: number
+- `path?`: string
+- `preset?`: "empty" \| "guard" \| "goapGuard" \| "worker"
+- `randomness?`: number
+- `removeActions?`: [string]
+- `removeGoals?`: [string]
+- `replanInterval?`: number
+- `speed?`: number
+- `tickRate?`: number
+- `turnSpeed?`: number
+- `updateActions?`: object
+- `updateGoals?`: object
+
+Result:
+
+- `actions`: [string]
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `goals`: [string]
+- `kind`: string
+- `path`: string
+- `warnings`: [string]
+
+### `brain.examples`
+
+**Brain Examples** · _read-only_, _idempotent_
+
+Returns warning-free .brain files to copy or adapt: guard (utility guard: patrol, investigate noises, search the last known position, chase and attack what it sees (needs Perception)); goapGuard (goap guard: goals patrol / investigate / take down the intruder, planned from patrol, go to lead, search, chase and attack); worker (utility needs: eat when hungry, rest when tired, else work (hunger and energy on the blackboard)). Pass `name` for one; brain.new {preset} writes one.
+
+Arguments:
+
+- `name?`: string
+
+Result:
+
+- `examples`: [{about: string, brain: object, name: string}]
+
+### `brain.get`
+
+**Get Brain** · _read-only_, _idempotent_
+
+Reads a .brain file: its kind, actions, goals and settings as stored, a line per action and goal, and its problems (missing behavior trees and nodes included).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `path?`: string
+
+Result:
+
+- `actions`: [string]
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `brain`: {actions?: [object], blackboard?: object, goals?: [object], kind?: string, maxPlanLength?: integer, maxPlanNodes?: integer, momentum?: number, randomness?: number, replanInterval?: number, speed?: number, tickRate?: number, turnSpeed?: number}
+- `goals`: [string]
+- `path`: string
+- `warnings`: [string]
+
+### `brain.new`
+
+**New Brain**
+
+Writes a .brain file in `folder` (default: the Assets root) from a `preset` (empty: one idle action; guard: utility guard: patrol, investigate noises, search the last known position, chase and attack what it sees (needs Perception); goapGuard: goap guard: goals patrol / investigate / take down the intruder, planned from patrol, go to lead, search, chase and attack; worker: utility needs: eat when hungry, rest when tired, else work (hunger and energy on the blackboard)) and imports it. Returns its actions, goals and warnings. Change it with brain.edit; run it on an entity with brain.assign. A brain (.brain) is NPC AI that picks what to do, an alternative to a behavior tree at the top: `kind` utility (every action is scored and the best runs) or goap (the most wanted unmet goal is planned for with A* over the actions' preconditions and effects). `actions`: [{id, name?, weight (utility, default 1), considerations [...], tree (a .behavior file) and node (run only that node's subtree), or nodes (an inline behavior tree, first node the root), set {key: value} (written when it starts), cost (goap, default 1), preconditions {fact: value}, effects {fact: value} (written when it succeeds), interruptible (default true), cooldown (s)}]; an action with no tree is instant. `goals` (goap): [{id, priority, considerations, conditions {fact: value}, loop (a standing goal, planned again once met)}]. A consideration is {input, min (0), max (1), curve linear|polynomial|logistic|logit|step|points, slope, exponent, shift, offset, threshold (step), points [[x, y]...], invert, target (for @distance), name}: the input (a blackboard key, or @awareness, @distance, @health, @random, @running, @idle, @current) is mapped to 0…1 between min and max, through the curve; an action's score is weight × its considerations' product (compensated for their count). Facts are blackboard values: true/false (unset is false), numbers (unset is 0), text, null (unset). Brain settings: blackboard (starting values), tickRate (decisions per second, default 4), momentum (the running action's score × 1 + momentum, 0.15), randomness (seeded noise added to scores), speed / turnSpeed (inline trees), maxPlanLength, maxPlanNodes, replanInterval (s, goap). With a Perception component the NPC's blackboard has awareness, perceivedTarget, lastKnownPosition, heardPosition, seesTarget, suspicious and alerted. Problems are reported in `warnings`. An entity runs a brain with a BrainRunner component (brain.assign) while playing.
+
+Arguments:
+
+- `folder?`: string
+- `name?`: string
+- `preset?`: "empty" \| "guard" \| "goapGuard" \| "worker"
+
+Result:
+
+- `actions`: [string]
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `goals`: [string]
+- `kind`: string
+- `path`: string
+- `warnings`: [string]
+
+### `brain.open`
+
+**Open in Brain Builder** · _idempotent_
+
+Opens a .brain file in the editor's Brain tab (a form for its settings, actions, considerations and goals with each response curve drawn; a preview of what it would pick; while playing, a live debugger of the selected NPC: every score and consideration, the current action, the goal and plan, recent switches and what it perceives) and brings the tab to the front. view.screenshot {source: "panel", panel: "brainBuilder"} shows it.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `path?`: string
+
+Result:
+
+- `path`: string
+
+### `brain.preview`
+
+**Preview Brain** · _read-only_, _idempotent_
+
+What a .brain would pick without playing: scores every action (utility) or goal (goap) from `facts` (blackboard values over its own) and `inputs` (@awareness, @distance, @health…; @health defaults to 1), shows each consideration's input and score, the winning action, and for goap the goal and its plan (cost, states explored). No momentum, cooldowns or randomness. Read-only.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `facts?`: object
+- `inputs?`: object
+- `path?`: string
+
+Result:
+
+- `evaluation`: {action: string, explored: integer, goal: string, plan: [string], planCost: number, scores: [object]}
+- `lines`: [string]
+- `warnings`: [string]
+
+### `brain.set`
+
+**Set Brain** · _undoable_, _idempotent_
+
+Replaces a .brain file's whole contents and reimports it (NPCs running it while playing switch to it). Undoable. For a few changes, brain.edit is shorter. A brain (.brain) is NPC AI that picks what to do, an alternative to a behavior tree at the top: `kind` utility (every action is scored and the best runs) or goap (the most wanted unmet goal is planned for with A* over the actions' preconditions and effects). `actions`: [{id, name?, weight (utility, default 1), considerations [...], tree (a .behavior file) and node (run only that node's subtree), or nodes (an inline behavior tree, first node the root), set {key: value} (written when it starts), cost (goap, default 1), preconditions {fact: value}, effects {fact: value} (written when it succeeds), interruptible (default true), cooldown (s)}]; an action with no tree is instant. `goals` (goap): [{id, priority, considerations, conditions {fact: value}, loop (a standing goal, planned again once met)}]. A consideration is {input, min (0), max (1), curve linear|polynomial|logistic|logit|step|points, slope, exponent, shift, offset, threshold (step), points [[x, y]...], invert, target (for @distance), name}: the input (a blackboard key, or @awareness, @distance, @health, @random, @running, @idle, @current) is mapped to 0…1 between min and max, through the curve; an action's score is weight × its considerations' product (compensated for their count). Facts are blackboard values: true/false (unset is false), numbers (unset is 0), text, null (unset). Brain settings: blackboard (starting values), tickRate (decisions per second, default 4), momentum (the running action's score × 1 + momentum, 0.15), randomness (seeded noise added to scores), speed / turnSpeed (inline trees), maxPlanLength, maxPlanNodes, replanInterval (s, goap). With a Perception component the NPC's blackboard has awareness, perceivedTarget, lastKnownPosition, heardPosition, seesTarget, suspicious and alerted. Problems are reported in `warnings`. An entity runs a brain with a BrainRunner component (brain.assign) while playing. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `brain`: {actions?: [object], blackboard?: object, goals?: [object], kind?: string, maxPlanLength?: integer, maxPlanNodes?: integer, momentum?: number, randomness?: number, replanInterval?: number, speed?: number, tickRate?: number, turnSpeed?: number}
+- `path?`: string
+
+Result:
+
+- `actions`: [string]
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `goals`: [string]
+- `kind`: string
+- `path`: string
+- `warnings`: [string]
+
+### `brain.state`
+
+**Brain State** · _read-only_
+
+While playing, the live brain debugger: an NPC's last decision (every action's or goal's score with each consideration's input and score), the running action, the goap goal and plan with the step running, recent switches and why, the blackboard, and what its Perception perceives (each stimulus's source, sense, awareness, last known position). The Brain tab shows the same for the selected NPC.
+
+Arguments:
+
+- `entity?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+
+Result:
+
+- `action`: string
+- `actionSeconds`: number
+- `awareness`: number
+- `blackboard`: object
+- `brain`: string
+- `decisions`: integer
+- `entity?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `goal`: string
+- `history`: [string]
+- `kind`: string
+- `lastResult`: string
+- `lines`: [string]
+- `perceived`: [{awareness: number, position: number[3], seen: boolean, sense: string, source: string, tag: string}]
+- `plan`: [string]
+- `planCost`: number
+- `planStep`: integer
+- `playing`: boolean
+- `problems`: [string]
+- `scores`: [{considerations: [object], id: string, note: string, score: number}]
 
 ## builder
 
@@ -4714,7 +4915,7 @@ Arguments:
 Result:
 
 - `aggroRadius?`: number
-- `behavior`: {aggressive?: boolean, aggroMax?: number, aggroMin?: number, aggroOnNPCs?: boolean, aggroPerLevel?: number, aggroRadius?: number, assistRadius?: number, evadeSpeed?: number, evadeTimeout?: number, fleeChance?: number, fleeHealth?: number, fleeHelpRadius?: number, fleeTime?: number, group?: string, leashDistance?: number, leashTime?: number, level?: integer, lineOfSight?: boolean, patrolPath?: string, patrolWait?: number}
+- `behavior`: {aggressive?: boolean, aggroMax?: number, aggroMin?: number, aggroOnNPCs?: boolean, aggroPerLevel?: number, aggroRadius?: number, assistRadius?: number, evadeSpeed?: number, evadeTimeout?: number, fleeChance?: number, fleeHealth?: number, fleeHelpRadius?: number, fleeTime?: number, group?: string, leashDistance?: number, leashTime?: number, level?: integer, lineOfSight?: boolean, patrolPath?: string, patrolWait?: number, usePerception?: boolean}
 - `distanceFromHome?`: number
 - `entity`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
 - `evadeReason?`: string

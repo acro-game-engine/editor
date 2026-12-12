@@ -1738,6 +1738,7 @@ public final class EditorApp: Game, EditorHost {
         }
         CameraRigGizmos.draw(into: draw, session: session, labelPosition: labelPosition, labelSize: labelSize, labelShadow: labelShadow)
         MobGizmos.draw(into: draw, session: session, labelPosition: labelPosition, labelSize: labelSize, labelShadow: labelShadow)
+        PerceptionGizmos.draw(into: draw, session: session, labelPosition: labelPosition, labelSize: labelSize, labelShadow: labelShadow)
         WorldGizmos.draw(into: draw, session: session, labelPosition: labelPosition, labelSize: labelSize, labelShadow: labelShadow)
         for name in session.sceneOverlays.keys.sorted() { session.sceneOverlays[name]?(draw, world) }
     }

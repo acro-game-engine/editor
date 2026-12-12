@@ -73,6 +73,9 @@ public enum EditorIcons {
         CameraPath.componentName: "orbit",
         CameraRig.componentName: "camera-rig",
         BehaviorTreeRunner.componentName: "bot",
+        BrainRunner.componentName: "lightbulb",
+        Perception.componentName: "flashlight",
+        PerceptionTarget.componentName: "person-standing",
         NavigationArea.componentName: "route",
         NavigationLink.componentName: "redo-2",
         DialoguePlayer.componentName: "file-text",
@@ -519,6 +522,7 @@ public enum EditorIcons {
         EditorLayout.groomBuilder: "brush",
         EditorLayout.musicBuilder: "music",
         EditorLayout.abilityBuilder: "sparkles",
+        EditorLayout.brainBuilder: "lightbulb",
         EditorLayout.stringsBuilder: "globe",
     ]
 
