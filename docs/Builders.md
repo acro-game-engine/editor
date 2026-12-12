@@ -29,6 +29,7 @@ Builder tools let people and AI agents author game content inside the Acro edito
 | [Material Builder](#material-builder) | `.material` | Node-graph surface shaders compiled for Metal and Vulkan |
 | [Visual Script Builder](#visual-script-builder) | `.vscript` | Game logic as node graphs, run without a game module |
 | [Ability Builder](#ability-builder) | `.ability`, `.aura` | Spells and skills: costs, cooldowns, casting, targeting, effects, auras, ranks |
+| [Strings Builder](#strings-builder-localization) | `.strings` | Localized text: a value per language for each key, plural forms, CSV for translators |
 | [Loot tables and vendors](#loot-tables-and-vendors) | `.loot`, `.vendor` | What mobs drop (chances, weights, counts, conditions, nesting, money) and what NPCs sell |
 | [Quests](#quests) | `.quest` | Quests: givers, objectives, prerequisites, chains, repeatables, rewards; phased NPCs |
 | [Zone maps](#zone-maps) | `.mapzone` | Minimap and world map tiles baked from a scene or terrain: stylized or a top-down render |
@@ -926,6 +927,27 @@ In the editor, use **New Ability** in the asset browser and double-click the fil
 Problems are warnings at import, in the tab and in tool results: negative times, charges without a cooldown, both a cast time and a channel, an aura or ability that isn't in the file or the project, a formula that doesn't parse, an effect missing what it needs (a resource effect without a pool, a teleport behind a target on a ground ability) or setting keys its type ignores, a cone wider than 360°, a period longer than the aura, a slow without modifiers.
 
 Units cast abilities with `world.cast(path, by:target:aim:)`, the Cast Ability visual script node or `ability.cast` in play mode; the "abilities" system (`addGameplay`) runs them and reads the files again when they are reimported. Cooked games ship the files as written. MCP clients use `ability.new`, `ability.get`, `ability.set`, `ability.edit`, `ability.open`, `ability.preview`, `ability.examples`, `aura.new`, `aura.get`, `aura.set`, `aura.edit`, `aura.open`, and while playing `ability.cast`, `ability.state` and `ability.log`; see [MCPTools.md](MCPTools.md).
+
+## Strings Builder (localization)
+
+String tables (`.strings`, JSON under `Assets/`) hold the game's text in every language: `baseLanguage` (default "en"), `languages`, `fonts` (a fallback font per language, for scripts the main font lacks) and `strings`, each a `key`, a `comment` for translators and `values` per language. A value is text with `{name}` placeholders, or plural forms by CLDR category (`zero`, `one`, `two`, `few`, `many`, `other`; each language uses its own). Every key is optional. The runtime is described in the engine's Tools.md ("Localization and the Strings Builder").
+
+```json
+{"baseLanguage": "en", "languages": ["en", "fr", "ja"], "fonts": {"ja": "Fonts/NotoSansJP-Regular.ttf"},
+ "strings": [{"key": "menu.play", "comment": "Main menu button", "values": {"en": "Play", "fr": "Jouer", "ja": "プレイ"}},
+             {"key": "inventory.items", "values": {"en": {"one": "{count} item", "other": "{count} items"},
+                                                   "fr": {"one": "{count} objet", "many": "{count} d'objets", "other": "{count} objets"}}}]}
+```
+
+Games show the player's language: `Localization.current` merges every table, starts in the system language (`ACRO_LANGUAGE` overrides) and switches with `setLanguage`. A string missing in a language falls back to its parent (`pt-BR` to `pt`) and then the base language. In the builders, Dialogue lines and options name a `key`, UI Builder labels, buttons, bars and toggles take a **Text key** (`textKey`), and Timeline has a **Subtitles** track whose keys have `text`, `key`, `speaker` and `duration`. The written text shows when no table has the key. Their warnings list keys no table has and keys untranslated into the tables' languages.
+
+In the editor, use **New String Table** in the asset browser and double-click the file (or **Open in Strings** in the inspector) to open the **Strings** tab: a row per key with a cell per language (the base language first, with each language's progress in the header). Untranslated cells are outlined red and hint the base text. Edit a cell in place; plural keys show their forms and are edited in the sidebar. The filter matches keys, comments and text, and **Untranslated** keeps the rows missing a language. The sidebar edits the selected key (comment, text per language, the **Plural** switch and each language's forms), the languages (add, remove, fallback font, and **Play in**: the language play mode and previews show), CSV import and export for translators, and the table's problems. Every change is one undo step.
+
+Problems are warnings at import, in the tab and in tool results: bad or duplicate language codes, duplicate or empty keys, no text in the base language, plural forms a language lacks or doesn't use, placeholders a translation drops or adds, untranslated strings per language, a font for a language not listed or a font file that doesn't exist.
+
+CSV export writes `key,comment,<base>,<languages>` with RFC 4180 quoting (commas, quotes and line breaks inside cells), one row per plural form keyed `key#one`, `key#other`; `untranslatedOnly` writes just what translators still need. Import merges by key (empty cells keep the text; `mode: "replace"` makes the CSV the table) and adds new language columns.
+
+MCP clients use `strings.new`, `strings.get`, `strings.set`, `strings.edit`, `strings.open`, `strings.preview` (a PNG of the table drawn with each language's font), `strings.export`, `strings.import`, `strings.language` (read or set the preview and play-mode language), `strings.check` (every key the project's dialogues, UI layouts and timelines use against the tables: missing, untranslated and unused) and `strings.examples`; see [MCPTools.md](MCPTools.md). Complex shaping and right-to-left text aren't supported.
 
 ## Loot tables and vendors
 

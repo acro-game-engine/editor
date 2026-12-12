@@ -2,10 +2,10 @@ import EditorCore
 import Engine
 import Foundation
 
-/// The builder tabs of this module: the Visual Script, Behavior Tree and Dialogue tabs (see EditorCore/EditorBuilders.swift).
+/// The builder tabs of this module: the Visual Script, Behavior Tree, Dialogue, Ability and Strings tabs (see EditorCore/EditorBuilders.swift).
 @MainActor
 package enum EditorBuildersLogic {
-    package static var modules: [EditorBuilderModule] { [visualScript, behaviorTree, dialogue, ability] }
+    package static var modules: [EditorBuilderModule] { [visualScript, behaviorTree, dialogue, ability, strings] }
 
     static let visualScriptAsset = EditorBuilderAsset(isFile: { $0.isVisualScriptFile($1) }, newTitle: "New Visual Script", newCommand: VScriptNewCommand.id,
                                              create: { $0.run(VScriptNewCommand.self, .init(folder: $1))?.asset },
@@ -99,6 +99,36 @@ package enum EditorBuildersLogic {
             })
         }
     }
+    static let stringsAsset = EditorBuilderAsset(isFile: { $0.isStringsFile($1) }, newTitle: "New String Table", newCommand: StringsNewCommand.id,
+                                                 create: { $0.run(StringsNewCommand.self, .init(folder: $1))?.asset },
+                                                 open: { $0.run(StringsOpenCommand.self, .init(asset: AssetReference($1))) })
+
+    static var strings: EditorBuilderModule {
+        EditorBuilderModule(panelID: EditorLayout.stringsBuilder, title: "Strings", minSize: Vec2(420, 220), commands: EditorStringsCommands.all,
+                            asset: stringsAsset, inspector: { context in
+            let session = context.session, id = context.asset
+            guard session.isStringsFile(id) else { return nil }
+            let open = Button("Open in Strings", role: .primary, name: "openStringsBuilder") { [unowned session] in
+                session.run(StringsOpenCommand.self, .init(asset: AssetReference(id)))
+            }
+            open.command = StringsOpenCommand.id.rawValue
+            open.tooltip = "Edit this table in the Strings tab (or double-click it in the Assets panel)"
+            let table = session.assets?.stringTableContents(of: id)
+            let progress = table?.progress.map { "\($0.language) \($0.translated)/\($0.total)" }.joined(separator: ", ") ?? ""
+            return [HStack(spacing: 6, [open, Spacer()]),
+                    context.note("A string table of \(table?.strings.count ?? 0) keys (\(progress)). Dialogue lines, UI text (textKey) and Timeline subtitles name its keys; games show them in the player's language.")]
+        }) { app in
+            let workspace = StringsWorkspace(session: app.session)
+            return EditorBuilderTab(workspace: workspace, view: workspace.view, update: { [unowned workspace] _, _ in workspace.update() },
+                                    connect: { [unowned app, unowned workspace] in
+                app.session.onOpenStrings = { [unowned app, unowned workspace] id, language in
+                    guard workspace.open(id, language: language) else { return }
+                    app.showBuilderPanel(EditorLayout.stringsBuilder)
+                }
+            })
+        }
+    }
+
     static let abilityAsset = EditorBuilderAsset(isFile: { $0.isAbilityFile($1) || $0.isAuraFile($1) }, newTitle: "New Ability",
                                                  newCommand: AbilityNewCommand.id,
                                                  create: { $0.run(AbilityNewCommand.self, .init(folder: $1))?.asset },
@@ -151,6 +181,8 @@ extension EditorApp {
     public var dialogueWorkspace: DialogueWorkspace! { builderWorkspace(DialogueWorkspace.self) }
     /// The Ability tab (AbilityWorkspace.swift).
     public var abilityWorkspace: AbilityWorkspace! { builderWorkspace(AbilityWorkspace.self) }
+    /// The Strings tab (StringsWorkspace.swift).
+    public var stringsWorkspace: StringsWorkspace! { builderWorkspace(StringsWorkspace.self) }
 }
 
 extension AssetBrowserModel {

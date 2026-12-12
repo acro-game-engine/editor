@@ -511,6 +511,7 @@ public enum EditorIcons {
         EditorLayout.groomBuilder: "brush",
         EditorLayout.musicBuilder: "music",
         EditorLayout.abilityBuilder: "sparkles",
+        EditorLayout.stringsBuilder: "globe",
     ]
 
     /// Console lines by level.

@@ -19,7 +19,7 @@ public enum EditorTimelineCommands {
     static let formatDoc = """
         A timeline is a cutscene: `duration` (seconds), `loop`, `skippable`, `holdFade` (keep the last fade on screen after \
         the end; default it clears) and `tracks`. Each track: id (unique), kind \
-        (camera | transform | animation | audio | particles | fade | event | dialogue), name, target (an entity Name or "Parent/Child" \
+        (camera | transform | animation | audio | particles | fade | event | dialogue | subtitle), name, target (an entity Name or "Parent/Child" \
         path; empty = the active camera for camera tracks, unpositioned for audio, the world origin for particles, else the \
         entity holding the TimelinePlayer), muted, keys. Every key has `time` (s); continuous kinds blend from the previous key \
         with this key's `easing` (\(Easing.allCases.prefix(7).map(\.rawValue).joined(separator: ", ")), … default linear) \
@@ -31,7 +31,9 @@ public enum EditorTimelineCommands {
         (.vfx or prefab path), duration (s; default the .vfx's), position, rotation. fade keys: amount (0 clear … 1 solid), \
         color [r,g,b] sRGB. event keys: name, value (game code reads TimelinePlayer.events / world.timelineEvents()). dialogue \
         keys: start the target's DialoguePlayer (or its first descendant's) conversation, or `dialogue` (a .dialogue file path or \
-        asset:<id>) instead; node (start node), wait (hold the timeline until the conversation ends). Every key is optional. A TimelinePlayer component (timeline: the file's asset:<id> or path, playOnStart, speed, loop) plays it.
+        asset:<id>) instead; node (start node), wait (hold the timeline until the conversation ends). subtitle keys: text, key (a \
+        .strings localization key shown in the player's language instead of text), speaker, duration (s; default until the next \
+        key, else 3); the game UI shows the line at the bottom of the screen (TimelinePlayer.subtitle). Every key is optional. A TimelinePlayer component (timeline: the file's asset:<id> or path, playOnStart, speed, loop) plays it.
         """
 }
 

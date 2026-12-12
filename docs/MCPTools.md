@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 462 tools.
+named by its id (see README › Use the editor › AI control). 473 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -84,6 +84,7 @@ optional arguments.
 | `spawner` | [`spawner.get`](#spawnerget), [`spawner.new`](#spawnernew), [`spawner.preview`](#spawnerpreview), [`spawner.set`](#spawnerset) |
 | `sprite` | [`sprite.draw`](#spritedraw), [`sprite.edit`](#spriteedit), [`sprite.get`](#spriteget), [`sprite.importSheet`](#spriteimportsheet), [`sprite.new`](#spritenew), [`sprite.open`](#spriteopen), [`sprite.set`](#spriteset) |
 | `stats` | [`stats.get`](#statsget) |
+| `strings` | [`strings.check`](#stringscheck), [`strings.edit`](#stringsedit), [`strings.examples`](#stringsexamples), [`strings.export`](#stringsexport), [`strings.get`](#stringsget), [`strings.import`](#stringsimport), [`strings.language`](#stringslanguage), [`strings.new`](#stringsnew), [`strings.open`](#stringsopen), [`strings.preview`](#stringspreview), [`strings.set`](#stringsset) |
 | `table` | [`table.edit`](#tableedit), [`table.exportCsv`](#tableexportcsv), [`table.get`](#tableget), [`table.importCsv`](#tableimportcsv), [`table.new`](#tablenew), [`table.open`](#tableopen), [`table.query`](#tablequery), [`table.set`](#tableset) |
 | `target` | [`target.click`](#targetclick), [`target.get`](#targetget), [`target.set`](#targetset), [`target.tab`](#targettab) |
 | `terrain` | [`terrain.edit`](#terrainedit), [`terrain.get`](#terrainget), [`terrain.new`](#terrainnew), [`terrain.open`](#terrainopen), [`terrain.paint`](#terrainpaint), [`terrain.scatter`](#terrainscatter), [`terrain.sculpt`](#terrainsculpt), [`terrain.set`](#terrainset) |
@@ -2179,7 +2180,7 @@ Result:
 
 **New Dialogue**
 
-Writes a .dialogue file in `folder` (default: the Assets root) and imports it: `dialogue` as given, else a starter conversation (or nothing with empty: true). Returns the asset, node summaries and warnings. Build it up with dialogue.edit {addNodes, connect, variables, speakers}, try it with dialogue.play. A .dialogue file is a branching conversation: `start` (node id), `speakers` [{id, name, portrait (texture path), color "#RRGGBB"}], `variables` [{name, type number|bool|text, default}] and `nodes` [{id, type, ...}]. Node types: line {speaker, text, key, next}; choice {speaker?, text? (prompt), choices [{text, key, next, condition}], next (used when no option is available)}; condition {condition, next (true), else (false)}; set {changes [{variable, op set|add|subtract|toggle, value | expression}], next}; event {event, args {}, next}; end. An empty next ends the conversation. Text fills in {variable}. Conditions/expressions: `gold >= 10 && !paid`, `visits + 1` (== != < <= > >= && || ! and or not + - * / parentheses, "strings"). `key` is a localization key per line/option. `position` [x, y] places the node in the graph view (omitted: placed automatically). `uiLayout` (path or asset:<id>) shows the dialogue in a .ui layout instead of the default box: it sets the values speaker, speakerColor, text, portrait, hasPortrait, isLine, isChoice, active, choiceCount, choice1…9, hasChoice1…9 and answers the button events continue and choice1…9 (uiLayout.new {preset: "dialogue"} makes one). Problems (missing nodes, unknown speakers/variables, bad conditions, unreachable nodes) come back as `warnings`. In game a DialoguePlayer component {dialogue: path, startNode, autoStart, uiLayout} plays it; game code uses world.dialogues?.start(entity), world.dialogue(for:)?.setVariable / .variable, and world.dialogues?.onEvent.
+Writes a .dialogue file in `folder` (default: the Assets root) and imports it: `dialogue` as given, else a starter conversation (or nothing with empty: true). Returns the asset, node summaries and warnings. Build it up with dialogue.edit {addNodes, connect, variables, speakers}, try it with dialogue.play. A .dialogue file is a branching conversation: `start` (node id), `speakers` [{id, name, portrait (texture path), color "#RRGGBB"}], `variables` [{name, type number|bool|text, default}] and `nodes` [{id, type, ...}]. Node types: line {speaker, text, key, next}; choice {speaker?, text? (prompt), choices [{text, key, next, condition}], next (used when no option is available)}; condition {condition, next (true), else (false)}; set {changes [{variable, op set|add|subtract|toggle, value | expression}], next}; event {event, args {}, next}; end. An empty next ends the conversation. Text fills in {variable}. Conditions/expressions: `gold >= 10 && !paid`, `visits + 1` (== != < <= > >= && || ! and or not + - * / parentheses, "strings"). `key` is a localization key per line/option: games show that .strings key's text in the player's language (the written text when no table has it; strings.check reports missing and untranslated keys). `position` [x, y] places the node in the graph view (omitted: placed automatically). `uiLayout` (path or asset:<id>) shows the dialogue in a .ui layout instead of the default box: it sets the values speaker, speakerColor, text, portrait, hasPortrait, isLine, isChoice, active, choiceCount, choice1…9, hasChoice1…9 and answers the button events continue and choice1…9 (uiLayout.new {preset: "dialogue"} makes one). Problems (missing nodes, unknown speakers/variables, bad conditions, unreachable nodes) come back as `warnings`. In game a DialoguePlayer component {dialogue: path, startNode, autoStart, uiLayout} plays it; game code uses world.dialogues?.start(entity), world.dialogue(for:)?.setVariable / .variable, and world.dialogues?.onEvent.
 
 Arguments:
 
@@ -7746,6 +7747,229 @@ Result:
 - `viewportCulled?`: integer
 - `viewportDrawn?`: integer
 
+## strings
+
+### `strings.check`
+
+**Check Localization** · _read-only_, _idempotent_
+
+Checks the project's localization: every Dialogue line/option key, UI widget textKey and Timeline subtitle key against the .strings files. Returns the keys no table has (missingKeys), the ones each language doesn't translate, table keys nothing names (unusedKeys; game code may use them), each file's warnings (the string tables' own included) and translation progress per language.
+
+Arguments: none.
+
+Result:
+
+- `files`: [{keys: integer, path: string, warnings: [string]}]
+- `missingKeys`: [string]
+- `progress`: [string]
+- `untranslated`: object
+- `unusedKeys`: [string]
+
+### `strings.edit`
+
+**Edit String Table** · _undoable_
+
+Changes part of a .strings file in one undoable step, in this order: baseLanguage, addLanguages, removeLanguages, fonts, renameKeys, removeKeys, strings (add or merge by key), set (key → language → text; "" clears; unknown keys are added). Languages that values are written in join `languages`. Returns progress and warnings. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `addLanguages?`: [string]
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `baseLanguage?`: string
+- `fonts?`: object
+- `path?`: string
+- `removeKeys?`: [string]
+- `removeLanguages?`: [string]
+- `renameKeys?`: object
+- `set?`: object
+- `strings?`: [{comment?: string, key?: string, values?: object}]
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `baseLanguage`: string
+- `keyCount`: integer
+- `languages`: [string]
+- `path`: string
+- `progress`: [string]
+- `warnings`: [string]
+
+### `strings.examples`
+
+**String Table Examples** · _read-only_, _idempotent_
+
+Lists example .strings tables to copy or adapt: menu (a main menu in English, French, German and Japanese, with a Japanese fallback font), plurals (counts in English, French, Russian, Polish, Arabic and Japanese, showing each language's plural forms), dialogue (keys for the starter dialogue's lines, as Make Keys names them). With `name`, returns that table; strings.new {example} writes one.
+
+Arguments:
+
+- `name?`: string
+
+### `strings.export`
+
+**Export Strings as CSV** · _idempotent_
+
+Returns a .strings file as CSV for translators (RFC 4180: header key,comment,<base language>,<other languages>; fields with commas, quotes or line breaks are quoted with quotes doubled; a plural takes one row per form, keyed "key#one", "key#few"…), and writes it to `file` when given. `languages` picks columns; `untranslatedOnly` keeps keys still missing one of them. Bring the translation back with strings.import.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `file?`: string
+- `languages?`: [string]
+- `path?`: string
+- `untranslatedOnly?`: boolean
+
+Result:
+
+- `csv`: string
+- `file?`: string
+- `rows`: integer
+
+### `strings.get`
+
+**Get String Table** · _read-only_, _idempotent_
+
+Reads a .strings file: languages, fonts and strings as stored (optionally only keys with a `prefix`, or `untranslatedIn` a language), translation progress per language and warnings.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `path?`: string
+- `prefix?`: string
+- `untranslatedIn?`: string
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `path`: string
+- `progress`: [string]
+- `table`: {baseLanguage?: string, fonts?: object, languages?: [string], strings?: [object]}
+- `warnings`: [string]
+
+### `strings.import`
+
+**Import CSV into Strings** · _undoable_
+
+Reads a translator's CSV (from `csv` or `file`) into a .strings file as one undoable step: a `key` column, an optional `comment` column and one column per language code (new languages are added); "key#one" rows are plural forms. RFC 4180 quoting (commas, doubled quotes, line breaks inside quotes; \r\n or \n; a byte order mark is skipped). Mode merge (default: empty cells keep the old text) or replace. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `csv?`: string
+- `file?`: string
+- `mode?`: "merge" \| "replace"
+- `path?`: string
+
+Result:
+
+- `added`: [string]
+- `addedLanguages`: [string]
+- `importWarnings`: [string]
+- `strings`: {asset: asset id, baseLanguage: string, keyCount: integer, languages: [string], path: string, progress: [string], warnings: [string]}
+- `updatedCells`: integer
+
+### `strings.language`
+
+**Preview Language**
+
+Reads or sets the language the editor shows game text in (Localization.current: play mode, the Game view's UI layouts, dialogue boxes, subtitles, the UI Builder and Dialogue previews). Games pick the system's language at startup (the best match among the project's languages) unless game code calls Localization.current.setLanguage. `language: "system"` goes back to the system's choice.
+
+Arguments:
+
+- `language?`: string
+
+Result:
+
+- `baseLanguage`: string
+- `keyCount`: integer
+- `language`: string
+- `languages`: [string]
+- `systemLanguages`: [string]
+
+### `strings.new`
+
+**New String Table**
+
+Writes a .strings file in `folder` (default: the Assets root) from the starter (English and French, one key), an `example`, or the given baseLanguage / languages / fonts / strings, and imports it. Returns the languages, translation progress and warnings. Change it with strings.edit, strings.set or strings.import (CSV). A .strings file is a localization string table (every key optional): baseLanguage ("en": every key should have it; lookups fall back to it), languages ["en", "fr", "ja", "pt-BR"...] (BCP 47 codes), fonts {language: font file under Assets/ or absolute path} (a fallback font searched first for that language's scripts the main font lacks: CJK, Thai...), strings [{key, comment (for translators), values {language: "text" | plural forms {"one": "{count} item", "other": "{count} items"}}}]. Plural categories are CLDR's (zero one two few many other); each language needs the ones it uses (en: one other; fr: one many other; ru/pl: one few many other; ar: all six; ja/zh/ko: other). {name} placeholders are filled by game code (Localization.current.text(key, count:arguments:)), {count} by the count. Lookup falls back language -> parent ("pt-BR" -> "pt") -> base language -> the text written in the builder (or the key). Dialogue lines/options (`key`), UI widgets (`textKey`) and Timeline subtitle keys (`key`) name keys instead of text. Every .strings file in the project is merged (first file by path wins a duplicate key). Warnings: untranslated strings per language, missing plural forms, placeholders a translation drops, duplicate keys, missing fonts.
+
+Arguments:
+
+- `baseLanguage?`: string
+- `example?`: string
+- `folder?`: string
+- `fonts?`: object
+- `languages?`: [string]
+- `name?`: string
+- `strings?`: [{comment?: string, key?: string, values?: object}]
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `baseLanguage`: string
+- `keyCount`: integer
+- `languages`: [string]
+- `path`: string
+- `progress`: [string]
+- `warnings`: [string]
+
+### `strings.open`
+
+**Open in Strings** · _idempotent_
+
+Opens a .strings file in the editor's Strings tab (a table: one row per key, one column per language, untranslated cells marked; filter, add keys and languages, CSV import/export) and brings the tab to the front. view.screenshot {source: "panel", panel: "strings"} shows it.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `language?`: string
+- `path?`: string
+
+Result:
+
+- `path`: string
+
+### `strings.preview`
+
+**Preview Strings** · _read-only_, _idempotent_
+
+Returns a PNG of a .strings file as players see it: one row per key, one column per language, each drawn with the engine's UI font and that language's fallback font (`fonts`), so missing glyphs (boxes) and overlong translations show. Untranslated cells show the fallback text in grey on red. Plurals show the form for `count` (default 1). Works without the editor window.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `count?`: number
+- `keys?`: [string]
+- `languages?`: [string]
+- `limit?`: integer
+- `path?`: string
+
+Result:
+
+- `image`: {data?: string, height: integer, mimeType: string, width: integer}
+- `rows`: object
+- `warnings`: [string]
+
+### `strings.set`
+
+**Set String Table** · _undoable_, _idempotent_
+
+Replaces a .strings file's whole contents and reimports it (running games and play mode show the new text). Undoable. For a few changes, strings.edit is shorter. A .strings file is a localization string table (every key optional): baseLanguage ("en": every key should have it; lookups fall back to it), languages ["en", "fr", "ja", "pt-BR"...] (BCP 47 codes), fonts {language: font file under Assets/ or absolute path} (a fallback font searched first for that language's scripts the main font lacks: CJK, Thai...), strings [{key, comment (for translators), values {language: "text" | plural forms {"one": "{count} item", "other": "{count} items"}}}]. Plural categories are CLDR's (zero one two few many other); each language needs the ones it uses (en: one other; fr: one many other; ru/pl: one few many other; ar: all six; ja/zh/ko: other). {name} placeholders are filled by game code (Localization.current.text(key, count:arguments:)), {count} by the count. Lookup falls back language -> parent ("pt-BR" -> "pt") -> base language -> the text written in the builder (or the key). Dialogue lines/options (`key`), UI widgets (`textKey`) and Timeline subtitle keys (`key`) name keys instead of text. Every .strings file in the project is merged (first file by path wins a duplicate key). Warnings: untranslated strings per language, missing plural forms, placeholders a translation drops, duplicate keys, missing fonts. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `path?`: string
+- `table`: {baseLanguage?: string, fonts?: object, languages?: [string], strings?: [object]}
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `baseLanguage`: string
+- `keyCount`: integer
+- `languages`: [string]
+- `path`: string
+- `progress`: [string]
+- `warnings`: [string]
+
 ## table
 
 ### `table.edit`
@@ -8571,7 +8795,7 @@ Changes part of a .timeline file in one undoable step, in this order: removeTrac
 
 Arguments:
 
-- `addKeys?`: [{amount?: number, blend?: number, clip?: string, color?: number[3], cut?: boolean, dialogue?: string, duration?: number, easing?: string (25 cases), effect?: string, followPath?: boolean, fov?: number, lookAt?: number[3], lookAtEntity?: string, loop?: boolean, name?: string, node?: string, path?: [number[3]], pitch?: number, position?: number[3], rotation?: number[3], scale?: number[3], speed?: number, time?: number, track: string, value?: string, volume?: number, wait?: boolean}]
+- `addKeys?`: [{amount?: number, blend?: number, clip?: string, color?: number[3], cut?: boolean, dialogue?: string, duration?: number, easing?: string (25 cases), effect?: string, followPath?: boolean, fov?: number, key?: string, lookAt?: number[3], lookAtEntity?: string, loop?: boolean, name?: string, node?: string, path?: [number[3]], pitch?: number, position?: number[3], rotation?: number[3], scale?: number[3], speaker?: string, speed?: number, text?: string, time?: number, track: string, value?: string, volume?: number, wait?: boolean}]
 - `addTracks?`: [{id?: string, keys?: [object], kind?: string, muted?: boolean, name?: string, target?: string}]
 - `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `duration?`: number
@@ -8617,7 +8841,7 @@ Result:
 
 **New Timeline**
 
-Writes a .timeline file (a cutscene) in `folder` (default: the Assets root) and imports it: the given `timeline`, else a starter of `duration` seconds with a camera track. `place` also adds an entity with a TimelinePlayer to the scene. Returns the asset, its key for TimelinePlayer.timeline, the tracks and problems. Change it with timeline.edit (tracks and keys) or timeline.set. A timeline is a cutscene: `duration` (seconds), `loop`, `skippable`, `holdFade` (keep the last fade on screen after the end; default it clears) and `tracks`. Each track: id (unique), kind (camera | transform | animation | audio | particles | fade | event | dialogue), name, target (an entity Name or "Parent/Child" path; empty = the active camera for camera tracks, unpositioned for audio, the world origin for particles, else the entity holding the TimelinePlayer), muted, keys. Every key has `time` (s); continuous kinds blend from the previous key with this key's `easing` (linear, quadIn, quadOut, quadInOut, cubicIn, cubicOut, cubicInOut, … default linear) unless `cut` is true. camera keys: position [x,y,z], lookAt [x,y,z] | lookAtEntity "Name" | rotation [x,y,z] degrees, fov (degrees; positions and aims are world space, also for a parented camera), cut, path [[x,y,z]…] (spline through position, these points and the next key's position until the next key, constant speed), followPath (face the travel direction). transform keys: position, rotation (degrees), scale, cut. animation keys: clip (Animator state or SpriteAnimator clip), blend (crossfade s), speed. audio keys: clip (audio file or .sfx: path under Assets/ or asset:<id>), volume, pitch, loop, duration (s), position (offset). particles keys: effect (.vfx or prefab path), duration (s; default the .vfx's), position, rotation. fade keys: amount (0 clear … 1 solid), color [r,g,b] sRGB. event keys: name, value (game code reads TimelinePlayer.events / world.timelineEvents()). dialogue keys: start the target's DialoguePlayer (or its first descendant's) conversation, or `dialogue` (a .dialogue file path or asset:<id>) instead; node (start node), wait (hold the timeline until the conversation ends). Every key is optional. A TimelinePlayer component (timeline: the file's asset:<id> or path, playOnStart, speed, loop) plays it.
+Writes a .timeline file (a cutscene) in `folder` (default: the Assets root) and imports it: the given `timeline`, else a starter of `duration` seconds with a camera track. `place` also adds an entity with a TimelinePlayer to the scene. Returns the asset, its key for TimelinePlayer.timeline, the tracks and problems. Change it with timeline.edit (tracks and keys) or timeline.set. A timeline is a cutscene: `duration` (seconds), `loop`, `skippable`, `holdFade` (keep the last fade on screen after the end; default it clears) and `tracks`. Each track: id (unique), kind (camera | transform | animation | audio | particles | fade | event | dialogue | subtitle), name, target (an entity Name or "Parent/Child" path; empty = the active camera for camera tracks, unpositioned for audio, the world origin for particles, else the entity holding the TimelinePlayer), muted, keys. Every key has `time` (s); continuous kinds blend from the previous key with this key's `easing` (linear, quadIn, quadOut, quadInOut, cubicIn, cubicOut, cubicInOut, … default linear) unless `cut` is true. camera keys: position [x,y,z], lookAt [x,y,z] | lookAtEntity "Name" | rotation [x,y,z] degrees, fov (degrees; positions and aims are world space, also for a parented camera), cut, path [[x,y,z]…] (spline through position, these points and the next key's position until the next key, constant speed), followPath (face the travel direction). transform keys: position, rotation (degrees), scale, cut. animation keys: clip (Animator state or SpriteAnimator clip), blend (crossfade s), speed. audio keys: clip (audio file or .sfx: path under Assets/ or asset:<id>), volume, pitch, loop, duration (s), position (offset). particles keys: effect (.vfx or prefab path), duration (s; default the .vfx's), position, rotation. fade keys: amount (0 clear … 1 solid), color [r,g,b] sRGB. event keys: name, value (game code reads TimelinePlayer.events / world.timelineEvents()). dialogue keys: start the target's DialoguePlayer (or its first descendant's) conversation, or `dialogue` (a .dialogue file path or asset:<id>) instead; node (start node), wait (hold the timeline until the conversation ends). subtitle keys: text, key (a .strings localization key shown in the player's language instead of text), speaker, duration (s; default until the next key, else 3); the game UI shows the line at the bottom of the screen (TimelinePlayer.subtitle). Every key is optional. A TimelinePlayer component (timeline: the file's asset:<id> or path, playOnStart, speed, loop) plays it.
 
 Arguments:
 
@@ -8951,7 +9175,7 @@ Changes part of a .ui file in one undoable step, in this order: removeWidgets, a
 
 Arguments:
 
-- `addWidgets?`: [{align?: "auto" \| "start" \| "center" \| "end" \| "stretch", anchor?: string (10 cases), background?: string, bind?: string, borderColor?: string, cellSize?: number, color?: string, columns?: integer, cornerRadius?: number, event?: string, filter?: string, fit?: "fit" \| "fill" \| "stretch", follow?: boolean, fontSize?: number, grow?: number, height?: number, hidden?: boolean, hide?: object, id?: string, image?: string, justify?: "start" \| "center" \| "end" \| "spaceBetween", keybinds?: string, kind?: "progress" \| "health", mapRadius?: number, max?: number, maxBind?: string, maxLength?: integer, min?: number, navDown?: string, navLeft?: string, navRight?: string, navUp?: string, offset?: number[2], on?: boolean, opacity?: number, padding?: number, parent?: string, placeholder?: string, primary?: boolean, segments?: integer, shadow?: boolean, show?: object, slots?: integer, spacing?: number, step?: number, tableColumns?: [object], text?: string, textAlign?: "left" \| "center" \| "right", toggleStyle?: "checkbox" \| "switch", trail?: boolean, tween?: number, type?: string (26 cases), value?: number, variant?: string, visibleWhen?: string, width?: number, wrap?: boolean}]
+- `addWidgets?`: [{align?: "auto" \| "start" \| "center" \| "end" \| "stretch", anchor?: string (10 cases), background?: string, bind?: string, borderColor?: string, cellSize?: number, color?: string, columns?: integer, cornerRadius?: number, event?: string, filter?: string, fit?: "fit" \| "fill" \| "stretch", follow?: boolean, fontSize?: number, grow?: number, height?: number, hidden?: boolean, hide?: object, id?: string, image?: string, justify?: "start" \| "center" \| "end" \| "spaceBetween", keybinds?: string, kind?: "progress" \| "health", mapRadius?: number, max?: number, maxBind?: string, maxLength?: integer, min?: number, navDown?: string, navLeft?: string, navRight?: string, navUp?: string, offset?: number[2], on?: boolean, opacity?: number, padding?: number, parent?: string, placeholder?: string, primary?: boolean, segments?: integer, shadow?: boolean, show?: object, slots?: integer, spacing?: number, step?: number, tableColumns?: [object], text?: string, textAlign?: "left" \| "center" \| "right", textKey?: string, toggleStyle?: "checkbox" \| "switch", trail?: boolean, tween?: number, type?: string (26 cases), value?: number, variant?: string, visibleWhen?: string, width?: number, wrap?: boolean}]
 - `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `bindings?`: object
 - `colors?`: object
@@ -9003,7 +9227,7 @@ Result:
 
 **New UI Layout**
 
-Writes a .ui file (a game menu or HUD) in `folder` (default: the Assets root) from a `preset` (hud, menu, dialogue, empty; the MMO HUD: mmoHud, mmoBags, mmoCharacter, mmoQuestLog, mmoVendor, mmoLoot, mmoCombatLog, mmoSpellbook; the settings screens: settings, keybinds) plus optional `widgets`, and imports it. Returns the widget ids, value keys, events and warnings. Change it with uiLayout.edit (add/update/move/remove widgets, bindings, sample values) or uiLayout.set. A .ui file is a game menu or HUD: `theme` (game|dark|light|highContrast), `colors` (theme color name → "#RRGGBB[AA]"; names: text, secondaryText, accent, accentText, panel, panelBorder, control, controlHover, barBackground, health, warning, danger, hudText, hudShadow), `fontSize`, `safeArea` (points kept clear of the screen edges), `size` (design screen size [w, h]), `scaleMode` (none|fit|fill|width|height: how the whole layout scales with the screen from `size`; default none), `values` (sample values by key for the preview) and `widgets`, a flat list. Each widget: `id` (unique), `type` (panel|vstack|hstack|label|image|button|bar|spacer|slider|toggle|textField, or an MMO HUD widget: actionBar|castBar|unitFrame|unitGrid|auraRow|itemGrid|list|combatText|nameplates|dialog|rollFrame|chatBox, or the keybind screen's keybindList), `parent` (a container id; "" is the screen). The screen and panels place children by `anchor` (topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight|fill) and `offset` [x, y] points in from the anchored edges; stacks line them up (`spacing`, `align` auto|start|center|end|stretch, `justify` start|center|end|spaceBetween, children's `grow`). Also: width/height (omit to fit content), padding, background/borderColor/color ("#hex" or a theme color name), cornerRadius, opacity, hidden; label/button `text` with `{key}` placeholders, fontSize, textAlign, wrap, shadow; image `image` (path under Assets/), fit fit|fill|stretch; bar value, max, kind progress|health, segments, trail; button primary, event (default: the id); slider value, min, max, step; toggle text, on, toggleStyle checkbox|switch; textField text, placeholder, maxLength. Animation: the layout's and any widget's `show` / `hide` transitions ({kind: none|fade|slide|scale, duration, delay, easing, from: left|right|top|bottom, distance, scale}; a widget's play when visibleWhen / hidden change, the layout's when the game shows or hides it) and a bar's, label's or button's `tween` (seconds its numbers take to move to a new value). Gamepad / arrow-key focus: the layout's `navigation` (widget ids that Down / Right step through, Up / Left back, wrapping) and `focus` (focused first); a button's or input's navUp / navDown / navLeft / navRight override it. Sliders and toggles send their event when the player changes them, text fields on Enter, with the new value. `bind` ties a widget to a value key (bar fill = value / max; label/button text; image path; slider / toggle / text field value, written back as the player changes it) and `visibleWhen` shows it only while a key is truthy ("!key": falsy). In a game, a UILayoutPlayer component (uiLayout.place) shows a layout with no code; game code uses world.gameUI: set("health", 64), on("pause") { event, entity in ... }. MMO HUD widgets show structured gameplay values their `bind` names (dotted paths reach inside: target.cast, loot.items), which the gameplay HUD fills every frame from the world (offline or as a network client): units player, target, targetTarget, focus, pet; party, raid (lists of units); actionBar1…actionBar5; spellbook, bags, equipment, stats, quests, questTracker, combatLog, combatText, nameplates, rolls (lists); loot, vendor, dialog, questSelected (objects); money, moneyText, uiScale, errorText. Their fields: slots, columns, cellSize (icon / cell / row size), variant (unit looks: player|target|small|party|raid), filter (aura rows: buffs|debuffs|mine|all; lists: "field:a,b" tokens and words, {key} placeholders), keybinds (preview labels of an action bar, space separated; in a game the labels and key presses come from the keymap: input.bindings.*), tableColumns ([{key, title, width, align}], key "icon" draws the row's icon), follow (a list keeps its newest row in view), and a bar's maxBind (a key for its max). They send their event with an object value {action: use|alternate|drop|dropOutside|confirm|cancel|need|greed|pass, bind, index, …the cell's fields}. A chatBox binds chat (lines: {id, channel, channelName, sender, target, text, time, echo, links: [{kind: item|quest|ability|player, id, text, tooltip}]}) and also reads chatNames, chatChannels and combatLog; its tableColumns are its tabs (title; key: comma-separated channels, combat or all), variant its options (timestamps, log: read-only, noFade), maxLength its edit box limit (255), placeholder its hint; it sends {action: send|request|roll|link, …}. Presets mmoHud (the whole HUD), mmoBags, mmoCharacter, mmoQuestLog, mmoVendor, mmoLoot, mmoCombatLog, mmoSpellbook are the default layout and its windows; settings (UI scale, volumes, quality, mouse, invert Y, click-to-move, subtitles) and keybinds (categories, search, conflicts, keyboard and gamepad tabs) are the settings screens (world.gameUI?.showSettings() / showKeybinds() in code). Warnings flag HUD widgets with no binding, bindings the gameplay HUD doesn't set and that have no sample value, and sample values of the wrong shape.
+Writes a .ui file (a game menu or HUD) in `folder` (default: the Assets root) from a `preset` (hud, menu, dialogue, empty; the MMO HUD: mmoHud, mmoBags, mmoCharacter, mmoQuestLog, mmoVendor, mmoLoot, mmoCombatLog, mmoSpellbook; the settings screens: settings, keybinds) plus optional `widgets`, and imports it. Returns the widget ids, value keys, events and warnings. Change it with uiLayout.edit (add/update/move/remove widgets, bindings, sample values) or uiLayout.set. A .ui file is a game menu or HUD: `theme` (game|dark|light|highContrast), `colors` (theme color name → "#RRGGBB[AA]"; names: text, secondaryText, accent, accentText, panel, panelBorder, control, controlHover, barBackground, health, warning, danger, hudText, hudShadow), `fontSize`, `safeArea` (points kept clear of the screen edges), `size` (design screen size [w, h]), `scaleMode` (none|fit|fill|width|height: how the whole layout scales with the screen from `size`; default none), `values` (sample values by key for the preview) and `widgets`, a flat list. Each widget: `id` (unique), `type` (panel|vstack|hstack|label|image|button|bar|spacer|slider|toggle|textField, or an MMO HUD widget: actionBar|castBar|unitFrame|unitGrid|auraRow|itemGrid|list|combatText|nameplates|dialog|rollFrame|chatBox, or the keybind screen's keybindList), `parent` (a container id; "" is the screen). The screen and panels place children by `anchor` (topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight|fill) and `offset` [x, y] points in from the anchored edges; stacks line them up (`spacing`, `align` auto|start|center|end|stretch, `justify` start|center|end|spaceBetween, children's `grow`). Also: width/height (omit to fit content), padding, background/borderColor/color ("#hex" or a theme color name), cornerRadius, opacity, hidden; label/button `text` with `{key}` placeholders (`textKey`: a localization key from a .strings file shown in the player's language instead, `text` when missing; see strings.*), fontSize, textAlign, wrap, shadow; image `image` (path under Assets/), fit fit|fill|stretch; bar value, max, kind progress|health, segments, trail; button primary, event (default: the id); slider value, min, max, step; toggle text, on, toggleStyle checkbox|switch; textField text, placeholder, maxLength. Animation: the layout's and any widget's `show` / `hide` transitions ({kind: none|fade|slide|scale, duration, delay, easing, from: left|right|top|bottom, distance, scale}; a widget's play when visibleWhen / hidden change, the layout's when the game shows or hides it) and a bar's, label's or button's `tween` (seconds its numbers take to move to a new value). Gamepad / arrow-key focus: the layout's `navigation` (widget ids that Down / Right step through, Up / Left back, wrapping) and `focus` (focused first); a button's or input's navUp / navDown / navLeft / navRight override it. Sliders and toggles send their event when the player changes them, text fields on Enter, with the new value. `bind` ties a widget to a value key (bar fill = value / max; label/button text; image path; slider / toggle / text field value, written back as the player changes it) and `visibleWhen` shows it only while a key is truthy ("!key": falsy). In a game, a UILayoutPlayer component (uiLayout.place) shows a layout with no code; game code uses world.gameUI: set("health", 64), on("pause") { event, entity in ... }. MMO HUD widgets show structured gameplay values their `bind` names (dotted paths reach inside: target.cast, loot.items), which the gameplay HUD fills every frame from the world (offline or as a network client): units player, target, targetTarget, focus, pet; party, raid (lists of units); actionBar1…actionBar5; spellbook, bags, equipment, stats, quests, questTracker, combatLog, combatText, nameplates, rolls (lists); loot, vendor, dialog, questSelected (objects); money, moneyText, uiScale, errorText. Their fields: slots, columns, cellSize (icon / cell / row size), variant (unit looks: player|target|small|party|raid), filter (aura rows: buffs|debuffs|mine|all; lists: "field:a,b" tokens and words, {key} placeholders), keybinds (preview labels of an action bar, space separated; in a game the labels and key presses come from the keymap: input.bindings.*), tableColumns ([{key, title, width, align}], key "icon" draws the row's icon), follow (a list keeps its newest row in view), and a bar's maxBind (a key for its max). They send their event with an object value {action: use|alternate|drop|dropOutside|confirm|cancel|need|greed|pass, bind, index, …the cell's fields}. A chatBox binds chat (lines: {id, channel, channelName, sender, target, text, time, echo, links: [{kind: item|quest|ability|player, id, text, tooltip}]}) and also reads chatNames, chatChannels and combatLog; its tableColumns are its tabs (title; key: comma-separated channels, combat or all), variant its options (timestamps, log: read-only, noFade), maxLength its edit box limit (255), placeholder its hint; it sends {action: send|request|roll|link, …}. Presets mmoHud (the whole HUD), mmoBags, mmoCharacter, mmoQuestLog, mmoVendor, mmoLoot, mmoCombatLog, mmoSpellbook are the default layout and its windows; settings (UI scale, volumes, quality, mouse, invert Y, click-to-move, subtitles) and keybinds (categories, search, conflicts, keyboard and gamepad tabs) are the settings screens (world.gameUI?.showSettings() / showKeybinds() in code). Warnings flag HUD widgets with no binding, bindings the gameplay HUD doesn't set and that have no sample value, and sample values of the wrong shape.
 
 Arguments:
 
@@ -9011,7 +9235,7 @@ Arguments:
 - `name?`: string
 - `preset?`: string
 - `theme?`: string
-- `widgets?`: [{align?: "auto" \| "start" \| "center" \| "end" \| "stretch", anchor?: string (10 cases), background?: string, bind?: string, borderColor?: string, cellSize?: number, color?: string, columns?: integer, cornerRadius?: number, event?: string, filter?: string, fit?: "fit" \| "fill" \| "stretch", follow?: boolean, fontSize?: number, grow?: number, height?: number, hidden?: boolean, hide?: object, id?: string, image?: string, justify?: "start" \| "center" \| "end" \| "spaceBetween", keybinds?: string, kind?: "progress" \| "health", mapRadius?: number, max?: number, maxBind?: string, maxLength?: integer, min?: number, navDown?: string, navLeft?: string, navRight?: string, navUp?: string, offset?: number[2], on?: boolean, opacity?: number, padding?: number, parent?: string, placeholder?: string, primary?: boolean, segments?: integer, shadow?: boolean, show?: object, slots?: integer, spacing?: number, step?: number, tableColumns?: [object], text?: string, textAlign?: "left" \| "center" \| "right", toggleStyle?: "checkbox" \| "switch", trail?: boolean, tween?: number, type?: string (26 cases), value?: number, variant?: string, visibleWhen?: string, width?: number, wrap?: boolean}]
+- `widgets?`: [{align?: "auto" \| "start" \| "center" \| "end" \| "stretch", anchor?: string (10 cases), background?: string, bind?: string, borderColor?: string, cellSize?: number, color?: string, columns?: integer, cornerRadius?: number, event?: string, filter?: string, fit?: "fit" \| "fill" \| "stretch", follow?: boolean, fontSize?: number, grow?: number, height?: number, hidden?: boolean, hide?: object, id?: string, image?: string, justify?: "start" \| "center" \| "end" \| "spaceBetween", keybinds?: string, kind?: "progress" \| "health", mapRadius?: number, max?: number, maxBind?: string, maxLength?: integer, min?: number, navDown?: string, navLeft?: string, navRight?: string, navUp?: string, offset?: number[2], on?: boolean, opacity?: number, padding?: number, parent?: string, placeholder?: string, primary?: boolean, segments?: integer, shadow?: boolean, show?: object, slots?: integer, spacing?: number, step?: number, tableColumns?: [object], text?: string, textAlign?: "left" \| "center" \| "right", textKey?: string, toggleStyle?: "checkbox" \| "switch", trail?: boolean, tween?: number, type?: string (26 cases), value?: number, variant?: string, visibleWhen?: string, width?: number, wrap?: boolean}]
 
 Result:
 

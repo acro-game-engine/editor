@@ -169,6 +169,7 @@ public final class TimelineStripView: Widget {
         case .fade: UIColor(0.75, 0.75, 0.8, 1)
         case .event: UIColor(1, 0.9, 0.4, 1)
         case .dialogue: UIColor(0.4, 0.85, 0.85, 1)
+        case .subtitle: UIColor(0.95, 0.95, 0.95, 1)
         case nil: UIColor(0.5, 0.5, 0.5, 1)
         }
     }
@@ -212,6 +213,8 @@ public final class TimelineWorkspace {
     private let fadeOverlay = TimelineFadeOverlay()
     /// Shows the preview's conversations (dialogue tracks).
     let dialogueBox = DialogueBox(name: "timelineDialogueBox")
+    /// The subtitle tracks' line at the playhead, in the preview language (`strings.language`).
+    let subtitleLabel = Label("", name: "timelineSubtitle")
     /// The preview's sound, installed only while it plays.
     private var audio: SpatialAudioHandle?
     private let title = Label("Timeline", role: .heading, name: "timelineTitle")
@@ -350,7 +353,18 @@ public final class TimelineWorkspace {
         dialogueBox.style.position = .absolute(UIAnchor.bottom.anchors(offset: Vec2(0, 12)))
         dialogueBox.style.width = 480
         dialogueBox.continueHint = "Click to continue"
-        stage.addChildren([viewportWidget, fadeOverlay, dialogueBox])
+        subtitleLabel.style.position = .absolute(UIAnchor.bottom.anchors(offset: Vec2(0, 24)))
+        subtitleLabel.style.maxWidth = 560
+        subtitleLabel.wraps = true
+        subtitleLabel.alignment = .center
+        subtitleLabel.isHitTestable = false
+        subtitleLabel.fontSize = 16
+        subtitleLabel.color = UIColor(1, 1, 1, 1)
+        subtitleLabel.background = UIColor(0, 0, 0, 0.55)
+        subtitleLabel.cornerRadius = 5
+        subtitleLabel.padding = EdgeInsets(top: 4, left: 10, bottom: 4, right: 10)
+        subtitleLabel.isHidden = true
+        stage.addChildren([viewportWidget, fadeOverlay, subtitleLabel, dialogueBox])
         stage.style.grow = 1
         stage.style.shrink = 1
         let stripScroll = ScrollView(strip, name: "timelineStripScroll")
@@ -470,6 +484,9 @@ public final class TimelineWorkspace {
                 if player.state == .finished { setPlaying(false) }
             }
             fadeOverlay.fade = world.get(ScreenFade.self, for: director)
+            let line = player.subtitle?.line ?? ""
+            if subtitleLabel.text != line { subtitleLabel.text = line }
+            subtitleLabel.isHidden = line.isEmpty
         }
         builder?.playhead = playhead
         syncStrip()
