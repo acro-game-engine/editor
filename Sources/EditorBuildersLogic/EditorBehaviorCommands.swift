@@ -26,9 +26,11 @@ public enum EditorBehaviorCommands {
         (re-checks from the first child every tick), parallel (succeedOn all|one, failOn one|all); decorators (one child) \
         invert, repeat (count, 0 = forever; untilFailure), cooldown (seconds), succeed; conditions canSeeTarget (range, fov \
         degrees about -Z, lineOfSight, eyeHeight), withinRange (range), healthBelow (key=health, value), checkBlackboard (key, \
-        op == != < <= > >= set unset, value); actions moveTo (position [x,y,z] or key), patrol (points [[x,y,z]...], relative, \
+        op == != < <= > >= set unset, value), perceive (the entity's Perception is aware of something: level aware|alert|any, \
+        sense any|sight|hearing, seen; writes it to key=perceivedTarget and its position to positionKey=lastKnownPosition); actions moveTo (position [x,y,z] or key), patrol (points [[x,y,z]...], relative, \
         loop, wait), chase (stopDistance, giveUpDistance), flee (safeDistance), attack (range, damage, cooldown, key, animation), \
-        wait (seconds, randomness), playAnimation (animation, fade, duration), setBlackboard (key, value), custom (leaf: a name \
+        wait (seconds, randomness), playAnimation (animation, fade, duration), setBlackboard (key, value), search (walks to random spots within radius of the \
+        position at key=lastKnownPosition, pausing at each, for seconds), custom (leaf: a name \
         game code registered with BehaviorTreeLeaves.register). Move nodes take `speed`; target nodes take `target` (a \
         blackboard key, default "target": an entity name, else the BehaviorTreeRunner's target entity). Problems are reported \
         in `warnings`. An entity runs a tree with a BehaviorTreeRunner component (behavior.assign) while playing.
