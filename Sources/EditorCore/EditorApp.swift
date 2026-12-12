@@ -2465,6 +2465,15 @@ final class Toolbar {
                     }
                 }
             }),
+            MenuEntry(title: "Simulate Colorblindness", command: ViewScenePostFXCommand.id, icon: "eye", submenu: {
+                // Roadmap 5C: the Scene view as players with a color vision deficiency see it.
+                ColorblindMode.allCases.map { mode in
+                    MenuEntry(title: mode.displayName, command: ViewScenePostFXCommand.id,
+                              checked: session.scenePostFX.colorblind == mode) {
+                        session.run(ViewScenePostFXCommand.self, .init(colorblind: mode))
+                    }
+                }
+            }),
             MenuEntry(title: "Lighting", command: LightingBakeCommand.id, icon: "lightbulb", submenu: {
                 [
                     MenuEntry(title: LightingBakeCommand.title, command: LightingBakeCommand.id, icon: "irradiance-volume") {

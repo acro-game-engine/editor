@@ -73,3 +73,74 @@ private func call(_ session: EditorSession, _ command: CommandID, _ arguments: [
         #expect((keybindScreen["events"] as? [String])?.contains("keybinds.resetAll") == true)
     }
 }
+
+// Roadmap 5C over MCP: hold-or-toggle, timing and one-handed layouts through input.bindings.set,
+// the menu kit presets in the project's UI style, and the player's settings and menus in play mode.
+@MainActor
+@Suite struct GameUI5CToolsTests {
+    @Test func ui5cPressModesTimingAndLayoutsThroughTheTools() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("GameUI5CToolsTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let session = makeSession()
+        try call(session, "project.new", ["path": folder.appendingPathComponent("Game").path])
+        let initial = try call(session, "input.bindings.get")
+        let actions = try #require(initial["actions"] as? [[String: Any]])
+        #expect(actions.first { $0["id"] as? String == "moveForward" }?["pressMode"] as? String == "hold")
+        #expect((initial["timing"] as? [String: Any])?["holdTime"] as? Double == 0.5)
+        #expect(initial["layout"] as? String == "standard")
+        // Project scope: a default press mode (any action can offer the choice) and timing, clamped.
+        let set = try call(session, "input.bindings.set", ["pressModes": ["moveForward": "toggle", "jump": "hold"],
+                                                           "timing": ["holdTime": 0.8, "doubleTapTime": 9]])
+        #expect((set["timing"] as? [String: Any])?["holdTime"] as? Double == 0.8)
+        let map = try #require(session.assets?.inputMap())
+        #expect(map.action("moveForward")?.pressMode == .toggle && map.action("jump")?.pressMode == .hold)
+        #expect(map.timing.holdTime == 0.8 && map.timing.doubleTapTime <= 2)
+        // The layout is the player's.
+        #expect(throws: (any Error).self) { try call(session, "input.bindings.set", ["layout": "oneHandedLeft"]) }
+        #expect(throws: (any Error).self) { try call(session, "input.bindings.set", ["pressModes": ["nope": "toggle"]]) }
+
+        // The menu kit presets, in the project's UI style.
+        try call(session, "settings.setProject", ["runtime": ["ui": ["theme": "light", "colors": ["accent": "#FF8800"]]]])
+        for preset in UIBuild.menuPresetNames {
+            let made = try call(session, "uiLayout.new", ["name": preset, "folder": "UI", "preset": preset])
+            #expect((made["warnings"] as? [String] ?? []).isEmpty, "\(preset): \(made["warnings"] ?? "")")
+        }
+        let pause = try #require(session.assets?.uiBuild(path: "Assets/UI/pauseMenu.ui"))
+        #expect(pause.theme == "light" && pause.colors["accent"] == "#FF8800")
+        let saves = try call(session, "uiLayout.get", ["path": "UI/saveSlots.ui"])
+        #expect((saves["events"] as? [String])?.contains("saves.load") == true)
+    }
+
+    @Test func ui5cPlayerSettingsAndMenusWhilePlaying() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("GameUI5CToolsTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let session = makeSession()
+        try call(session, "project.new", ["path": folder.appendingPathComponent("Game").path])
+        #expect(throws: (any Error).self) { try call(session, "gameSettings.get") }
+        try call(session, "play.start")
+        defer { _ = try? call(session, "play.stop") }
+        let initial = try call(session, "gameSettings.get")
+        #expect((initial["settings"] as? [String: Any])?["colorblind"] as? String == "none")
+        let set = try call(session, "gameSettings.set", ["settings": ["colorblind": "deuteranopia", "subtitleSize": 9,
+                                                                      "highContrast": true, "captions": true], "save": false])
+        let settings = try #require(set["settings"] as? [String: Any])
+        #expect(settings["colorblind"] as? String == "deuteranopia" && settings["subtitleSize"] as? Double == 2)
+        let layer = try #require(session.world.gameUI)
+        #expect(layer.value("uiHighContrast") == .bool(true) && layer.subtitles.showsCaptions)
+        #expect(PlayerDisplaySettings.current.colorVision.mode == .deuteranopia)
+        #expect(throws: (any Error).self) { try call(session, "gameSettings.set", ["settings": ["loudness": 1]]) }
+        // Menus.
+        let paused = try call(session, "gameMenu.show", ["menu": "pauseMenu"])
+        #expect(paused["open"] as? [String] == ["pauseMenu"] && session.world.timeScale == 0)
+        let page = try call(session, "gameMenu.show", ["menu": "accessibility"])
+        #expect((page["open"] as? [String])?.contains("accessibility") == true)
+        let closed = try call(session, "gameMenu.show", ["menu": "close"])
+        #expect((closed["open"] as? [String])?.isEmpty == true && session.world.timeScale == 1)
+        #expect(throws: (any Error).self) { try call(session, "gameMenu.show", ["menu": "options"]) }
+        // Input layout for the player.
+        let left = try call(session, "input.bindings.set", ["scope": "player", "layout": "oneHandedLeft"])
+        #expect(left["layout"] as? String == "oneHandedLeft")
+        try call(session, "gameSettings.set", ["reset": true, "save": false])
+        PlayerDisplaySettings.current = PlayerDisplaySettings()
+    }
+}

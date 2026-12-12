@@ -168,7 +168,7 @@ public enum UINewCommand: EditorCommand {
         public var folder: String?
         /// Default "New UI" (the file gets ".ui").
         public var name: String?
-        /// What to start from: hud (default: health bar, score, pause button), menu (title and Play / Options / Quit), dialogue (a dialogue box for DialoguePlayer.uiLayout), empty, the MMO HUD presets, or the settings screens settings / keybinds.
+        /// What to start from: hud (default: health bar, score, pause button), menu (title and Play / Options / Quit), dialogue (a dialogue box for DialoguePlayer.uiLayout), empty, the MMO HUD presets, the settings screens settings / keybinds, or the menu kit mainMenu / pauseMenu / saveSlots / graphicsSettings / audioSettings / accessibility.
         public var preset: String?
         /// Widgets to add after the preset's (same fields as in the file).
         public var widgets: [UIBuildWidget]?
@@ -184,7 +184,7 @@ public enum UINewCommand: EditorCommand {
 
     public static let id: CommandID = "uiLayout.new"
     public static let title = "New UI Layout"
-    public static let doc = "Writes a .ui file (a game menu or HUD) in `folder` (default: the Assets root) from a `preset` (hud, menu, dialogue, empty; the MMO HUD: mmoHud, mmoBags, mmoCharacter, mmoQuestLog, mmoVendor, mmoLoot, mmoCombatLog, mmoSpellbook; the settings screens: settings, keybinds) plus optional `widgets`, and imports it. Returns the widget ids, value keys, events and warnings. Change it with uiLayout.edit (add/update/move/remove widgets, bindings, sample values) or uiLayout.set. " + EditorUIBuildCommands.formatDoc
+    public static let doc = "Writes a .ui file (a game menu or HUD) in `folder` (default: the Assets root) from a `preset` (hud, menu, dialogue, empty; the MMO HUD: mmoHud, mmoBags, mmoCharacter, mmoQuestLog, mmoVendor, mmoLoot, mmoCombatLog, mmoSpellbook; the settings screens: settings, keybinds; the menu kit: mainMenu, pauseMenu, saveSlots, graphicsSettings, audioSettings, accessibility) plus optional `widgets`, and imports it. The project's UI style (Project.json runtime.ui: theme, colors, fontSize; settings.setProject) is applied to the preset first; `theme` overrides it. Returns the widget ids, value keys, events and warnings. Change it with uiLayout.edit (add/update/move/remove widgets, bindings, sample values) or uiLayout.set. " + EditorUIBuildCommands.formatDoc
     public static func isAvailable(in session: EditorSession) -> Bool { hasProject(session) }
     public static func unavailableReason(in session: EditorSession) -> String? { noProjectReason }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> UIBuildResult {
@@ -192,6 +192,8 @@ public enum UINewCommand: EditorCommand {
         guard var build = UIBuild.preset(presetName) else {
             throw CommandError.failed("\(title): unknown preset '\(presetName)' (one of \(UIBuild.presetNames.joined(separator: ", ")))")
         }
+        // Roadmap 5C: new layouts start in the project's UI style.
+        build = build.styled(session.project?.settings.runtime?.ui)
         do { build = try build.applying(UIBuildEdit(addWidgets: arguments.widgets, theme: arguments.theme)) } catch {
             throw CommandError.failed("\(title): \(error)")
         }

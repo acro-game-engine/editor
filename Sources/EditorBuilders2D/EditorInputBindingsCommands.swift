@@ -9,13 +9,22 @@ public enum EditorInputBindingsCommands {
         InputBindingsGetCommand.self,
         InputBindingsSetCommand.self,
         InputBindingsResetCommand.self,
+        GameSettingsGetCommand.self,
+        GameSettingsSetCommand.self,
+        GameMenuShowCommand.self,
     ]
 
     static let formatDoc = """
         The project's keymap is a .input file (default Assets/Input/default.input; without one games use the built-in \
         "mmo" map): `contexts` [{id, name, exclusive}] (gameplay, ui (menus, exclusive: only its actions fire while a \
         menu is open), vehicle), `categories` [{id, name}], `actions` [{id, name, category, context, primary, secondary, \
-        gamepad, gamepadSecondary, keywords}] and `clickToMove`. A binding is text: modifiers (shift, ctrl, alt, cmd), \
+        gamepad, gamepadSecondary, keywords, pressMode}], `clickToMove`, `timing` and `layout`. An action with a `pressMode` \
+        (hold or toggle: moveForward, cameraRotate, cameraTurn in the mmo map) lets players choose between holding its \
+        input and pressing it once to turn it on and again to turn it off (Roadmap 5C); `timing` {holdTime, \
+        doubleTapTime, repeatDelay, repeatInterval, reactionScale} sets long-press, double-tap and repeat times and how \
+        much longer timed prompts wait (keybinds.wasHeld / wasDoubleTapped / wasRepeated); `layout` (standard, \
+        oneHandedLeft, oneHandedRight) moves every binding to one side of the keyboard or pad (half-QWERTY mirrors, \
+        Alt / Ctrl or LT / RT when the mirror is taken) for players who use one hand. A binding is text: modifiers (shift, ctrl, alt, cmd), \
         chord parts and the trigger joined with "+": "key.w", "shift+key.num1", "ctrl+key.f", "mouse.left+mouse.right", \
         "mouse.back", "shift+wheel.down", "pad.south", "pad.leftShoulder+pad.west", "axis.leftStickY+", "axis.rightTrigger+". \
         Keys: a…z, num0…num9, f1…f12, space, enter, escape, tab, grave, minus, equal, numpad0…numpad9, home, end, pageUp, \
@@ -37,6 +46,8 @@ public struct InputBindingInfo: Codable, Equatable, Sendable {
     public var secondary: String?
     public var gamepad: String?
     public var gamepadSecondary: String?
+    /// hold or toggle when players can choose (nil: always held).
+    public var pressMode: KeybindPressMode?
     /// What the action bar / screen shows: short and long names of the primary (or first bound) binding.
     public var label: String
     public var longLabel: String
@@ -52,6 +63,10 @@ public struct InputBindingsResult: Codable, Equatable, Sendable {
     public var categories: [KeybindCategory]
     public var actions: [InputBindingInfo]
     public var clickToMove: Bool
+    /// Long-press, double-tap and repeat times.
+    public var timing: KeybindTiming
+    /// standard, oneHandedLeft or oneHandedRight.
+    public var layout: KeybindLayout
     /// Inputs bound twice in one context: "key.b: toggleBags.primary, jump.primary (gameplay)".
     public var conflicts: [String]
     /// The player's overrides (player scope).
@@ -70,10 +85,13 @@ public struct InputBindingsResult: Codable, Equatable, Sendable {
             let first = KeybindSlot.allCases.lazy.compactMap { action[$0] }.first
             return InputBindingInfo(id: action.id, name: action.name, category: action.category, context: action.context,
                                     primary: action.primary?.text, secondary: action.secondary?.text, gamepad: action.gamepad?.text,
-                                    gamepadSecondary: action.gamepadSecondary?.text, label: first.map { KeybindNames.short($0) } ?? "",
+                                    gamepadSecondary: action.gamepadSecondary?.text, pressMode: action.pressMode,
+                                    label: first.map { KeybindNames.short($0) } ?? "",
                                     longLabel: first.map { KeybindNames.long($0) } ?? "")
         }
         clickToMove = map.clickToMove
+        timing = map.timing
+        layout = map.layout
         conflicts = map.conflicts.map { "\($0.keybind.text): \($0.refs.map(\.description).joined(separator: ", ")) (\($0.context))" }
         self.overrides = overrides
         self.changes = changes.map { "\($0.ref): \($0.old?.text ?? "unbound") → \($0.new?.text ?? "unbound")" }
@@ -169,9 +187,19 @@ public enum InputBindingsSetCommand: EditorCommand {
         /// Categories to add or rename (by id; project scope).
         public var categories: [KeybindCategory]?
         public var clickToMove: Bool?
+        /// Hold or toggle per action id (actions with a pressMode; in project scope any action, which then offers the choice).
+        public var pressModes: [String: KeybindPressMode]?
+        /// Long-press, double-tap and repeat times (clamped to sensible ranges).
+        public var timing: KeybindTiming?
+        /// standard, oneHandedLeft or oneHandedRight (player scope): moves every binding to one side, from the project's.
+        public var layout: KeybindLayout?
         public init(path: String? = nil, scope: String? = nil, bindings: [InputBindingChange]? = nil,
                     resolution: KeybindConflictResolution? = nil, actions: [KeybindAction]? = nil, removeActions: [String]? = nil,
-                    categories: [KeybindCategory]? = nil, clickToMove: Bool? = nil) {
+                    categories: [KeybindCategory]? = nil, clickToMove: Bool? = nil, pressModes: [String: KeybindPressMode]? = nil,
+                    timing: KeybindTiming? = nil, layout: KeybindLayout? = nil) {
+            self.pressModes = pressModes
+            self.timing = timing
+            self.layout = layout
             self.path = path
             self.scope = scope
             self.bindings = bindings
@@ -185,7 +213,7 @@ public enum InputBindingsSetCommand: EditorCommand {
 
     public static let id: CommandID = "input.bindings.set"
     public static let title = "Set Input Bindings"
-    public static let doc = "Changes the keymap: `bindings` [{action, slot: primary|secondary|gamepad|gamepadSecondary, binding (\"\" unbinds)}] with `resolution` for inputs already bound in the same context (unbindOther, swap, keepBoth, cancel), `actions` to add or replace, `removeActions`, `categories`, `clickToMove`. scope \"project\" (default) writes the .input file (Input/default.input from the mmo map when the project has none) and a running game follows it; scope \"player\" changes the running game's map as the keybind screen would (saved as the player's overrides). Returns the map, the changes, conflicts and warnings. " + EditorInputBindingsCommands.formatDoc
+    public static let doc = "Changes the keymap: `bindings` [{action, slot: primary|secondary|gamepad|gamepadSecondary, binding (\"\" unbinds)}] with `resolution` for inputs already bound in the same context (unbindOther, swap, keepBoth, cancel), `actions` to add or replace, `removeActions`, `categories`, `clickToMove`, `pressModes` {action: hold|toggle}, `timing` and `layout` (player scope). scope \"project\" (default) writes the .input file (Input/default.input from the mmo map when the project has none) and a running game follows it; scope \"player\" changes the running game's map as the keybind screen would (saved as the player's overrides). Returns the map, the changes, conflicts and warnings. " + EditorInputBindingsCommands.formatDoc
     public static func isAvailable(in session: EditorSession) -> Bool { hasProject(session) }
     public static func unavailableReason(in session: EditorSession) -> String? { noProjectReason }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> InputBindingsResult {
@@ -194,8 +222,13 @@ public enum InputBindingsSetCommand: EditorCommand {
         var path = ""
         if player {
             guard let keybinds = session.playKeybinds else { throw CommandError.failed("\(title): not playing (play.start first)") }
+            // A layout starts from the project's bindings, so it goes first.
+            if let layout = arguments.layout { keybinds.applyLayout(layout) }
             map = keybinds.map
         } else {
+            if arguments.layout != nil {
+                throw CommandError.failed("\(title): layout is the player's choice (scope \"player\" while playing, or the accessibility settings screen)")
+            }
             (map, path) = try session.projectInputMap(path: arguments.path, title)
             for category in arguments.categories ?? [] {
                 if let i = map.categories.firstIndex(where: { $0.id == category.id }) { map.categories[i] = category } else { map.categories.append(category) }
@@ -206,6 +239,14 @@ public enum InputBindingsSetCommand: EditorCommand {
             if let remove = arguments.removeActions { map.actions.removeAll { remove.contains($0.id) } }
         }
         if let clickToMove = arguments.clickToMove { map.clickToMove = clickToMove }
+        for (action, mode) in (arguments.pressModes ?? [:]).sorted(by: { $0.key < $1.key }) {
+            guard let i = map.index(of: action) else { throw CommandError.failed("\(title): no action '\(action)'") }
+            if player, map.actions[i].pressMode == nil {
+                throw CommandError.failed("\(title): '\(action)' has no hold-or-toggle choice (set its pressMode in the project first)")
+            }
+            map.actions[i].pressMode = mode
+        }
+        if let timing = arguments.timing { map.timing = timing.clamped }
         var changes: [KeybindChange] = []
         for change in arguments.bindings ?? [] {
             guard map.action(change.action) != nil else { throw CommandError.failed("\(title): no action '\(change.action)'") }

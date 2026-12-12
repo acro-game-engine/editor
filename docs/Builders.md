@@ -445,6 +445,8 @@ Sound Builder assets (`.sfx`) generate game sound effects from synth parameters,
 
 In the editor, use **New Sound** in the asset browser, then double-click the file (or use **Open in Sound Builder** in the inspector) to open the **Sound Builder** tab next to the Scene view: a waveform view, a Play button (with Auto-play after each change), presets and the parameters form. Every change is saved to the file as one undo step. An `.sfx` file plays anywhere an audio file does: set an `AudioEmitter`'s `clip` to it, or load it with `AssetDatabase.loadSound`.
 
+A sound can carry a closed caption for players who turn captions on (Roadmap 5C): `caption` ("[Door creaks]"), `captionKey` (its localization key) and `tags` ("explosion", "footsteps"; without a caption the first tag names the sound, and games can caption only some tags). See [Menus, save slots and accessibility](#menus-save-slots-and-accessibility-roadmap-5c).
+
 Editor MCP clients can use `sfx.new`, `sfx.get`, `sfx.set`, `sfx.edit` (preset, randomize, mutate, field changes), `sfx.play` (preview in the editor) and `sfx.open`. See [MCPTools.md](MCPTools.md) for schemas and parameters.
 
 ## Music Builder
@@ -702,7 +704,7 @@ In the UI tab the HUD widgets are a second **MMO HUD** group of add buttons (eac
 
 The `mmohud` demo scene (`swift run Demo --scene mmohud`; `MMOHUD_UNITS=200` mobs, `MMOHUD_SCALE=1.25`) runs `MMOHUDShowcase`'s scripted fight under the default layout with the bags and an item tooltip open, and prints the HUD's CPU time per frame.
 
-MCP clients use `uiLayout.new {preset: hud|menu|dialogue|empty|mmoHud|mmoBags|mmoCharacter|mmoQuestLog|mmoVendor|mmoLoot|mmoCombatLog|mmoSpellbook|mmoMap|settings|keybinds, widgets}`, `uiLayout.edit {addWidgets, updateWidgets, moveWidgets, removeWidgets, bindings, values, theme, colors, scaleMode, show, hide, navigation, focus}`, `uiLayout.get`, `uiLayout.set`, `uiLayout.open {previewSize, values, select}` and `uiLayout.place {order, focus, visible}`; see [MCPTools.md](MCPTools.md). (The `ui.*` names belong to the editor's UI automation tools.)
+MCP clients use `uiLayout.new {preset: hud|menu|dialogue|empty|mmoHud|mmoBags|mmoCharacter|mmoQuestLog|mmoVendor|mmoLoot|mmoCombatLog|mmoSpellbook|mmoMap|settings|keybinds|mainMenu|pauseMenu|saveSlots|graphicsSettings|audioSettings|accessibility, widgets}`, `uiLayout.edit {addWidgets, updateWidgets, moveWidgets, removeWidgets, bindings, values, theme, colors, scaleMode, show, hide, navigation, focus}`, `uiLayout.get`, `uiLayout.set`, `uiLayout.open {previewSize, values, select}` and `uiLayout.place {order, focus, visible}`; see [MCPTools.md](MCPTools.md). (The `ui.*` names belong to the editor's UI automation tools.)
 
 ### Settings and keybind screens
 
@@ -722,6 +724,29 @@ ui.showKeybinds()                         // or a project layout: ui.showKeybind
 ![The settings screen](images/settings-screen.png)
 
 `Demo --scene mmohud` shows them: `MMOHUD_KEYBINDS=1` (or `listen`, `gamepad`, `conflict`) and `MMOHUD_SETTINGS=1`.
+
+### Menus, save slots and accessibility (Roadmap 5C)
+
+The menu kit is six more presets: **`mainMenu`** (the game's title over the scene with Continue, New Game, Load Game, Settings and Quit), **`pauseMenu`** (Resume, Save Game, Load Game, Settings, Main Menu, Quit), **`saveSlots`** (the slots newest first with their scene, date and play time, damaged ones marked; New Save, Save, Load, Delete and Back, with a name prompt and Overwrite / Delete questions in a `dialog`), and the settings pages **`graphicsSettings`** (quality, render scale, vsync, brightness, the colorblind filter and its strength, high contrast), **`audioSettings`** (the four volumes, subtitles, captions) and **`accessibility`** (subtitles on, size, background, speaker colors and line duration; captions; the colorblind filter; high contrast; the key layout for one hand, long-press and double-tap times, more time for timed prompts, and a hold-or-toggle list). The `settings` screen has Graphics…, Audio… and Accessibility… buttons that open the pages; a page's Back returns to it. Buttons hide themselves through `visibleWhen` (no Continue without a save, no Quit in a browser, no Main Menu without a main menu scene).
+
+Their panels use the theme's color names (`panel`, `panelBorder`, `accent`), so they take the **project's UI style**: `Project.json` `runtime.ui` `{theme, colors, fontSize}` (`settings.setProject {runtime: {ui: …}}`, checked like the rest of `runtime`), which the engine's built-in menus use at runtime and `uiLayout.new` applies to every preset it writes. The player's **high contrast** setting sets the `uiHighContrast` value on every layout: they redraw with the high-contrast colors, borders and focus ring over their own sizes, ignoring their custom colors. The UI tab's **High Contrast** toggle previews it.
+
+At runtime `GameUILayer` runs them (`GameMenus`, `layer.menuController`): `showMainMenu()`, `showPauseMenu()` (game time stops while it is open), `showSaveSlots(saving:)`, and the `menu.*` / `saves.*` events from any layout on the layer, including a main menu a `UILayoutPlayer` shows in a title scene with no code (its value `menu.newGameScene` names the first level). Esc (the `gameMenu` action) opens the pause menu once no HUD window or target is left to close. Saves go through `SaveGames` (the slot, the scene, the play time, the `Saveable` entities and `layer.saveState()`); loading one loads its scene, then its entities, and sets `layer.loadedSave` for game code to read its state. Hosts (`ScenePlayback`: GameRunner, exported games) set `loadScene`, `loadSave`, `quit` and `saveGames` and keep `layer.menus` (`GameMenuSettings`: title, version, newGameScene, mainMenuScene, pausesGame, project layouts to use instead of the presets) and the play time across scenes.
+
+```swift
+let ui = world.gameUI!
+ui.menus.newGameScene = "Scenes/Level1.scene"
+ui.saveState = { (try? JSONValue.encoding(progress)) ?? .object([:]) }
+ui.showMainMenu()
+```
+
+**Subtitles and captions** show at the bottom of the screen (`GameSubtitles`, `layer.subtitles`): a playing timeline's subtitle track, conversations a `DialoguePlayer` plays as subtitles (`subtitles: true`: each line stays for its reading time, about 3 words a second times the player's duration setting, then moves on by itself; a choice opens the dialogue box), with the speaker's name in their dialogue color; and, when the player turns captions on, a caption for each sound effect an `AudioEmitter` starts within 40 m: the `.sfx`'s `caption` (or its `captionKey` in the player's language, or its first tag: "[Explosion]"), with an arrow toward the sound. Game code adds its own with `layer.subtitles.caption("[Thunder]")`; `captionTags` limits captions to some tags. The player's size, background opacity and speaker colors style them. Agents set them with `sfx.edit {changes: {caption, captionKey, tags}}` or `sfx.set`.
+
+The **colorblind filters** correct the final image for protanopia, deuteranopia or tritanopia (daltonization from the Machado 2009 simulation, mixed in by a strength) as the last step of the tonemap pass on every backend. The player's choice (`GameSettings.colorblind`, applied through `PlayerDisplaySettings.current` with the brightness offset) wins over a look's own `colorblind` / `colorblindStrength` / `colorblindSimulate` keys in the Post-FX Builder. The View menu's **Simulate Colorblindness** (`view.scenePostFX {colorblind}`) shows the Scene view as players with each deficiency see it, with or without Scene Post-FX, to check what the game relies on colors for.
+
+Agents: `uiLayout.new {preset: mainMenu|pauseMenu|saveSlots|graphicsSettings|audioSettings|accessibility}`; while playing, `gameMenu.show {menu}` opens the menus and `gameSettings.get / set` read and change the player's settings (subtitles, captions, colorblind, high contrast, the rest of the screens' options), and `input.bindings.set {scope: "player", layout, pressModes, timing}` the keymap's accessibility options.
+
+The `menus5c` demo scene in the samples (`swift run Demo --scene menus5c`, `MENUS5C_SCREEN=pause|saves|accessibility|graphics`, `MENUS5C_CONTRAST=1`, `MENUS5C_COLORBLIND=deuteranopia`) shows them over a small scene with a subtitle conversation and a captioned sound.
 
 ### Minimap and world map
 
