@@ -24,7 +24,12 @@ public enum EditorPostFXCommands {
         (0..2, 1 = unchanged), vignette (0..1), vignetteSoftness (0..1), chromaticAberration (0..1), filmGrain (0..1); depth of \
         field: depthOfField (bool), focusDistance (m), focusRange (m kept fully sharp around it), aperture (f-number, lower \
         blurs more), focalLength (mm, longer blurs more; the view's field of view is unchanged), maxBlur (largest blur radius, % of the height, 0..10), focusTarget (entity name to auto-focus on); LUT grading: lut (path under Assets/ of a .cube file, or of an \
-        N²×N strip image whose sidecar importer is "lut"), lutIntensity (0..1). Presets: \
+        N²×N strip image whose sidecar importer is "lut"), lutIntensity (0..1); screen-space lighting (off on the low quality \
+        preset, half resolution below ultra): ambientOcclusion (bool, GTAO), ambientOcclusionIntensity (0..4), \
+        ambientOcclusionRadius (m, 0..5), screenSpaceGI (bool, one bounce of the lit image, probes off screen), \
+        screenSpaceGIIntensity (0..2), screenSpaceGIDistance (m, 0..50), screenSpaceReflections (bool, reflection probes where \
+        the trace misses), screenSpaceReflectionsIntensity (0..1), screenSpaceReflectionsMaxRoughness (0..1), \
+        screenSpaceReflectionsDistance (m, 0..200). Presets: \
         \(PostFXPreset.allCases.map(\.rawValue).joined(separator: ", ")). Assign a profile to a camera (Camera.postFX) or a \
         PostFXVolume component (profile, shape box|sphere, size, radius, blendDistance, priority, weight, isGlobal) with postfx.assign.
         """
