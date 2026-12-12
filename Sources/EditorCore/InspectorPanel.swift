@@ -121,6 +121,9 @@ public final class InspectorPanel {
     public let prefabView = VStack(spacing: 4, name: "prefabSection")
     /// The material of the entity's MeshRenderer, below the components (InspectorMaterialSection.swift).
     public let materialSection: InspectorMaterialSection
+    /// What the entity replicates in network play, component by component and field by field
+    /// (InspectorReplicationSection.swift).
+    public let replicationSection: InspectorReplicationSection
     /// An asset's thumbnail (meshes, materials), for the Mesh and Material fields and their picker.
     public var assetPreview: ((AssetReference, AssetKind) -> GPUTexture?)? {
         didSet { materialSection.preview = assetPreview.map { f in { f($0, .material) } } }
@@ -155,13 +158,14 @@ public final class InspectorPanel {
         recorder = InspectorEditRecorder(session: session)
         assetView = AssetInspectorView(session: session)
         materialSection = InspectorMaterialSection(session: session)
+        replicationSection = InspectorReplicationSection(session: session)
         view = VStack(spacing: 6, padding: EdgeInsets(8), name: "inspectorPanel")
         addButton = Button("Add Component", name: "addComponent")
         addButton.tooltip = "Add a component to the selected entity"
         addButton.icon = EditorIcons.named("plus")
         grid.componentIcon = { EditorIcons.component($0) }
         // The components, then the material section, scrolling together.
-        scroll = ScrollView(VStack(spacing: 8, name: "inspectorBody", [grid, materialSection.view]), name: "inspectorScroll")
+        scroll = ScrollView(VStack(spacing: 8, name: "inspectorBody", [grid, materialSection.view, replicationSection.view]), name: "inspectorScroll")
 
         grid.appliesEditsToWorld = false
         grid.componentFilter = { $0 != Name.componentName && $0 != PrefabInstance.componentName }
@@ -250,6 +254,7 @@ public final class InspectorPanel {
                 grid.entity = nil
             }
             materialSection.refresh(entity: nil, id: nil)
+            replicationSection.refresh(entity: nil, id: nil)
             return
         }
         if entity != shownEntity || entity.flatMap({ world.id(of: $0) }) != shownID {
@@ -272,6 +277,7 @@ public final class InspectorPanel {
         }
         emptyLabel.isHidden = hasEntity
         materialSection.refresh(entity: entity, id: shownID)
+        replicationSection.refresh(entity: entity, id: shownID)
         guard let entity else { return }
         let (kind, component) = EditorIcons.entityKind(entity, in: world)
         let icon = EditorIcons.entityIcon(entity, in: world)

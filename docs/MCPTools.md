@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 462 tools.
+named by its id (see README › Use the editor › AI control). 467 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -60,7 +60,7 @@ optional arguments.
 | `mob` | [`mob.get`](#mobget) |
 | `music` | [`music.edit`](#musicedit), [`music.exportMidi`](#musicexportmidi), [`music.exportWav`](#musicexportwav), [`music.generate`](#musicgenerate), [`music.get`](#musicget), [`music.importMidi`](#musicimportmidi), [`music.importSfz`](#musicimportsfz), [`music.importSoundFont`](#musicimportsoundfont), [`music.instruments`](#musicinstruments), [`music.new`](#musicnew), [`music.open`](#musicopen), [`music.play`](#musicplay), [`music.set`](#musicset), [`music.suggestChords`](#musicsuggestchords), [`music.useInstrument`](#musicuseinstrument) |
 | `navigation` | [`navigation.bake`](#navigationbake), [`navigation.overlay`](#navigationoverlay), [`navigation.query`](#navigationquery) |
-| `net` | [`net.overlay`](#netoverlay), [`net.relevance`](#netrelevance), [`net.setConditions`](#netsetconditions), [`net.start`](#netstart), [`net.stats`](#netstats), [`net.stop`](#netstop), [`net.view`](#netview) |
+| `net` | [`net.bandwidth`](#netbandwidth), [`net.desync.report`](#netdesyncreport), [`net.desync.start`](#netdesyncstart), [`net.desync.stop`](#netdesyncstop), [`net.overlay`](#netoverlay), [`net.relevance`](#netrelevance), [`net.replicate`](#netreplicate), [`net.setConditions`](#netsetconditions), [`net.start`](#netstart), [`net.stats`](#netstats), [`net.stop`](#netstop), [`net.view`](#netview) |
 | `panel` | [`panel.close`](#panelclose), [`panel.dock`](#paneldock), [`panel.focus`](#panelfocus), [`panel.list`](#panellist), [`panel.open`](#panelopen), [`panel.popOut`](#panelpopout) |
 | `path` | [`path.edit`](#pathedit), [`path.flattenTerrain`](#pathflattenterrain), [`path.get`](#pathget), [`path.new`](#pathnew), [`path.open`](#pathopen), [`path.sample`](#pathsample), [`path.set`](#pathset) |
 | `physics` | [`physics.materialAt`](#physicsmaterialat) |
@@ -5173,6 +5173,79 @@ Result:
 
 ## net
 
+### `net.bandwidth`
+
+**Network Bandwidth** · _read-only_, _idempotent_
+
+Where one client's snapshot bytes go during network play (the network debugger, as the Network panel shows it): bytes per second (smoothed over about a second) and in total by component (entity headers as "(entity)", removals as "(removed)") and by entity (named, most first, at most `limit`, default 50), plus the client's relevant entities and the changed entities its bandwidth budget dropped. An entity counts from when it last entered the client's view. net.stats has every client's totals; net.relevance one client's view.
+
+Arguments:
+
+- `client?`: integer
+- `limit?`: integer
+
+Result:
+
+- `client`: integer
+- `components`: [{bytes: integer, bytesPerSecond: number, component: string}]
+- `droppedByBudget`: integer
+- `entities`: [{bytes: integer, bytesPerSecond: number, id: string, name?: string}]
+- `relevantEntities`: integer
+- `snapshotBytesPerSecond`: number
+- `truncated`: boolean
+- `wireBytesPerSecond`: number
+
+### `net.desync.report`
+
+**Desync Report** · _read-only_
+
+Compares desync replay's recordings (net.desync.start): pairs the server's and the client's frames by snapshot tick, compares their world hashes (the server's restricted to what the client was sent), and for the first tick that differs names the entity (id and Name), the component ("$parent" for the parent link), how ("value", "missingOnClient", "missingOnServer"), both values, the top-level fields that differ, every other entity and component differing at that tick, and the component on both sides over the ticks around it. Frames compared and matching, and values that were only behind (the server had them within `lagFrames` ticks, default 30: the bandwidth budget or a distance band held them) are counted. Transforms are compared as replicated at the tick; what a client lacks by design (entities outside its relevance, others' owner-only components) isn't a desync. Works while recording and after net.desync.stop.
+
+Arguments:
+
+- `lagFrames?`: integer
+
+Result:
+
+- `report`: {clientFrames: integer, comparedFrames: integer, divergence?: {client?: string, component: string, entity: entity id, fields?: [string], kind: string, name?: string, others: [object], server?: string, tick: integer, time: number, timeline: [object]}, firstTick?: integer, inSync: boolean, lagFrames: integer, laggingValues: integer, lastTick?: integer, matchingFrames: integer, serverFrames: integer}
+- `state`: {client?: integer, clientFrames: integer, maxFrames?: integer, recording: boolean, serverFrames: integer}
+- `summary`: string
+
+### `net.desync.start`
+
+**Record Desync**
+
+Desync replay during network play: records, frame by frame (one frame per snapshot tick), the server's replicated state and what `client`'s world holds of it (every replicated component it was sent, read back from its world and encoded the same way). Drops an earlier recording. Then play (play.step), and net.desync.report compares the two and names the first diverging tick, entity and component; net.desync.stop stops recording.
+
+Arguments:
+
+- `client?`: integer
+- `frames?`: integer
+
+Result:
+
+- `client?`: integer
+- `clientFrames`: integer
+- `maxFrames?`: integer
+- `recording`: boolean
+- `serverFrames`: integer
+
+### `net.desync.stop`
+
+**Stop Recording Desync** · _idempotent_
+
+Stops desync replay's recording (net.desync.start); what was recorded stays for net.desync.report until network play ends or recording starts again.
+
+Arguments: none.
+
+Result:
+
+- `client?`: integer
+- `clientFrames`: integer
+- `maxFrames?`: integer
+- `recording`: boolean
+- `serverFrames`: integer
+
 ### `net.overlay`
 
 **Network Stats Overlay**
@@ -5209,9 +5282,30 @@ Result:
 - `entities`: [{acknowledged: boolean, components: [string], distance?: number, id: string, name?: string, reason: string, updateInterval: number}]
 - `radius?`: number
 - `relevance`: boolean
-- `stats`: {bytesByComponent: object, bytesPerSecondByComponent: object, droppedByBudget: integer, entered: integer, heldByRate: integer, lastDroppedByBudget: integer, left: integer, relevantEntities: integer}
+- `stats`: {bytesByComponent: object, bytesPerSecondByComponent: object, droppedByBudget: integer, entered: integer, heldByRate: integer, lastDroppedByBudget: integer, left: integer, relevantEntities: integer, topEntities?: [object]}
 - `truncated`: boolean
 - `viewpoint?`: [number]
+
+### `net.replicate`
+
+**Replicate** · _undoable_
+
+Marks what an entity replicates in network play, as the inspector's Replication section does (one undo step): `component` with `replicated` (default true) adds it to or removes it from the entity's Replicated component (made with Transform if the entity has none; removing the last component keeps it), `fields` sends only those top-level fields of it (a client keeps its own value of the others; [] every field, omitted the type's default: whole unless the type marks fields in code with ReplicatedFields; Transform and components with their own network encoding always go whole), `priority` sets Replicated.priority. Without `component`, `replicated` false removes the Replicated component and true adds one. Saved in the scene file as the Replicated component's `components` and `fields`. Returns every component of the entity: replicated or not, the fields sent, the fields it has, and whether only its owner gets it. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `component?`: string
+- `entity`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `fields?`: [string]
+- `priority?`: number
+- `replicated?`: boolean
+
+Result:
+
+- `components`: [{availableFields: [string], component: string, defaultFields?: [string], fields?: [string], onEntity: boolean, ownerOnly: boolean, replicated: boolean}]
+- `entity`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `priority?`: number
+- `replicated`: boolean
 
 ### `net.setConditions`
 
@@ -5273,9 +5367,9 @@ Arguments: none.
 
 Result:
 
-- `clients`: [{bufferedMs?: number, bufferedSnapshots?: integer, bytesIn: integer, bytesInPerSecond: number, bytesOut: integer, bytesOutPerSecond: number, bytesPerSecondByComponent?: object, connected: boolean, corrections?: integer, deferredEntities?: integer, droppedByBudget?: integer, entities?: integer, interpolationDelayMs?: number, lastCorrection?: number, lastSnapshotBytes?: integer, lossPercent: number, missingBaseline?: integer, name: string, packetsIn: integer, packetsOut: integer, reconciliations?: integer, relevantEntities?: integer, rttMs?: number, snapshots: integer, starvedFrames?: integer, unresolvedParents?: integer}]
+- `clients`: [{bufferedMs?: number, bufferedSnapshots?: integer, bytesIn: integer, bytesInPerSecond: number, bytesOut: integer, bytesOutPerSecond: number, bytesPerSecondByComponent?: object, connected: boolean, corrections?: integer, deferredEntities?: integer, droppedByBudget?: integer, entities?: integer, interpolationDelayMs?: number, lastCorrection?: number, lastSnapshotBytes?: integer, lossPercent: number, missingBaseline?: integer, name: string, packetsIn: integer, packetsOut: integer, reconciliations?: integer, relevantEntities?: integer, rttMs?: number, snapshots: integer, starvedFrames?: integer, topEntities?: [object], unresolvedParents?: integer}]
 - `network`: {bytesSent: integer, packetsDelivered: integer, packetsDropped: integer, packetsSent: integer}
-- `server`: [{bufferedMs?: number, bufferedSnapshots?: integer, bytesIn: integer, bytesInPerSecond: number, bytesOut: integer, bytesOutPerSecond: number, bytesPerSecondByComponent?: object, connected: boolean, corrections?: integer, deferredEntities?: integer, droppedByBudget?: integer, entities?: integer, interpolationDelayMs?: number, lastCorrection?: number, lastSnapshotBytes?: integer, lossPercent: number, missingBaseline?: integer, name: string, packetsIn: integer, packetsOut: integer, reconciliations?: integer, relevantEntities?: integer, rttMs?: number, snapshots: integer, starvedFrames?: integer, unresolvedParents?: integer}]
+- `server`: [{bufferedMs?: number, bufferedSnapshots?: integer, bytesIn: integer, bytesInPerSecond: number, bytesOut: integer, bytesOutPerSecond: number, bytesPerSecondByComponent?: object, connected: boolean, corrections?: integer, deferredEntities?: integer, droppedByBudget?: integer, entities?: integer, interpolationDelayMs?: number, lastCorrection?: number, lastSnapshotBytes?: integer, lossPercent: number, missingBaseline?: integer, name: string, packetsIn: integer, packetsOut: integer, reconciliations?: integer, relevantEntities?: integer, rttMs?: number, snapshots: integer, starvedFrames?: integer, topEntities?: [object], unresolvedParents?: integer}]
 - `time`: number
 
 ### `net.stop`

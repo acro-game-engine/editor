@@ -4,6 +4,9 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- Network debugger (Roadmap 4B). A **Network** panel (tabbed after Memory) shows, during network play, every client's RTT, loss, bandwidth, relevant entities, budget drops and last snapshot size, and for the client picked its snapshot bytes by component and by entity; Record Desync and Compare run desync replay. New tools: `net.bandwidth {client, limit}` (bytes per second and in total by component and by entity), `net.desync.start {client, frames}`, `net.desync.stop` and `net.desync.report {lagFrames}` (the first tick where the client's world differs from the server's: entity, component, both values, the fields that differ and the ticks around it). `net.stats` reports each client's busiest entities, `net.relevance` each entity's bytes per second.
+- The Inspector has a **Replication** section: a Replicated toggle and, per component, whether it is sent and which of its fields (Fields), written to the entity's Replicated component (`components` and `fields`, as scene files store it). The tool is `net.replicate {entity, component, replicated, fields, priority}` (one undo step).
+
 ## [1.0.0] - 2026-12-11
 
 - Releases are published from this repository: a tag push builds the macOS, Linux and Windows archives in GitHub Actions (.github/workflows/release.yml) and publishes them with `SHA256SUMS.txt`. The updater reads this repository's releases (`EngineUpdate.defaultRepository` is acro-game-engine/editor; `ACRO_UPDATE_REPO` still overrides it). Editors from 0.79.5 and earlier can't update themselves: install this release by hand once.

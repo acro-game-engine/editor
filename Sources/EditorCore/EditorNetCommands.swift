@@ -14,13 +14,19 @@ import Foundation
 // net.relevance {client: 1}                  // what client 1 gets: entities, distance, rate, bytes
 // net.view {target: "client 2"}              // the Game View shows client 2's world
 // view.screenshot {source: "game"}
+// net.bandwidth {client: 1}                  // snapshot bytes by component and by entity
+// net.desync.start {client: 1}               // record server and client 1 frame by frame
+// play.step {frames: 300}
+// net.desync.report                          // the first tick where client 1 differs, and where
 // play.stop                                  // ends network play too
+// net.replicate {entity, component: "Health", fields: ["current"]}   // edit mode: what replicates
 // ```
 
 public enum EditorNetCommands {
     public static let all: [any EditorCommand.Type] = [
         NetStartCommand.self, NetStopCommand.self, NetViewCommand.self, NetSetConditionsCommand.self, NetStatsCommand.self,
-        NetOverlayCommand.self, NetRelevanceCommand.self, ServerProfileCommand.self,
+        NetOverlayCommand.self, NetRelevanceCommand.self, ServerProfileCommand.self, NetBandwidthCommand.self, NetDesyncStartCommand.self,
+        NetDesyncStopCommand.self, NetDesyncReportCommand.self, NetReplicateCommand.self,
     ]
 }
 
@@ -437,5 +443,348 @@ public enum ServerProfileCommand: EditorCommand {
         if arguments.reset == true { net.profiler.reset() }
         net.profiler.clients = net.server.clients.count
         return net.profiler.report()
+    }
+}
+
+// MARK: Network debugger (Roadmap 4B)
+
+/// `net.bandwidth`'s result: where one client's snapshot bytes go.
+public struct NetBandwidthResult: Codable, Equatable, Sendable {
+    public struct Component: Codable, Equatable, Sendable {
+        /// A component name, "(entity)" (entity headers) or "(removed)" (removals).
+        public var component: String
+        public var bytesPerSecond: Double
+        /// Since the client connected.
+        public var bytes: Int
+    }
+    public struct Entity: Codable, Equatable, Sendable {
+        public var id: String
+        public var name: String?
+        public var bytesPerSecond: Double
+        /// Since it last entered the client's view.
+        public var bytes: Int
+    }
+    public var client: Int
+    /// Snapshot bytes per second to the client (the components' sum) and on the wire (packets).
+    public var snapshotBytesPerSecond: Double
+    public var wireBytesPerSecond: Double
+    public var relevantEntities: Int
+    public var droppedByBudget: Int
+    /// Most first.
+    public var components: [Component]
+    /// Most first: the first `limit`.
+    public var entities: [Entity]
+    public var truncated: Bool
+}
+
+public enum NetBandwidthCommand: EditorCommand {
+    public struct Arguments: Codable, Equatable, Sendable {
+        /// The client (1...; default 1).
+        public var client: Int?
+        /// Entities listed at most, most bytes first (default 50).
+        public var limit: Int?
+        public init(client: Int? = nil, limit: Int? = nil) {
+            self.client = client
+            self.limit = limit
+        }
+    }
+
+    public static let id: CommandID = "net.bandwidth"
+    public static let title = "Network Bandwidth"
+    public static let doc = """
+        Where one client's snapshot bytes go during network play (the network debugger, as the Network panel shows \
+        it): bytes per second (smoothed over about a second) and in total by component (entity headers as "(entity)", \
+        removals as "(removed)") and by entity (named, most first, at most `limit`, default 50), plus the client's \
+        relevant entities and the changed entities its bandwidth budget dropped. An entity counts from when it last \
+        entered the client's view. net.stats has every client's totals; net.relevance one client's view.
+        """
+    public static let isReadOnly = true
+    public static let isIdempotent = true
+    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
+    public static func run(_ arguments: Arguments, in session: EditorSession) throws -> NetBandwidthResult {
+        guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }
+        let index = arguments.client ?? 1
+        let client = try net.client(index).orThrow("No client \(index): \(net.clients.map { "\($0.index)" }.joined(separator: ", "))")
+        guard let id = client.net.clientID, let stats = net.server.relevanceStats(for: id),
+              let report = net.server.statsReport(for: id) else {
+            throw CommandError.failed("Client \(index) isn't connected yet (play.step a few frames)")
+        }
+        let limit = max(1, arguments.limit ?? 50)
+        let all = net.server.entityBandwidth(for: id) ?? []
+        let world = session.world
+        let components = Set(stats.bytesPerSecondByComponent.keys).union(stats.bytesByComponent.keys).map { name in
+            NetBandwidthResult.Component(component: name, bytesPerSecond: stats.bytesPerSecondByComponent[name] ?? 0,
+                                         bytes: stats.bytesByComponent[name] ?? 0)
+        }.sorted { ($0.bytesPerSecond, $1.component) > ($1.bytesPerSecond, $0.component) }
+        let entities = all.prefix(limit).map { entry in
+            NetBandwidthResult.Entity(id: entry.id.description, name: world.entity(for: entry.id).flatMap { world.get(Name.self, for: $0)?.value },
+                                      bytesPerSecond: entry.bytesPerSecond, bytes: entry.bytes)
+        }
+        return NetBandwidthResult(client: index, snapshotBytesPerSecond: (components.reduce(0) { $0 + $1.bytesPerSecond } * 10).rounded() / 10,
+                                  wireBytesPerSecond: (report.bytesOutPerSecond * 10).rounded() / 10, relevantEntities: stats.relevantEntities,
+                                  droppedByBudget: stats.droppedByBudget, components: components, entities: Array(entities),
+                                  truncated: all.count > limit)
+    }
+}
+
+/// Desync replay's state, which `net.desync.start` and `.stop` return.
+public struct NetDesyncStateResult: Codable, Equatable, Sendable {
+    public var recording: Bool
+    /// The client recorded (nil: nothing recorded).
+    public var client: Int?
+    /// Frames (snapshot ticks) recorded on each side, as kept.
+    public var serverFrames: Int
+    public var clientFrames: Int
+    public var maxFrames: Int?
+
+    init(_ desync: EditorNetPlay.Desync?) {
+        recording = desync?.recording ?? false
+        client = desync?.client
+        serverFrames = desync?.server.frames.count ?? 0
+        clientFrames = desync?.recorder.frames.count ?? 0
+        maxFrames = desync?.server.maxFrames
+    }
+}
+
+public enum NetDesyncStartCommand: EditorCommand {
+    public struct Arguments: Codable, Equatable, Sendable {
+        /// The client to compare with the server (1...; default 1).
+        public var client: Int?
+        /// Frames (snapshot ticks) kept on each side, oldest dropped first (default 1800: a minute at 30 Hz).
+        public var frames: Int?
+        public init(client: Int? = nil, frames: Int? = nil) {
+            self.client = client
+            self.frames = frames
+        }
+    }
+
+    public static let id: CommandID = "net.desync.start"
+    public static let title = "Record Desync"
+    public static let doc = """
+        Desync replay during network play: records, frame by frame (one frame per snapshot tick), the server's \
+        replicated state and what `client`'s world holds of it (every replicated component it was sent, read back from \
+        its world and encoded the same way). Drops an earlier recording. Then play (play.step), and net.desync.report \
+        compares the two and names the first diverging tick, entity and component; net.desync.stop stops recording.
+        """
+    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
+    public static func run(_ arguments: Arguments, in session: EditorSession) throws -> NetDesyncStateResult {
+        guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }
+        let frames = arguments.frames ?? 1800
+        guard (10...36_000).contains(frames) else { throw CommandError.failed("`frames` must be between 10 and 36,000") }
+        try net.startDesync(client: arguments.client ?? 1, frames: frames)
+        session.changed()
+        return NetDesyncStateResult(net.desync)
+    }
+}
+
+public enum NetDesyncStopCommand: EditorCommand {
+    public static let id: CommandID = "net.desync.stop"
+    public static let title = "Stop Recording Desync"
+    public static let doc = "Stops desync replay's recording (net.desync.start); what was recorded stays for net.desync.report until network play ends or recording starts again."
+    public static let isIdempotent = true
+    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
+    public static func run(_ arguments: NoArguments, in session: EditorSession) throws -> NetDesyncStateResult {
+        guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }
+        net.stopDesync()
+        session.changed()
+        return NetDesyncStateResult(net.desync)
+    }
+}
+
+/// `net.desync.report`'s result.
+public struct NetDesyncReportResult: Codable, Equatable, Sendable {
+    public var state: NetDesyncStateResult
+    public var report: NetDesyncReport
+    /// One line: in sync, or the first divergence.
+    public var summary: String
+}
+
+public enum NetDesyncReportCommand: EditorCommand {
+    public struct Arguments: Codable, Equatable, Sendable {
+        /// Ticks a client value may trail the server's and count as behind (held by the budget or a
+        /// distance band), not diverged (default 30).
+        public var lagFrames: Int?
+        public init(lagFrames: Int? = nil) { self.lagFrames = lagFrames }
+    }
+
+    public static let id: CommandID = "net.desync.report"
+    public static let title = "Desync Report"
+    public static let doc = """
+        Compares desync replay's recordings (net.desync.start): pairs the server's and the client's frames by snapshot \
+        tick, compares their world hashes (the server's restricted to what the client was sent), and for the first \
+        tick that differs names the entity (id and Name), the component ("$parent" for the parent link), how \
+        ("value", "missingOnClient", "missingOnServer"), both values, the top-level fields that differ, every other \
+        entity and component differing at that tick, and the component on both sides over the ticks around it. \
+        Frames compared and matching, and values that were only behind (the server had them within `lagFrames` \
+        ticks, default 30: the bandwidth budget or a distance band held them) are counted. Transforms are compared \
+        as replicated at the tick; what a client lacks by design (entities outside its relevance, others' owner-only \
+        components) isn't a desync. Works while recording and after net.desync.stop.
+        """
+    public static let isReadOnly = true
+    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
+    public static func run(_ arguments: Arguments, in session: EditorSession) throws -> NetDesyncReportResult {
+        guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }
+        let lag = arguments.lagFrames ?? 30
+        guard (0...3600).contains(lag) else { throw CommandError.failed("`lagFrames` must be between 0 and 3,600") }
+        guard let report = net.desyncReport(lagFrames: lag) else { throw CommandError.failed("Nothing recorded: net.desync.start first") }
+        return NetDesyncReportResult(state: NetDesyncStateResult(net.desync), report: report, summary: Self.summary(report))
+    }
+
+    static func summary(_ report: NetDesyncReport) -> String {
+        guard report.comparedFrames > 0 else { return "No frames to compare yet (play a few frames while recording)" }
+        guard let d = report.divergence else {
+            return "In sync: \(report.comparedFrames) frames compared (ticks \(report.firstTick ?? 0)-\(report.lastTick ?? 0))"
+                + (report.laggingValues > 0 ? ", \(report.laggingValues) values behind" : "")
+        }
+        let who = d.name.map { "\($0) (\(d.entity.description.prefix(8)))" } ?? String(d.entity.description.prefix(8))
+        let what = d.kind == "value" ? (d.fields.map { " fields " + $0.joined(separator: ", ") } ?? "") : " " + d.kind
+        return "Diverged at tick \(d.tick): \(who) \(d.component)\(what)" + (d.others.count > 1 ? " (+\(d.others.count - 1) more)" : "")
+    }
+}
+
+// MARK: Marking replicated components and fields
+
+/// One component of `net.replicate`'s result.
+public struct NetReplicatedComponent: Codable, Equatable, Sendable {
+    public var component: String
+    /// Sent (listed in the entity's `Replicated.components`).
+    public var replicated: Bool
+    /// The fields sent (nil: the whole component): the entity's choice, else its type's.
+    public var fields: [String]?
+    /// The fields its type sends by default (`ReplicatedFields`; nil: all of them).
+    public var defaultFields: [String]?
+    /// The entity has the component (a listed one it lacks is sent once it has it).
+    public var onEntity: Bool
+    /// Only the entity's owner gets it (`ReplicationScoped` `.owner`).
+    public var ownerOnly: Bool
+    /// Its top-level fields, which `fields` can pick from (empty: it always goes whole: Transform
+    /// and components with their own network encoding).
+    public var availableFields: [String]
+}
+
+/// `net.replicate`'s result: what the entity replicates.
+public struct NetReplicationResult: Codable, Equatable, Sendable {
+    public var entity: EntityID
+    /// It has a `Replicated` component.
+    public var replicated: Bool
+    public var priority: Float?
+    /// The entity's components (and listed ones it lacks), in the inspector's order.
+    public var components: [NetReplicatedComponent]
+}
+
+extension EditorSession {
+    /// What `id` replicates, component by component (net.replicate, the inspector's Replication section).
+    public func replicationState(of id: EntityID) throws -> NetReplicationResult {
+        let entity = try world.require(id)
+        let replicated = world.get(Replicated.self, for: entity)
+        var names = world.components(of: entity).map { type(of: $0) }.filter { type in
+            type.isSerialized && type != Replicated.self && type != PrefabInstance.self
+        }.map { $0.componentName }
+        for name in replicated?.components ?? [] where !names.contains(name) { names.append(name) }
+        let components = names.map { name in
+            let component = world.component(named: name, of: entity)
+            return NetReplicatedComponent(component: name, replicated: replicated?.replicates(name) ?? false,
+                                          fields: replicated?.fields(of: name), defaultFields: Replicated.defaultFields(ofComponent: name),
+                                          onEntity: component != nil,
+                                          ownerOnly: Replicated.audience(ofComponent: name) == .owner,
+                                          availableFields: component.map(Self.replicableFields) ?? [])
+        }
+        return NetReplicationResult(entity: id, replicated: replicated != nil, priority: replicated?.priority, components: components)
+    }
+
+    /// The top-level fields a component can be sent by (none for Transform and components with
+    /// their own network encoding: they always go whole).
+    static func replicableFields(_ component: any Component) -> [String] {
+        if component is Transform || component is any NetCustomEncoding { return [] }
+        return component.fields().map(\.name)
+    }
+}
+
+public enum NetReplicateCommand: EditorCommand {
+    public struct Arguments: Codable, Equatable, Sendable {
+        public var entity: EntityID
+        /// The component to send or stop sending; omitted: the entity as a whole (its Replicated component).
+        public var component: String?
+        /// Send it (default true) or not. Without `component`: false removes the entity's Replicated
+        /// component, true adds one (sending Transform) if it has none. Omitted with neither
+        /// `component` nor `fields`: only reads.
+        public var replicated: Bool?
+        /// Send only these top-level fields of `component`; empty: every field; omitted: the
+        /// component's default (whole, unless its type marks fields: `ReplicatedFields`).
+        public var fields: [String]?
+        /// How often it is sent relative to others under a bandwidth budget (Replicated.priority).
+        public var priority: Float?
+        public init(entity: EntityID, component: String? = nil, replicated: Bool? = nil, fields: [String]? = nil, priority: Float? = nil) {
+            self.entity = entity
+            self.component = component
+            self.replicated = replicated
+            self.fields = fields
+            self.priority = priority
+        }
+    }
+
+    public static let id: CommandID = "net.replicate"
+    public static let title = "Replicate"
+    public static let doc = """
+        Marks what an entity replicates in network play, as the inspector's Replication section does (one undo step): \
+        `component` with `replicated` (default true) adds it to or removes it from the entity's Replicated component \
+        (made with Transform if the entity has none; removing the last component keeps it), `fields` sends only those \
+        top-level fields of it (a client keeps its own value of the others; [] every field, omitted the type's default: \
+        whole unless the type marks fields in code with ReplicatedFields; Transform and components with their own \
+        network encoding always go whole), `priority` sets Replicated.priority. Without `component`, `replicated` \
+        false removes the Replicated component and true adds one. Saved in the scene file as the Replicated \
+        component's `components` and `fields`. Returns every component of the entity: replicated or not, the fields \
+        sent, the fields it has, and whether only its owner gets it.
+        """
+    public static let isUndoable = true
+    public static func run(_ arguments: Arguments, in session: EditorSession) throws -> NetReplicationResult {
+        let world = session.world
+        let entity = try world.require(arguments.entity)
+        let current = world.get(Replicated.self, for: entity)
+        var next = current ?? Replicated()
+        var label = "Replicate"
+        if let name = arguments.component {
+            guard ComponentRegistry.type(named: name) != nil || name == Transform.componentName else {
+                throw CommandError.failed("Unknown component '\(name)'")
+            }
+            let on = arguments.replicated ?? true
+            if let fields = arguments.fields, !fields.isEmpty {
+                guard on else { throw CommandError.failed("`fields` needs `replicated` true") }
+                if let component = world.component(named: name, of: entity) {
+                    let available = EditorSession.replicableFields(component)
+                    guard !available.isEmpty else { throw CommandError.failed("\(name) always replicates whole (it has its own network encoding)") }
+                    let unknown = fields.filter { !available.contains($0) }
+                    guard unknown.isEmpty else {
+                        throw CommandError.failed("\(name) has no field \(unknown.joined(separator: ", ")) (fields: \(available.joined(separator: ", ")))")
+                    }
+                }
+            }
+            var fields = arguments.fields
+            if fields == [], Replicated.defaultFields(ofComponent: name) != nil, let component = world.component(named: name, of: entity) {
+                // Every field, over the type's default.
+                fields = EditorSession.replicableFields(component)
+            }
+            next.set(name, replicated: on, fields: fields)
+            label = on ? "Replicate \(name)" : "Stop Replicating \(name)"
+        } else if arguments.replicated == false {
+            if current != nil {
+                try session.commands.check(session.perform(try RemoveComponentCommand(entity, Replicated.self, in: world, label: "Stop Replicating")), title)
+            }
+            return try session.replicationState(of: arguments.entity)
+        } else if arguments.replicated == nil, arguments.priority == nil {
+            return try session.replicationState(of: arguments.entity)
+        }
+        if let priority = arguments.priority {
+            guard priority.isFinite, priority >= 0 else { throw CommandError.failed("`priority` must be 0 or more") }
+            next.priority = priority
+        }
+        if next != current {
+            try session.commands.check(session.perform(try AddComponentCommand(entity, next, in: world, label: label)), title)
+        }
+        return try session.replicationState(of: arguments.entity)
     }
 }

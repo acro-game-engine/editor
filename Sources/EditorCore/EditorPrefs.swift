@@ -101,6 +101,8 @@ public enum EditorLayout {
     /// The GPU profiler timeline (ProfilerPanel.swift) and the Memory panel, tabbed after Stats.
     public static let profiler = "profiler"
     public static let memory = "memory"
+    /// The network debugger during network play (NetworkDebuggerPanel.swift), tabbed after Memory.
+    public static let network = "network"
     public static let assets = "assets"
     public static let activity = "activity"
     public static let scripts = "scripts"
@@ -150,14 +152,14 @@ public enum EditorLayout {
     public static let groomBuilder = "groomBuilder"
     /// The Ability tab (opened with an `.ability` or `.aura` file, tabbed with the Scene view; not in the default layout).
     public static let abilityBuilder = "abilityBuilder"
-    public static let panelIDs = [viewport, game, hierarchy, inspector, console, stats, profiler, memory, assets, activity, scripts, files, meshBuilder, vfxBuilder,
+    public static let panelIDs = [viewport, game, hierarchy, inspector, console, stats, profiler, memory, network, assets, activity, scripts, files, meshBuilder, vfxBuilder,
                                   soundBuilder, postFXBuilder, skyBuilder, weatherBuilder, dataTable, terrainBuilder, spriteBuilder, tilemapBuilder, gridMapBuilder, pathBuilder,
                                   behaviorTree, uiBuilder, dialogueBuilder, timeline, animationGraph, characterBuilder, materialBuilder, visualScript,
                                   groomBuilder, musicBuilder, abilityBuilder]
 
     /// Hierarchy above Files on the left, inspector right, the Scene view (tabbed with the Game
     /// view and Scripts, so scripts open where the Scene view is) in the middle above an Assets / Console / Activity /
-    /// Stats / Profiler / Memory tab group.
+    /// Stats / Profiler / Memory / Network tab group.
     public static let defaultLayout = DockLayout(
         root: .split(axis: .horizontal, fractions: [0.19, 0.57, 0.24], children: [
             .split(axis: .vertical, fractions: [0.55, 0.45], children: [
@@ -166,7 +168,7 @@ public enum EditorLayout {
             ]),
             .split(axis: .vertical, fractions: [0.64, 0.36], children: [
                 .tabs(panels: [viewport, game, scripts], active: viewport),
-                .tabs(panels: [assets, console, activity, stats, profiler, memory], active: assets),
+                .tabs(panels: [assets, console, activity, stats, profiler, memory, network], active: assets),
             ]),
             .tabs(panels: [inspector], active: inspector),
         ]))
