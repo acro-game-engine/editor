@@ -845,6 +845,8 @@ public final class EditorSession {
         gameUI.images = gameUIImages
         // The menus and settings screens in the project's UI style (Roadmap 5C).
         gameUI.style = runtime.ui
+        // Achievements (Roadmap 7C): the project's table, kept in memory, with the unlock toast.
+        addPlayAchievements(runtime: runtime)
         timelinePlayers = world.addTimelinePlayers(assets: { [weak self] in self?.assets })
         pathFollowers = world.addPathFollowers(assets: { [weak self] in self?.assets })
         // Interaction, combat (hitboxes, damage, hit effects) and game feel (GameFeel.swift).
@@ -882,6 +884,7 @@ public final class EditorSession {
             physics2D = nil
         }
         world.removeWorldStreaming()
+        world.achievements = nil
         world.removeSystem(named: Self.spriteSystem)
         world.removeSystem(named: Self.behaviorSystem)
         world.removeSystem(named: Self.animationSystem)

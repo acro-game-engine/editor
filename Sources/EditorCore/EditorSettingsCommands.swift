@@ -348,9 +348,12 @@ public enum SettingsSetProjectCommand: EditorCommand {
         applies to exported games; `runtime.physics` (gravity [x,y,z], \
         gravity2D [x,y], fixedTimestep in seconds) applies in play mode and exported games; `runtime.network.serverURL` \
         (ws://host:7778, wss://host:7778 or host:7777) makes exported games join that dedicated server as clients \
-        (web builds need ws:// or wss://). AI clients can't change \
-        `game`, `build.enginePackage` or `build.output` (they decide what code runs and where files go): change those \
-        in the editor. Not while playing.
+        (web builds need ws:// or wss://). `runtime.achievements` (table, toastLayout, toasts, toastSeconds 0.5-30) and \
+        `runtime.steam` (enabled, appID, cloudSaves, richPresence, pauseOnOverlay, restartThroughSteam, steamInput) \
+        set up achievements and Steam in play mode and exported games; `build.steam` (appID, depots {windows, macos, \
+        linux}, description, branch, output) is what steam.depots lays out (Roadmap 7C). AI clients can't change \
+        `game`, `build.enginePackage`, `build.output` or `build.steam.output` (they decide what code runs and where \
+        files go): change those in the editor. Not while playing.
         """
     public static let isIdempotent = true
     public static func isAvailable(in session: EditorSession) -> Bool { session.project != nil && !session.isPlaying }
@@ -381,6 +384,7 @@ public enum SettingsSetProjectCommand: EditorCommand {
             if settings.game != old.game { refused.append("game") }
             if settings.build?.enginePackage != old.build?.enginePackage { refused.append("build.enginePackage") }
             if settings.build?.output != old.build?.output { refused.append("build.output") }
+            if settings.build?.steam?.output != old.build?.steam?.output { refused.append("build.steam.output") }
             if !refused.isEmpty {
                 throw CommandError.failed("AI clients can't change \(refused.joined(separator: ", ")); change it in the editor's Settings window")
             }

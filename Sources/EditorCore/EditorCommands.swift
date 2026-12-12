@@ -41,7 +41,7 @@ public enum BuiltinCommands {
     ] + EditorUICommands.all + EditorSafetyCommands.all + EditorGameModuleCommands.all + EditorBuildCommands.all
       + EditorRecoveryCommands.all + EditorNetCommands.all + EditorLauncherCommands.all + EditorUpdateCommands.all + EditorScriptCommands.all + EditorFilesCommands.all
       + EditorProceduralTextureCommands.all + EditorSettingsCommands.all + [ViewAnimateInEditModeCommand.self]
-      + EditorWorldCommands.all + EditorLightingCommands.all + EditorProfilerCommands.all
+      + EditorWorldCommands.all + EditorLightingCommands.all + EditorProfilerCommands.all + EditorAchievementCommands.all
 
     /// Every command: the core's (`core`), then the builder tabs' and EditorGameplay's (`EditorBuilderRegistry`).
     public static var all: [any EditorCommand.Type] { core + EditorBuilderRegistry.commands }

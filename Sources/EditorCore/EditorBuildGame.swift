@@ -28,6 +28,8 @@ public struct GameBuildResult: Codable, Equatable, Sendable {
     /// `game.buildServer`: problems worth knowing before the server runs (what replicates,
     /// what characters stand on, whether game code is linked).
     public var warnings: [String]?
+    /// `game.build {steam: true}`: the Steam depot layout made after the export (Roadmap 7C).
+    public var steam: SteamDepotReport?
 }
 
 /// One architecture of a `game.buildServer` export.
@@ -126,12 +128,15 @@ public enum GameBuildCommand: EditorDeferredCommand {
         /// Web: the renderer the page starts with, `auto` (the default: WebGPU, else WebGL 2), `webgpu`
         /// or `webgl2` (player.json's `renderer`; players can still switch). Ignored for other platforms.
         public var renderer: WebRenderer?
+        /// Then lay out Steam depots (as steam.depots) from this build and the other platforms' exported ones.
+        public var steam: Bool?
 
         public init(scenes: [String]? = nil, output: String? = nil, platform: CookPlatform? = nil,
                     configuration: BuildConfiguration? = nil, architecture: BuildArchitecture? = nil, docker: Bool? = nil,
                     textureFamily: TextureFamily? = nil, textures: TextureCookMode? = nil, cookOnly: Bool? = nil,
-                    renderer: WebRenderer? = nil) {
+                    renderer: WebRenderer? = nil, steam: Bool? = nil) {
             self.renderer = renderer
+            self.steam = steam
             self.scenes = scenes
             self.output = output
             self.platform = platform
@@ -162,7 +167,9 @@ public enum GameBuildCommand: EditorDeferredCommand {
         (Docker must be installed and running; the first build takes many minutes). `platform: web` builds from any machine \
         with the open-source Swift toolchain and its WebAssembly SDK (the error says how to install them); the result \
         reports the .wasm's gzip and brotli sizes. `output` may be any folder. \
-        `cookOnly` writes just the pack (for any platform). The output folder is replaced.
+        `cookOnly` writes just the pack (for any platform). The output folder is replaced. Projects with runtime.steam on \
+        get steam_appid.txt beside the executable (development runs); `steam: true` then lays out Steam depots from \
+        this build and the other platforms' exported ones (as steam.depots, which says what it writes).
         """
     public static func isAvailable(in session: EditorSession) -> Bool {
         unavailableReason(in: session) == nil
@@ -251,13 +258,31 @@ public final class EditorGameExport {
                 throw CommandError.failed("The output is outside the project folder")
             }
             let exporter = try GameExporter.prepare(database: assets, options: options)
+            // Steam depots after the export (Roadmap 7C): planned here, written once the build exists.
+            var steamPlan: SteamDepotPlan?
+            if arguments.steam == true {
+                guard platform != .web, arguments.output == nil else {
+                    throw CommandError.failed("\(GameBuildCommand.title): `steam` needs a native build in the default output folder")
+                }
+                steamPlan = try GameExporter.steamDepotPlan(for: project, configuration: configuration)
+                guard steamPlan!.platforms.contains(platform.rawValue) else {
+                    throw CommandError.failed("\(GameBuildCommand.title): build.steam.depots has no \(platform.rawValue) depot")
+                }
+            }
             session.log.info("Build: exporting \(options.name) (\(options.gameTarget), \(platform.rawValue) \(architecture.rawValue) "
                              + "\(configuration.rawValue)\(docker ? ", in Docker" : "")) to \(options.output.path)")
-            run(job, future: future) { progress in
+            run(job, future: future) { [steamPlan] progress in
                 let report = try exporter.run(progress: progress)
-                return GameBuildResult(outputPath: report.outputPath, packPath: report.packPath, cook: report.cook,
-                                       executablePath: report.executablePath, buildSeconds: report.buildSeconds,
-                                       totalSeconds: report.totalSeconds, summary: report.summary)
+                var result = GameBuildResult(outputPath: report.outputPath, packPath: report.packPath, cook: report.cook,
+                                             executablePath: report.executablePath, buildSeconds: report.buildSeconds,
+                                             totalSeconds: report.totalSeconds, summary: report.summary)
+                if let steamPlan {
+                    let depots = try steamPlan.run()
+                    progress("Steam depots: \(depots.appBuildScript) (\(depots.depotScripts.keys.sorted().joined(separator: ", ")))")
+                    for warning in depots.warnings { progress("Warning: \(warning)") }
+                    result.steam = depots
+                }
+                return result
             }
         }
         return future
