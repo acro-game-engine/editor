@@ -43,6 +43,8 @@ public enum EditorIcons {
         DrawDistanceSettings.componentName: "sliders-horizontal",
         GroomRenderer.componentName: "brush",
         Cloth.componentName: "cloth",
+        BlendShapes.componentName: "sliders-horizontal",
+        Face.componentName: "smile",
         Collider.componentName: "square-dashed",
         RigidBody.componentName: "weight",
         Joint.componentName: "link",
@@ -163,6 +165,8 @@ public enum EditorIcons {
         "physics-surface": #"<circle cx="12" cy="9" r="5"/><path d="M2 15h20"/><path d="m4 21 3-5"/><path d="m10 21 3-5"/><path d="m16 21 3-5"/>"#,
         // A heart: the Health component.
         "health": #"<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.5 12h4l2-3 3 6 2-3h6"/>"#,
+        // A smiling face (Lucide's smile): the Face component (expressions and lip sync).
+        "smile": #"<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/>"#,
         // An eye (Lucide's eye): View > Simulate Colorblindness.
         "eye": #"<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>"#,
         // A crosshair (Lucide's crosshair): the Weapon component and the Weapon Builder.
