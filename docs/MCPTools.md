@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 536 tools.
+named by its id (see README › Use the editor › AI control). 538 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -82,6 +82,7 @@ optional arguments.
 | `quest` | [`quest.edit`](#questedit), [`quest.examples`](#questexamples), [`quest.get`](#questget), [`quest.new`](#questnew), [`quest.open`](#questopen), [`quest.preview`](#questpreview), [`quest.set`](#questset), [`quest.state`](#queststate) |
 | `queue` | [`queue.join`](#queuejoin), [`queue.state`](#queuestate) |
 | `race` | [`race.get`](#raceget), [`race.list`](#racelist), [`race.new`](#racenew) |
+| `rollback` | [`rollback.report`](#rollbackreport), [`rollback.syncTest`](#rollbacksynctest) |
 | `scene` | [`scene.discardRecovery`](#scenediscardrecovery), [`scene.hierarchy`](#scenehierarchy), [`scene.listRecovery`](#scenelistrecovery), [`scene.new`](#scenenew), [`scene.open`](#sceneopen), [`scene.raycast`](#sceneraycast), [`scene.recover`](#scenerecover), [`scene.save`](#scenesave), [`scene.saveAs`](#scenesaveas) |
 | `script` | [`script.list`](#scriptlist), [`script.new`](#scriptnew), [`script.open`](#scriptopen), [`script.save`](#scriptsave) |
 | `selection` | [`selection.clear`](#selectionclear), [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
@@ -7598,6 +7599,48 @@ Result:
 
 - `info`: {bodyTypes: [string], id: string, markings: [string], name: string, presets: [string], slots: object, source: string, warnings: [string]}
 - `race`: {animationGraph?: string, bodyTypes?: [object], description?: string, eyeColors?: [number[3]], hairColors?: [number[3]], markings?: [object], name?: string, outfit?: {accent?: number[3], body?: number[3], eyes?: number[3], legs?: number[3], skin?: number[3]}, parts?: [object], presets?: [object], skinTones?: [number[3]], sliders?: object, style?: "realistic" \| "toy", template?: "humanoid" \| "quadruped" \| "bird" \| "blob"}
+
+## rollback
+
+### `rollback.report`
+
+**Rollback Report** · _read-only_
+
+The open world's systems with their rollback safety (safe, unsafe, unknown: a game system nobody marked with `markRollbackSafe`, presentation: runs per frame and mustn't write simulation state), which are left out of ticks in deterministic mode, the state rollback snapshots save besides components (physics, visual scripts), and a running rollback session's numbers. Read-only.
+
+Arguments: none.
+
+Result:
+
+- `deterministic`: boolean
+- `rollbackStates`: [string]
+- `session?`: {confirmedTick: integer, desync?: string, phase: string, players: integer, stats: {bytesSent: integer, hashChecks: integer, lastRollbackSeconds: number, lastRollbackTicks: integer, maxRollbackSeconds: number, maxRollbackTicks: integer, packetsReceived: integer, packetsSent: integer, predictedTicks: integer, resimulatedTicks: integer, rollbackSeconds: number, rollbacks: integer, snapshotSeconds: number, snapshots: integer, stalledFrames: integer, syncTestChecks: integer, ticks: integer, timeSyncWaits: integer}}
+- `systems`: [{excluded: boolean, name: string, reason?: string, safety: string, stage: string}]
+- `tick`: integer
+
+### `rollback.syncTest`
+
+**Rollback Sync Test**
+
+Play mode: runs the playing scene in deterministic mode for `ticks` ticks (default 180) with neutral inputs, rolling back `distance` ticks (default 2) after every tick and resimulating them, and compares state hashes. `passed` false names the first tick that differed and the entities and components (`desync.differences`): nondeterminism a rollback match would desync on. Also times a rollback of `distance` ticks. The scene keeps playing afterwards, in normal mode.
+
+Arguments:
+
+- `distance?`: integer
+- `seed?`: integer
+- `ticks?`: integer
+
+Result:
+
+- `checks`: integer
+- `desync?`: {kind: string}
+- `distance`: integer
+- `excluded`: [string]
+- `passed`: boolean
+- `rollbackMilliseconds`: number
+- `summary`: string
+- `ticks`: integer
+- `unknown`: [string]
 
 ## scene
 
