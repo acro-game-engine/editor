@@ -4,6 +4,7 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- Weather 9A (engine Roadmap 9A): the post-fx tools' docs list `rainOnLens` (raindrops on the lens in a `WeatherVolume`'s rain), and docs/Builders.md's Weather Builder describes puddle reflections, wet characters and indoor volumes keeping their floors dry.
 - `lobby.start`, `lobby.act`, `lobby.state` and `lobby.stop` (engine Roadmap 8B): simulate a session game's lobby with up to 8 local players on a loopback lobby service. Player 1 creates it and the others join by its code. Players can ready up, chat, change settings, session data and member data, start the match, kick and leave; when the host leaves, the host migrates. Host-only actions by a member fail as they would in the game. In play mode, player 1's lobby is the game's `world.lobby`, so the scene's lobby Visual Script nodes and the lobby screen see it.
 - `profiler.systems` (engine Roadmap 7A): the staged system scheduler's plan for the open world, each stage's levels in run order (a level's systems run in parallel) and what each system declared it reads and writes (null: undeclared, runs alone).
 - Screen-space AO, indirect light and reflections (engine Roadmap 8A): the post-fx tools' docs list the new keys (`ambientOcclusion`, `screenSpaceGI`, `screenSpaceReflections` and their intensities, radius, distances and max roughness), and the Post-FX tab and Inspector show them from the engine's field hints.
