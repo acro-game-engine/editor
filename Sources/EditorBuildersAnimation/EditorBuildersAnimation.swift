@@ -73,7 +73,7 @@ package enum EditorBuildersAnimation {
                                              open: { $0.run(CharacterOpenCommand.self, .init(asset: AssetReference($1))) })
 
     static var character: EditorBuilderModule {
-        EditorBuilderModule(panelID: EditorLayout.characterBuilder, title: "Character Builder", passesPointerThrough: true, commands: EditorCharacterCommands.all, asset: characterAsset,
+        EditorBuilderModule(panelID: EditorLayout.characterBuilder, title: "Character Builder", passesPointerThrough: true, commands: EditorCharacterCommands.all + EditorFaceCommands.all, asset: characterAsset,
                             inspector: { context in
             let session = context.session, id = context.asset
             guard session.isCharacterFile(id) else { return nil }

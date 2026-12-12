@@ -62,6 +62,9 @@ public final class CharacterBuilderWorkspace {
         world.addPhysics(physics)
         // Cloth the character wears (its `cloth` garments), simulated as in play mode.
         world.addClothSimulation(assets: { [weak session] in session?.assets })
+        // Faces (Roadmap 8C): blend shapes, expressions and lip sync, as in play mode.
+        world.addBlendShapes(assets: { [weak session] in session?.assets })
+        world.addFaces(assets: { [weak session] in session?.assets })
         view = VStack(spacing: 0, name: "characterBuilderWorkspace")
         layOutChrome()
         showEmpty()
@@ -107,6 +110,24 @@ public final class CharacterBuilderWorkspace {
         return isRagdollTesting
     }
 
+    // MARK: Face
+
+    /// Shows an expression, holds a viseme or says a line on the preview's face (not saved).
+    public func previewFace(_ preview: CharacterFacePreview) {
+        guard let root, world.has(Face.self, for: root) else { return }
+        world.modify(Face.self, for: root) { face in
+            if let expression = preview.expression { face.expression = expression }
+            if let viseme = preview.viseme { face.viseme = viseme }
+        }
+        if let line = preview.say {
+            if line.isEmpty { world.faces?.stopSpeaking(root, in: world) } else { world.faces?.speak(root, text: line, in: world) }
+        }
+        setPaused(false)
+    }
+
+    /// The preview face's expression and held viseme (nil without a face).
+    public var previewedFace: Face? { root.flatMap { world.get(Face.self, for: $0) } }
+
     // MARK: Opening
 
     /// Shows `id` (a `.character` file); false if it isn't one.
@@ -121,6 +142,7 @@ public final class CharacterBuilderWorkspace {
             builder.playingClip = { [unowned self] in clip }
             builder.onTestRagdoll = { [unowned self] in testRagdoll(!isRagdollTesting) }
             builder.isRagdollTesting = { [unowned self] in isRagdollTesting }
+            builder.onFacePreview = { [unowned self] preview in previewFace(preview) }
             clip = nil
             shownRevision = -1
             needsFraming = true

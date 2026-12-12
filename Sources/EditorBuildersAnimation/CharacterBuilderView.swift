@@ -239,6 +239,11 @@ public final class CharacterBuilderView {
     /// Drops the preview as a ragdoll or stands it up (set by the workspace).
     var onTestRagdoll: (() -> Void)?
     var isRagdollTesting: () -> Bool = { false }
+    /// Changes the preview's face (set by the workspace).
+    var onFacePreview: ((CharacterFacePreview) -> Void)?
+    private var faceExpression = "neutral"
+    private var faceViseme = ""
+    private var faceLine = "Hello! Nice to meet you."
     /// The ragdoll body shown in the form.
     public private(set) var selectedRagdollBone: String?
     let attachmentList = ListView(items: [], name: "characterAttachments")
@@ -413,6 +418,7 @@ public final class CharacterBuilderView {
         layOutIK()
         layOutCombat()
         layOutCloth()
+        layOutFace()
 
         let problems = character.problems + CharacterCheck.problems(character, in: session)
         if !problems.isEmpty {
@@ -580,6 +586,39 @@ public final class CharacterBuilderView {
         }
     }
 
+    /// The face section (Roadmap 8C): preview expressions, visemes and lip sync on the preview (not saved).
+    private func layOutFace() {
+        view.addChild(Separator())
+        view.addChild(Label("Face", role: .secondary))
+        let expressions = FaceExpressions.presetNames
+        let expressionPicker = Dropdown(options: expressions.map(Self.title), selectedIndex: expressions.firstIndex(of: faceExpression) ?? 0,
+                                        name: "characterFaceExpression") { [unowned self] i in
+            faceExpression = expressions[i]
+            onFacePreview?(CharacterFacePreview(expression: faceExpression))
+        }
+        expressionPicker.tooltip = "Show an expression on the preview (Face.expression; an .animgraph state's expression sets it in games)"
+        let visemes = [""] + Viseme.allCases.map(\.rawValue)
+        let visemePicker = Dropdown(options: ["Mouth: speaking"] + Viseme.allCases.map { "Mouth: \($0.rawValue)" },
+                                    selectedIndex: visemes.firstIndex(of: faceViseme) ?? 0, name: "characterFaceViseme") { [unowned self] i in
+            faceViseme = visemes[i]
+            onFacePreview?(CharacterFacePreview(viseme: faceViseme))
+        }
+        visemePicker.tooltip = "Hold a mouth shape (viseme) on the preview; \"speaking\" lets lip sync drive it"
+        view.addChild(HStack(spacing: 4, [expressionPicker, visemePicker]))
+        let line = TextField(text: faceLine, placeholder: "a line to say", name: "characterFaceLine")
+        line.style.shrink = 1
+        line.style.grow = 1
+        line.onEndEditing = { [unowned self] text in faceLine = text }
+        let say = Button("Say", name: "characterFaceSay") { [unowned self] in
+            faceLine = line.text
+            onFacePreview?(CharacterFacePreview(say: faceLine))
+        }
+        say.tooltip = "Lip-sync the line on the preview (from its text; dialogue lines with audio use the recording)"
+        view.addChild(HStack(spacing: 4, [line, say]))
+        view.addChild(note("Blinks, jaw, smiles, frowns, brows and visemes are blend shapes on the head (face.shapes lists them). In games the "
+                           + "character's Face mouths dialogue lines whose speaker is \"\(session.assets?.record(asset)?.fileName.split(separator: ".").first.map(String.init) ?? "its file name")\"; face.visemes draws a line's mouth shapes."))
+    }
+
     /// The project's `.cloth` files.
     func clothPaths() -> [String] {
         guard let assets else { return [] }
@@ -704,5 +743,19 @@ public final class CharacterBuilderView {
         }
         edited.attachments[index] = attachment
         apply(edited, label: "Edit Attachment", select: attachment.name)
+    }
+}
+
+/// A change to the Character Builder preview's face: nil fields stay as they are.
+public struct CharacterFacePreview: Equatable, Sendable {
+    public var expression: String?
+    /// A held viseme ("" lets go).
+    public var viseme: String?
+    /// A line to lip-sync ("" stops).
+    public var say: String?
+    public init(expression: String? = nil, viseme: String? = nil, say: String? = nil) {
+        self.expression = expression
+        self.viseme = viseme
+        self.say = say
     }
 }

@@ -25,7 +25,7 @@ public struct KeyboardMover: Component, Equatable, Sendable {
 /// IrradianceVolume (bake them with lighting.bake), MeshRenderer (a cube),
 /// the physics components (a unit box Collider, a dynamic RigidBody, a ball Joint to the world,
 /// a CharacterController, a Ragdoll with a humanoid character's bodies, a wood PhysicsSurface), AudioListener and AudioEmitter (no sound until one is picked), the 2D physics components (a dynamic RigidBody2D, a unit
-/// box Collider2D, a revolute Joint2D to the world), ParticleEmitter, TextMesh ("Neon", emissive 4), Sprite (atlas "sprites", frame 0), SpriteAnimator (one looping "idle" clip), GroomRenderer (no groom until one is picked), CameraRig (third person, no target yet), Saveable, Tag (no tags), Spin, TilemapMotion (parallax 0.5),
+/// box Collider2D, a revolute Joint2D to the world), ParticleEmitter, TextMesh ("Neon", emissive 4), Sprite (atlas "sprites", frame 0), SpriteAnimator (one looping "idle" clip), GroomRenderer (no groom until one is picked), CameraRig (third person, no target yet), Saveable, Tag (no tags), Spin, TilemapMotion (parallax 0.5), BlendShapes and Face (neutral),
 /// the gameplay components (Health 100, a body-sized capsule Hurtbox, a sphere Hitbox, Interactable, Interactor, Door,
 /// Lever, Container, Pickup) and KeyboardMover. `Name` is left out on purpose: the inspector header edits it. Games register their own
 /// with `register(_:make:)`, or `register(_:)` for types with a no-argument initializer.
@@ -73,6 +73,10 @@ public enum EditorComponentCatalog {
         // Cloth (Roadmap 6A): a simulated MeshRenderer.
         ComponentRegistry.register(Cloth.self)
         register(Cloth.self) { Cloth(cloth: "preset:flag") }
+        // Faces (Roadmap 8C): blend shape weights on a mesh, expressions and lip sync on a character.
+        ComponentRegistry.register(BlendShapes.self, Face.self)
+        register(BlendShapes.self) { BlendShapes() }
+        register(Face.self) { Face() }
         // Streamed worlds (ACRO_NEEDS 19); StreamedCell marks what streaming spawned (never saved).
         ComponentRegistry.register(WorldStreaming.self, WorldStreamingSource.self, StreamedCell.self)
         register(WorldStreaming.self) { WorldStreaming() }
