@@ -70,6 +70,9 @@ public enum EditorComponentCatalog {
         ComponentRegistry.register(WaterBody.self, Buoyancy.self)
         register(WaterBody.self) { WaterBody(profile: "preset:lake", shape: .box) }
         register(Buoyancy.self) { Buoyancy() }
+        // Cloth (Roadmap 6A): a simulated MeshRenderer.
+        ComponentRegistry.register(Cloth.self)
+        register(Cloth.self) { Cloth(cloth: "preset:flag") }
         // Streamed worlds (ACRO_NEEDS 19); StreamedCell marks what streaming spawned (never saved).
         ComponentRegistry.register(WorldStreaming.self, WorldStreamingSource.self, StreamedCell.self)
         register(WorldStreaming.self) { WorldStreaming() }

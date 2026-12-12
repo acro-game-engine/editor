@@ -152,6 +152,8 @@ public enum EditorLayout {
     public static let visualScript = "visualScript"
     /// The Groom Builder tab (opened with a `.groom` file, tabbed with the Scene view; not in the default layout).
     public static let groomBuilder = "groomBuilder"
+    /// The Cloth tab (opened with a `.cloth` file, tabbed with the Scene view; not in the default layout).
+    public static let clothBuilder = "clothBuilder"
     /// The Ability tab (opened with an `.ability` or `.aura` file, tabbed with the Scene view; not in the default layout).
     public static let abilityBuilder = "abilityBuilder"
     /// The Strings tab (opened with a `.strings` file, tabbed with the Scene view; not in the default layout).
@@ -159,7 +161,7 @@ public enum EditorLayout {
     public static let panelIDs = [viewport, game, hierarchy, inspector, console, stats, profiler, memory, network, assets, activity, scripts, files, meshBuilder, vfxBuilder,
                                   soundBuilder, postFXBuilder, skyBuilder, weatherBuilder, waterBuilder, dataTable, terrainBuilder, spriteBuilder, tilemapBuilder, gridMapBuilder, pathBuilder,
                                   behaviorTree, uiBuilder, dialogueBuilder, timeline, animationGraph, characterBuilder, materialBuilder, visualScript,
-                                  groomBuilder, musicBuilder, abilityBuilder, stringsBuilder]
+                                  groomBuilder, clothBuilder, musicBuilder, abilityBuilder, stringsBuilder]
 
     /// Hierarchy above Files on the left, inspector right, the Scene view (tabbed with the Game
     /// view and Scripts, so scripts open where the Scene view is) in the middle above an Assets / Console / Activity /

@@ -205,6 +205,9 @@ public final class EditorSession {
     /// The character open in the Character Builder tab (`character.open`), and how the app shows it.
     public var openCharacter: AssetID?
     public var onOpenCharacter: ((AssetID) -> Void)?
+    /// The cloth open in the Cloth tab (`cloth.open`), and how the app shows it.
+    public var openCloth: AssetID?
+    public var onOpenCloth: ((AssetID) -> Void)?
     /// The clip `character.open` asked the tab to play (nil: keep the current one).
     public var characterPreviewClip: String?
     /// Characters and other asset-driven animators playing in the edit-mode Scene view

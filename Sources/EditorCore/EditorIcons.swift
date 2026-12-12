@@ -42,6 +42,7 @@ public enum EditorIcons {
         DrawDistance.componentName: "view",
         DrawDistanceSettings.componentName: "sliders-horizontal",
         GroomRenderer.componentName: "brush",
+        Cloth.componentName: "cloth",
         Collider.componentName: "square-dashed",
         RigidBody.componentName: "weight",
         Joint.componentName: "link",
@@ -144,6 +145,7 @@ public enum EditorIcons {
         // A stack of coins (Lucide's coins): the Vendor component.
         "coins": #"<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>"#,
         // Three wavy lines (Lucide's waves): water surfaces and the Water Builder.
+        "cloth": #"<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>"#,
         "waves": #"<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>"#,
         // A cable hanging between two posts.
         "cable": #"<path d="M3 4c3 16 15 16 18 0"/><path d="M3 2v4"/><path d="M21 2v4"/>"#,
@@ -430,6 +432,7 @@ public enum EditorIcons {
         case "cube": return .texture
         case "material": return .material
         case "groom": return .material
+        case "cloth": return .material
         case "postfx": return .material
         case "sky": return .material
         case "weather": return .material
@@ -517,6 +520,7 @@ public enum EditorIcons {
         EditorLayout.materialBuilder: "palette",
         EditorLayout.visualScript: "network",
         EditorLayout.groomBuilder: "brush",
+        EditorLayout.clothBuilder: "cloth",
         EditorLayout.musicBuilder: "music",
         EditorLayout.abilityBuilder: "sparkles",
         EditorLayout.stringsBuilder: "globe",

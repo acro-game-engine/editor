@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 489 tools.
+named by its id (see README › Use the editor › AI control). 498 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -26,6 +26,7 @@ optional arguments.
 | `cameraRig` | [`cameraRig.activate`](#camerarigactivate), [`cameraRig.setTarget`](#camerarigsettarget), [`cameraRig.state`](#camerarigstate) |
 | `character` | [`character.action`](#characteraction), [`character.bones`](#characterbones), [`character.combat`](#charactercombat), [`character.edit`](#characteredit), [`character.get`](#characterget), [`character.ik`](#characterik), [`character.new`](#characternew), [`character.open`](#characteropen), [`character.ragdoll`](#characterragdoll), [`character.set`](#characterset), [`character.state`](#characterstate) |
 | `chat` | [`chat.channel`](#chatchannel), [`chat.friends`](#chatfriends), [`chat.log`](#chatlog), [`chat.mute`](#chatmute), [`chat.send`](#chatsend) |
+| `cloth` | [`cloth.apply`](#clothapply), [`cloth.edit`](#clothedit), [`cloth.examples`](#clothexamples), [`cloth.get`](#clothget), [`cloth.new`](#clothnew), [`cloth.open`](#clothopen), [`cloth.presets`](#clothpresets), [`cloth.preview`](#clothpreview), [`cloth.set`](#clothset) |
 | `combat` | [`combat.inspect`](#combatinspect), [`combat.overlay`](#combatoverlay), [`combat.simulateHit`](#combatsimulatehit), [`combat.state`](#combatstate) |
 | `component` | [`component.add`](#componentadd), [`component.remove`](#componentremove), [`component.setField`](#componentsetfield), [`component.types`](#componenttypes) |
 | `diagnostics` | [`diagnostics.get`](#diagnosticsget) |
@@ -1645,7 +1646,7 @@ Arguments:
 Result:
 
 - `bones`: [{name: string, parent?: string, position: number[3]}]
-- `character`: {attachments?: [object], clips?: [string], colors?: {accent?: number[3], body?: number[3], eyes?: number[3], legs?: number[3], skin?: number[3]}, combat?: {health?: number, hitboxes?: [object], hurtboxes?: boolean, regions?: object, removeAfter?: number, resistances?: object, team?: string}, defaultClip?: string, grooms?: object, ik?: {footPlacement?: boolean, handIK?: boolean, lookAt?: boolean, lookTarget?: string}, proportions?: {arms?: number, head?: number, height?: number, legs?: number, neck?: number, tail?: number, torso?: number, width?: number}, ragdoll?: {blendTime?: number, bones?: [object], enabled?: boolean, mass?: number, strength?: number}, segments?: integer, smooth?: boolean, style?: "realistic" \| "toy", template?: "humanoid" \| "quadruped" \| "bird" \| "blob"}
+- `character`: {attachments?: [object], clips?: [string], cloth?: object, colors?: {accent?: number[3], body?: number[3], eyes?: number[3], legs?: number[3], skin?: number[3]}, combat?: {health?: number, hitboxes?: [object], hurtboxes?: boolean, regions?: object, removeAfter?: number, resistances?: object, team?: string}, defaultClip?: string, grooms?: object, ik?: {footPlacement?: boolean, handIK?: boolean, lookAt?: boolean, lookTarget?: string}, proportions?: {arms?: number, head?: number, height?: number, legs?: number, neck?: number, tail?: number, torso?: number, width?: number}, ragdoll?: {blendTime?: number, bones?: [object], enabled?: boolean, mass?: number, strength?: number}, segments?: integer, smooth?: boolean, style?: "realistic" \| "toy", template?: "humanoid" \| "quadruped" \| "bird" \| "blob"}
 - `clips`: [{clip: string, duration: number, events: [string], loops: boolean, name: string, source?: string}]
 - `colors`: object
 - `summary`: {asset: asset id, attachments: [string], bones: [string], clips: [string], entities?: [entity id], height: number, parameters: [string], path: string, prefab: asset id, template: "humanoid" \| "quadruped" \| "bird" \| "blob", warnings: [string]}
@@ -1760,7 +1761,7 @@ Replaces a .character file's whole contents and reimports it; placed copies upda
 Arguments:
 
 - `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
-- `character`: {attachments?: [object], clips?: [string], colors?: {accent?: number[3], body?: number[3], eyes?: number[3], legs?: number[3], skin?: number[3]}, combat?: {health?: number, hitboxes?: [object], hurtboxes?: boolean, regions?: object, removeAfter?: number, resistances?: object, team?: string}, defaultClip?: string, grooms?: object, ik?: {footPlacement?: boolean, handIK?: boolean, lookAt?: boolean, lookTarget?: string}, proportions?: {arms?: number, head?: number, height?: number, legs?: number, neck?: number, tail?: number, torso?: number, width?: number}, ragdoll?: {blendTime?: number, bones?: [object], enabled?: boolean, mass?: number, strength?: number}, segments?: integer, smooth?: boolean, style?: "realistic" \| "toy", template?: "humanoid" \| "quadruped" \| "bird" \| "blob"}
+- `character`: {attachments?: [object], clips?: [string], cloth?: object, colors?: {accent?: number[3], body?: number[3], eyes?: number[3], legs?: number[3], skin?: number[3]}, combat?: {health?: number, hitboxes?: [object], hurtboxes?: boolean, regions?: object, removeAfter?: number, resistances?: object, team?: string}, defaultClip?: string, grooms?: object, ik?: {footPlacement?: boolean, handIK?: boolean, lookAt?: boolean, lookTarget?: string}, proportions?: {arms?: number, head?: number, height?: number, legs?: number, neck?: number, tail?: number, torso?: number, width?: number}, ragdoll?: {blendTime?: number, bones?: [object], enabled?: boolean, mass?: number, strength?: number}, segments?: integer, smooth?: boolean, style?: "realistic" \| "toy", template?: "humanoid" \| "quadruped" \| "bird" \| "blob"}
 - `path?`: string
 
 Result:
@@ -1973,6 +1974,169 @@ Result:
 - `mutedUntil?`: number
 - `ok`: boolean
 - `owner`: string
+
+## cloth
+
+### `cloth.apply`
+
+**Apply Cloth** · _undoable_
+
+Puts a .cloth on something in one undoable step. `target`: {entity} (a scene entity: a `mesh`-shaped cloth simulates its own MeshRenderer, skinned or not; a panel / cape / skirt sheet is added as a child entity "Cloth" at `position`) or {character, name} (a .character file: the garment is fitted to the rig, skinned to its bone and kept off the body by capsules on the bones; `name` defaults to the cloth's shape). `remove: true` takes it off. The cloth simulates in play mode (and in the Character Builder and Cloth tabs) at the fixed step, in the scene's wind. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `cloth`: string
+- `remove?`: boolean
+- `target`: {character?: string, entity?: entity id, name?: string, position?: number[3]}
+
+Result:
+
+- `applied`: [string]
+- `particles`: integer
+- `warnings`: [string]
+
+### `cloth.edit`
+
+**Edit Cloth** · _undoable_
+
+Changes some keys of a .cloth file in one undoable step: optionally restart from a `preset`, then merge `changes` (`colliders` replaces the whole list). Returns the full contents, the sheet's particles and pins, and warnings. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `changes?`: any — Any JSON value.
+- `path?`: string
+- `preset?`: string
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `particles`: integer
+- `path`: string
+- `pinned`: integer
+- `profile`: {bend?: number, bone?: string, collide?: boolean, colliders?: [object], color?: number[3], damping?: number, drag?: number, flare?: number, floor?: number, friction?: number, gravity?: number, lift?: number, mass?: number, maxDistance?: number, pin?: "top" \| "left" \| "right" \| "corners" \| "paint" \| "none", pinDepth?: number, pinPaint?: string, roughness?: number, segments?: [integer], selfCollision?: boolean, shape?: "panel" \| "cape" \| "skirt" \| "mesh", size?: number[2], stretch?: number, substeps?: integer, tether?: number, texture?: string, thickness?: number, wind?: number}
+- `triangles`: integer
+- `warnings`: [string]
+
+### `cloth.examples`
+
+**Cloth Examples** · _read-only_, _idempotent_
+
+Lists the cloth presets (cape, flag, skirt, banner) with what each is for and its cost; with `preset`, returns that preset's whole profile to copy into cloth.new/cloth.set.
+
+Arguments:
+
+- `preset?`: string
+
+### `cloth.get`
+
+**Get Cloth** · _read-only_, _idempotent_
+
+Reads a .cloth file: every key (defaults included), the generated sheet's particles, triangles and pins, and warnings about out-of-range values.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `path?`: string
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `particles`: integer
+- `path`: string
+- `pinned`: integer
+- `profile`: {bend?: number, bone?: string, collide?: boolean, colliders?: [object], color?: number[3], damping?: number, drag?: number, flare?: number, floor?: number, friction?: number, gravity?: number, lift?: number, mass?: number, maxDistance?: number, pin?: "top" \| "left" \| "right" \| "corners" \| "paint" \| "none", pinDepth?: number, pinPaint?: string, roughness?: number, segments?: [integer], selfCollision?: boolean, shape?: "panel" \| "cape" \| "skirt" \| "mesh", size?: number[2], stretch?: number, substeps?: integer, tether?: number, texture?: string, thickness?: number, wind?: number}
+- `triangles`: integer
+- `warnings`: [string]
+
+### `cloth.new`
+
+**New Cloth**
+
+Writes a .cloth file in `folder` (default: the Assets root) from a `preset` (default flag) with optional `settings` overrides, and imports it (a sheet mesh, its material and a preview prefab). Returns the contents, the sheet's particles and pins, and warnings. Put it on something with cloth.apply; tweak it with cloth.edit. A .cloth file is simulated cloth (every key optional): shape panel (a sheet size.x wide, size.y tall: flags, banners) | cape (from the shoulders down the back, wider at the hem by flare) | skirt (a cone around the hips, size.x the waist around) | mesh (the mesh of the entity it is put on, skinned or not); size [w, h] m, segments [across, down] (1..64), flare 0..2; pin top | left | right | corners | paint (vertex paint channel pinPaint >= 0.5) | none, pinDepth m (a held strip), bone (on a character: what the pinned edge follows; default chest for capes, hips for skirts); mass kg/m² (cotton 0.15, canvas 0.35, leather 0.8), stretch 0..1 (1 doesn't stretch), bend 0..1 (0 silk, 1 card), tether (1.05: at most 5% longer than the path from the pins; 0 off), maxDistance m (skinned cloth's reach from its skinned pose; 0 off), damping 0..1, drag 0..4, lift 0..2 (ripples), wind (x the scene's wind and weather), gravity (x), thickness m (kept from colliders), friction 0..1, substeps 1..32 per fixed step, selfCollision, collide, colliders [{bone, center, radius, end (a capsule)}], floor (a world height), color [r,g,b] sRGB, roughness, texture. Presets: cape (A knee-length wool cape hanging from the shoulders, fitted to a character (tethered so it doesn't stretch, colliding with the body). ~400 particles, ~0.15 ms.); flag (A 1.5 x 1 m cotton flag held along its left edge on a pole, rippling in the wind. ~370 particles, ~0.12 ms.); skirt (A calf-length skirt around the hips, flaring as the legs move (colliding with the thighs and shins). ~450 particles, ~0.15 ms.); banner (A heavy 0.8 x 2 m canvas banner hanging from its top edge, swaying slowly. ~300 particles, ~0.1 ms.). A Cloth component (cloth: path, "asset:<id>" or "preset:<name>") simulates its entity's MeshRenderer in play mode at the fixed step: pinned to the entity (or the skinned bones), in the scene's wind, out of nearby CharacterController capsules and sphere / capsule colliders.
+
+Arguments:
+
+- `folder?`: string
+- `name?`: string
+- `preset?`: string
+- `settings?`: any — Any JSON value.
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `particles`: integer
+- `path`: string
+- `pinned`: integer
+- `profile`: {bend?: number, bone?: string, collide?: boolean, colliders?: [object], color?: number[3], damping?: number, drag?: number, flare?: number, floor?: number, friction?: number, gravity?: number, lift?: number, mass?: number, maxDistance?: number, pin?: "top" \| "left" \| "right" \| "corners" \| "paint" \| "none", pinDepth?: number, pinPaint?: string, roughness?: number, segments?: [integer], selfCollision?: boolean, shape?: "panel" \| "cape" \| "skirt" \| "mesh", size?: number[2], stretch?: number, substeps?: integer, tether?: number, texture?: string, thickness?: number, wind?: number}
+- `triangles`: integer
+- `warnings`: [string]
+
+### `cloth.open`
+
+**Open in Cloth Builder** · _idempotent_
+
+Opens a .cloth file in the editor's Cloth tab (its preview simulating live in an adjustable wind, presets and the file's keys as a form) and brings the tab to the front. view.screenshot {source: "panel", panel: "clothBuilder"} shows it.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `path?`: string
+
+Result:
+
+- `path`: string
+
+### `cloth.presets`
+
+**Cloth Presets** · _read-only_, _idempotent_
+
+Every cloth preset (cape, flag, skirt, banner) with its summary and whole profile: the starting points of cloth.new {preset}, cloth.set {preset} and the Cloth tab's preset buttons; "preset:<name>" also names one in a Cloth component.
+
+Arguments: none.
+
+### `cloth.preview`
+
+**Preview Cloth** · _read-only_, _idempotent_, _deferred_
+
+Returns one PNG of a .cloth file's preview (a flag or banner on its pole, a cape or skirt on a mannequin), simulated for `seconds` (default 3) in a `wind` (default 0.8), seen from the front three-quarters and the side (`size` tile pixels, default 384). Needs the editor window.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `path?`: string
+- `seconds?`: number
+- `size?`: integer
+- `wind?`: number
+
+Result:
+
+- `image`: {data?: string, height: integer, mimeType: string, width: integer}
+- `summary`: string
+- `warnings`: [string]
+
+### `cloth.set`
+
+**Set Cloth** · _undoable_, _idempotent_
+
+Replaces a .cloth file's whole contents (`profile`, or a `preset`) and reimports it; cloth using it restarts with the new settings. Undoable. For a few changes, cloth.edit is shorter. A .cloth file is simulated cloth (every key optional): shape panel (a sheet size.x wide, size.y tall: flags, banners) | cape (from the shoulders down the back, wider at the hem by flare) | skirt (a cone around the hips, size.x the waist around) | mesh (the mesh of the entity it is put on, skinned or not); size [w, h] m, segments [across, down] (1..64), flare 0..2; pin top | left | right | corners | paint (vertex paint channel pinPaint >= 0.5) | none, pinDepth m (a held strip), bone (on a character: what the pinned edge follows; default chest for capes, hips for skirts); mass kg/m² (cotton 0.15, canvas 0.35, leather 0.8), stretch 0..1 (1 doesn't stretch), bend 0..1 (0 silk, 1 card), tether (1.05: at most 5% longer than the path from the pins; 0 off), maxDistance m (skinned cloth's reach from its skinned pose; 0 off), damping 0..1, drag 0..4, lift 0..2 (ripples), wind (x the scene's wind and weather), gravity (x), thickness m (kept from colliders), friction 0..1, substeps 1..32 per fixed step, selfCollision, collide, colliders [{bone, center, radius, end (a capsule)}], floor (a world height), color [r,g,b] sRGB, roughness, texture. Presets: cape (A knee-length wool cape hanging from the shoulders, fitted to a character (tethered so it doesn't stretch, colliding with the body). ~400 particles, ~0.15 ms.); flag (A 1.5 x 1 m cotton flag held along its left edge on a pole, rippling in the wind. ~370 particles, ~0.12 ms.); skirt (A calf-length skirt around the hips, flaring as the legs move (colliding with the thighs and shins). ~450 particles, ~0.15 ms.); banner (A heavy 0.8 x 2 m canvas banner hanging from its top edge, swaying slowly. ~300 particles, ~0.1 ms.). A Cloth component (cloth: path, "asset:<id>" or "preset:<name>") simulates its entity's MeshRenderer in play mode at the fixed step: pinned to the entity (or the skinned bones), in the scene's wind, out of nearby CharacterController capsules and sphere / capsule colliders. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `path?`: string
+- `preset?`: string
+- `profile?`: {bend?: number, bone?: string, collide?: boolean, colliders?: [object], color?: number[3], damping?: number, drag?: number, flare?: number, floor?: number, friction?: number, gravity?: number, lift?: number, mass?: number, maxDistance?: number, pin?: "top" \| "left" \| "right" \| "corners" \| "paint" \| "none", pinDepth?: number, pinPaint?: string, roughness?: number, segments?: [integer], selfCollision?: boolean, shape?: "panel" \| "cape" \| "skirt" \| "mesh", size?: number[2], stretch?: number, substeps?: integer, tether?: number, texture?: string, thickness?: number, wind?: number}
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `particles`: integer
+- `path`: string
+- `pinned`: integer
+- `profile`: {bend?: number, bone?: string, collide?: boolean, colliders?: [object], color?: number[3], damping?: number, drag?: number, flare?: number, floor?: number, friction?: number, gravity?: number, lift?: number, mass?: number, maxDistance?: number, pin?: "top" \| "left" \| "right" \| "corners" \| "paint" \| "none", pinDepth?: number, pinPaint?: string, roughness?: number, segments?: [integer], selfCollision?: boolean, shape?: "panel" \| "cape" \| "skirt" \| "mesh", size?: number[2], stretch?: number, substeps?: integer, tether?: number, texture?: string, thickness?: number, wind?: number}
+- `triangles`: integer
+- `warnings`: [string]
 
 ## combat
 

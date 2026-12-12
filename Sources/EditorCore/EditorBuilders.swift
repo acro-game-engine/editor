@@ -198,7 +198,7 @@ package enum EditorBuilderRegistry {
         EditorLayout.skyBuilder, EditorLayout.weatherBuilder, EditorLayout.waterBuilder, EditorLayout.dataTable, EditorLayout.visualScript, EditorLayout.terrainBuilder, EditorLayout.spriteBuilder,
         EditorLayout.tilemapBuilder, EditorLayout.gridMapBuilder, EditorLayout.pathBuilder, EditorLayout.behaviorTree,
         EditorLayout.uiBuilder, EditorLayout.dialogueBuilder, EditorLayout.timeline, EditorLayout.animationGraph,
-        EditorLayout.characterBuilder, EditorLayout.materialBuilder, EditorLayout.groomBuilder, EditorLayout.musicBuilder,
+        EditorLayout.characterBuilder, EditorLayout.materialBuilder, EditorLayout.groomBuilder, EditorLayout.clothBuilder, EditorLayout.musicBuilder,
         EditorLayout.abilityBuilder, EditorLayout.stringsBuilder,
     ]
 

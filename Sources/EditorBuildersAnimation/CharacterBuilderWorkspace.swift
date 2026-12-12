@@ -60,6 +60,8 @@ public final class CharacterBuilderWorkspace {
         // The play-mode system (SceneAnimation.swift), so the tab previews exactly what plays in games.
         world.addSceneAnimationSystem(assets: { [weak session] in session?.assets }, name: "characterBuilder.animation")
         world.addPhysics(physics)
+        // Cloth the character wears (its `cloth` garments), simulated as in play mode.
+        world.addClothSimulation(assets: { [weak session] in session?.assets })
         view = VStack(spacing: 0, name: "characterBuilderWorkspace")
         layOutChrome()
         showEmpty()
