@@ -150,10 +150,12 @@ public enum EditorLayout {
     public static let groomBuilder = "groomBuilder"
     /// The Ability tab (opened with an `.ability` or `.aura` file, tabbed with the Scene view; not in the default layout).
     public static let abilityBuilder = "abilityBuilder"
+    /// The Strings tab (opened with a `.strings` file, tabbed with the Scene view; not in the default layout).
+    public static let stringsBuilder = "strings"
     public static let panelIDs = [viewport, game, hierarchy, inspector, console, stats, profiler, memory, assets, activity, scripts, files, meshBuilder, vfxBuilder,
                                   soundBuilder, postFXBuilder, skyBuilder, weatherBuilder, dataTable, terrainBuilder, spriteBuilder, tilemapBuilder, gridMapBuilder, pathBuilder,
                                   behaviorTree, uiBuilder, dialogueBuilder, timeline, animationGraph, characterBuilder, materialBuilder, visualScript,
-                                  groomBuilder, musicBuilder, abilityBuilder]
+                                  groomBuilder, musicBuilder, abilityBuilder, stringsBuilder]
 
     /// Hierarchy above Files on the left, inspector right, the Scene view (tabbed with the Game
     /// view and Scripts, so scripts open where the Scene view is) in the middle above an Assets / Console / Activity /

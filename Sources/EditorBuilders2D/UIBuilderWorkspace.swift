@@ -690,12 +690,20 @@ public final class UIBuilderWorkspace {
             }
         case .label:
             textRow("Text", w.text, placeholder: "Score: {score}", name: "text", tooltip: "{key} shows a value") { field("text", .string($0)) }
+            textRow("Text key", w.textKey, placeholder: "menu.play", name: "textKey",
+                    tooltip: "A localization key (.strings): shows its text in the player's language; Text shows when no table has it") {
+                field("textKey", .string($0.trimmingCharacters(in: .whitespaces)))
+            }
             numberRow("Font size", w.fontSize, name: "fontSize", range: 0...400) { field("fontSize", .double($0)) }
             choiceRow("Align text", w.textAlign, name: "textAlign") { field("textAlign", .string($0.rawValue)) }
             toggleRow("Wrap", w.wrap, name: "wrap") { field("wrap", .bool($0)) }
             toggleRow("Shadow", w.shadow, name: "shadow") { field("shadow", .bool($0)) }
         case .button:
             textRow("Text", w.text, name: "text", tooltip: "{key} shows a value") { field("text", .string($0)) }
+            textRow("Text key", w.textKey, placeholder: "menu.play", name: "textKey",
+                    tooltip: "A localization key (.strings): shows its text in the player's language; Text shows when no table has it") {
+                field("textKey", .string($0.trimmingCharacters(in: .whitespaces)))
+            }
             textRow("Event", w.event, placeholder: w.id, name: "event", tooltip: "What game code listens for with on(\"…\")") {
                 field("event", .string($0.trimmingCharacters(in: .whitespaces)))
             }
@@ -708,6 +716,10 @@ public final class UIBuilderWorkspace {
             numberRow("Segments", Float(w.segments), name: "segments", isInteger: true, range: 0...100) { field("segments", .int(Int64($0))) }
             toggleRow("Damage trail", w.trail, name: "trail") { field("trail", .bool($0)) }
             textRow("Text", w.text, placeholder: "{health} / 100", name: "text") { field("text", .string($0)) }
+            textRow("Text key", w.textKey, placeholder: "menu.play", name: "textKey",
+                    tooltip: "A localization key (.strings): shows its text in the player's language; Text shows when no table has it") {
+                field("textKey", .string($0.trimmingCharacters(in: .whitespaces)))
+            }
             textRow("Max from", w.maxBind, placeholder: "max (fixed)", name: "maxBind",
                     tooltip: "A value key giving the bar's maximum (player.healthMax), over Max") { field("maxBind", .string($0.trimmingCharacters(in: .whitespaces))) }
         case .image:
@@ -729,6 +741,10 @@ public final class UIBuilderWorkspace {
             numberRow("Step", w.step, name: "step", range: 0...1_000_000, step: 0.01) { field("step", .double($0)) }
         case .toggle:
             textRow("Text", w.text, name: "text", tooltip: "{key} shows a value") { field("text", .string($0)) }
+            textRow("Text key", w.textKey, placeholder: "menu.play", name: "textKey",
+                    tooltip: "A localization key (.strings): shows its text in the player's language; Text shows when no table has it") {
+                field("textKey", .string($0.trimmingCharacters(in: .whitespaces)))
+            }
             toggleRow("On", w.on, name: "on") { field("on", .bool($0)) }
             choiceRow("Style", w.toggleStyle, name: "toggleStyle") { field("toggleStyle", .string($0.rawValue)) }
             numberRow("Font size", w.fontSize, name: "fontSize", range: 0...400) { field("fontSize", .double($0)) }

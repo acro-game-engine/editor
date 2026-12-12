@@ -151,6 +151,9 @@ public final class EditorSession {
     /// The dialogue open in the Dialogue tab (`dialogue.open`), and how the app shows it.
     public var openDialogue: AssetID?
     public var onOpenDialogue: ((AssetID) -> Void)?
+    /// The string table open in the Strings tab (`strings.open`), and how the app shows it (with a language to show first, or nil).
+    public var openStrings: AssetID?
+    public var onOpenStrings: ((AssetID, String?) -> Void)?
     /// The ability or aura open in the Ability tab (`ability.open`, `aura.open`), and how the app shows it.
     public var openAbility: AssetID?
     public var onOpenAbility: ((AssetID) -> Void)?
@@ -821,6 +824,8 @@ public final class EditorSession {
             world.addCameraWeatherSystem()
         }
         world.addBehaviorTrees(name: Self.behaviorSystem, assets: { [weak self] in self?.assets }, physics: { [weak self] in self?.physics })
+        // The project's `.strings` files in `Localization.current`, reloaded as they change.
+        world.addLocalizationSystem(assets: { [weak self] in self?.assets })
         world.addDialogueSystem(assets: { [weak self] in self?.assets }).presenter = dialoguePresenter
         world.addGameUI(assets: { [weak self] in self?.assets }, in: gameUIRoot).images = gameUIImages
         timelinePlayers = world.addTimelinePlayers(assets: { [weak self] in self?.assets })
@@ -866,6 +871,7 @@ public final class EditorSession {
         spatialAudio?.remove()
         spatialAudio = nil
         world.removeDialogueSystem()
+        world.removeLocalizationSystem()
         world.removeGameUI()
         timelinePlayers?.remove()
         timelinePlayers = nil

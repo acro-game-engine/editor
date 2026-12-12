@@ -78,7 +78,10 @@ struct TimelineKeyComponent: Component {
          "value": FieldHints(tooltip: "The event's payload"),
          "dialogue": FieldHints(tooltip: "A .dialogue file to play (empty: the target's DialoguePlayer)"),
          "node": FieldHints(tooltip: "The dialogue node to start at (empty: the DialoguePlayer's start node or the dialogue's start)"),
-         "wait": FieldHints(tooltip: "Hold the timeline here until the conversation ends")]
+         "wait": FieldHints(tooltip: "Hold the timeline here until the conversation ends"),
+         "text": FieldHints(tooltip: "The subtitle as written (shown when the key is empty or no .strings file has it)"),
+         "key": FieldHints(tooltip: "A localization key (.strings): the subtitle shows its text in the player's language"),
+         "speaker": FieldHints(tooltip: "Who says it, shown before the line (may be a localization key)")]
     }
 
     var key: TimelineKey
@@ -367,6 +370,7 @@ public final class TimelineBuilderView {
         case .fade: "Fades the screen toward the color by amount."
         case .event: "Game code sees the event in TimelinePlayer.events and world.timelineEvents()."
         case .dialogue: "Starts the target's DialoguePlayer conversation (or the key's .dialogue file) at the node; Wait holds the timeline until it ends. The preview shows it: click the box to continue."
+        case .subtitle: "Shows the text (or the localization key's text in the player's language) at the bottom of the screen from the key's time for its duration (default: until the next key, else 3 s). strings.check finds keys no .strings file has."
         case nil: "This track's kind is unknown to this engine version; it is kept but skipped."
         }
     }
@@ -475,7 +479,7 @@ public final class TimelineBuilderView {
     static func fallback(_ field: String) -> JSONValue? {
         switch field {
         case "easing": .string(Easing.sineInOut.rawValue)
-        case "lookAtEntity", "clip", "effect", "name", "value", "dialogue", "node": .string("")
+        case "lookAtEntity", "clip", "effect", "name", "value", "dialogue", "node", "text", "key", "speaker": .string("")
         case "cut", "loop", "followPath", "wait": .bool(true)
         case "path": .array([])
         case "position", "rotation", "lookAt", "color": .array([.double(0), .double(0), .double(0)])
@@ -557,6 +561,13 @@ public final class TimelineBuilderView {
                 if wants("dialogue") { key.dialogue = last?.dialogue ?? "" }
                 if wants("node") { key.node = last?.node ?? "" }
                 if wants("wait") { key.wait = true }
+            }
+        case .subtitle:
+            if wants("text") { key.text = fields == nil ? "New line" : "" }
+            if fields != nil {
+                if wants("key") { key.key = "" }
+                if wants("speaker") { key.speaker = track?.keys.last?.speaker ?? "" }
+                if wants("duration") { key.duration = 3 }
             }
         case nil:
             break

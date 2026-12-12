@@ -23,7 +23,7 @@ public enum EditorDialogueCommands {
         (used when no option is available)}; condition {condition, next (true), else (false)}; set {changes [{variable, \
         op set|add|subtract|toggle, value | expression}], next}; event {event, args {}, next}; end. An empty next ends the \
         conversation. Text fills in {variable}. Conditions/expressions: `gold >= 10 && !paid`, `visits + 1` (== != < <= > \
-        >= && || ! and or not + - * / parentheses, "strings"). `key` is a localization key per line/option. `position` \
+        >= && || ! and or not + - * / parentheses, "strings"). `key` is a localization key per line/option: games show that .strings key's text in the player's language (the written text when no table has it; strings.check reports missing and untranslated keys). `position` \
         [x, y] places the node in the graph view (omitted: placed automatically). `uiLayout` (path or asset:<id>) shows \
         the dialogue in a .ui layout instead of the default box: it sets the values speaker, speakerColor, text, portrait, \
         hasPortrait, isLine, isChoice, active, choiceCount, choice1…9, hasChoice1…9 and answers the button events continue \

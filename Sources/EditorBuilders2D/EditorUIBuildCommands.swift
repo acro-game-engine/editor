@@ -27,7 +27,7 @@ public enum EditorUIBuildCommands {
         center|right|bottomLeft|bottom|bottomRight|fill) and `offset` [x, y] points in from the anchored edges; stacks line \
         them up (`spacing`, `align` auto|start|center|end|stretch, `justify` start|center|end|spaceBetween, children's `grow`). \
         Also: width/height (omit to fit content), padding, background/borderColor/color ("#hex" or a theme color name), \
-        cornerRadius, opacity, hidden; label/button `text` with `{key}` placeholders, fontSize, textAlign, wrap, shadow; \
+        cornerRadius, opacity, hidden; label/button `text` with `{key}` placeholders (`textKey`: a localization key from a .strings file shown in the player's language instead, `text` when missing; see strings.*), fontSize, textAlign, wrap, shadow; \
         image `image` (path under Assets/), fit fit|fill|stretch; bar value, max, kind progress|health, segments, trail; \
         button primary, event (default: the id); slider value, min, max, step; toggle text, on, toggleStyle checkbox|switch; \
         textField text, placeholder, maxLength. Animation: the layout's and any widget's `show` / `hide` transitions \

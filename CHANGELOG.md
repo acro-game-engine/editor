@@ -4,6 +4,8 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- Strings tab and `strings.*` tools for localization (engine Roadmap 4C; docs/Builders.md "Strings Builder"). `.strings` tables are edited as a table with a column per language: untranslated cells marked, plural forms, a filter and an Untranslated toggle, languages and their fallback fonts, the preview language, CSV import and export, and problems. Tools: `strings.new`, `get`, `set`, `edit`, `open`, `preview`, `export`, `import` (CSV with RFC 4180 quoting), `language`, `check` (missing, untranslated and unused keys across dialogues, UI layouts and timelines) and `examples`. The UI Builder's labels, buttons, bars and toggles have a Text key field; the Timeline Builder has Subtitles tracks, shown in its preview. Play mode loads the tables and shows the chosen language.
+
 ## [1.0.0] - 2026-12-11
 
 - Releases are published from this repository: a tag push builds the macOS, Linux and Windows archives in GitHub Actions (.github/workflows/release.yml) and publishes them with `SHA256SUMS.txt`. The updater reads this repository's releases (`EngineUpdate.defaultRepository` is acro-game-engine/editor; `ACRO_UPDATE_REPO` still overrides it). Editors from 0.79.5 and earlier can't update themselves: install this release by hand once.
