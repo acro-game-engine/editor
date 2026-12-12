@@ -199,7 +199,7 @@ package enum EditorBuilderRegistry {
         EditorLayout.tilemapBuilder, EditorLayout.gridMapBuilder, EditorLayout.pathBuilder, EditorLayout.behaviorTree,
         EditorLayout.uiBuilder, EditorLayout.dialogueBuilder, EditorLayout.timeline, EditorLayout.animationGraph,
         EditorLayout.characterBuilder, EditorLayout.materialBuilder, EditorLayout.groomBuilder, EditorLayout.clothBuilder, EditorLayout.musicBuilder,
-        EditorLayout.abilityBuilder, EditorLayout.weaponBuilder, EditorLayout.stringsBuilder,
+        EditorLayout.abilityBuilder, EditorLayout.weaponBuilder, EditorLayout.brainBuilder, EditorLayout.stringsBuilder,
     ]
 
     private static var registered: [EditorBuilderModule] = EditorCoreBuilders.modules

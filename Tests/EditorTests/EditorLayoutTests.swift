@@ -294,9 +294,9 @@ private let longName = String(repeating: "A Very Long Entity Name That Keeps Goi
         let items = opened.filter { $0["role"] == "menuItem" }.compactMap { $0["label"]?.stringValue }
         // A short menu in groups; the panels, builders, themes and zooms are in submenus.
         #expect(items == ["Panels", "Builders", "Go to Object…", "Return to Origin", "Animate in Scene View", "Scene Post-FX",
-                          "Lighting", "Theme", "Zoom", "Reset Layout", "Settings…"], "\(items)")
+                          "Simulate Colorblindness", "Lighting", "Theme", "Zoom", "Reset Layout", "Settings…"], "\(items)")
         let view = try #require(app.ui.overlays.compactMap { $0 as? PopupMenu }.last)
-        #expect(view.separatorsBefore == [2, 7, 9] && view.itemShortcuts[2] != nil && view.itemShortcuts[10] != nil)
+        #expect(view.separatorsBefore == [2, 8, 10] && view.itemShortcuts[2] != nil && view.itemShortcuts[11] != nil)
 
         // Panels ▸ lists every panel but the builders (open ones checked); Builders ▸ the builders.
         client.call("ui.click", ["label": "Panels", "role": "menuItem"])

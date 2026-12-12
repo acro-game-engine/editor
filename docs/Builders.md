@@ -1037,6 +1037,25 @@ A **Weapon** component arms an entity: its `weapon` path, or, when that is empty
 
 MCP clients use `weapon.new` (optionally from an `example`), `weapon.get`, `weapon.set`, `weapon.edit` (keys merged into the file section by section), `weapon.open`, `weapon.preview` (a PNG of the recoil path and spread with the numbers; works without the editor window), `weapon.examples` (pistol, assault rifle, burst rifle, shotgun, sniper rifle, bow, rocket launcher, railgun), and while playing `weapon.fire` and `weapon.state`; see [MCPTools.md](MCPTools.md).
 
+## Brain Builder
+
+Brains (`.brain`, JSON under `Assets/`, Roadmap 7B) are NPC AI that decides what to do, an alternative to a behavior tree at the top: **utility** brains score every action from its considerations and run the best; **goap** brains pick the most wanted unmet goal and plan a sequence of actions for it (A* over preconditions and effects). Each action runs a behavior tree: a `.behavior` file, the subtree under one of its nodes, or nodes written inline, so brains reuse the trees' movement, navigation and custom leaves. A consideration maps an input (a blackboard key, or `@awareness`, `@distance`, `@health`, `@random`, `@running`, `@idle`, `@current`) to 0…1 between `min` and `max` through a response curve (linear, polynomial, logistic, logit, step, points). Presets: `guard` (utility: patrol, investigate noises, search the last known position, chase and attack), `goapGuard` (the same as goals and a plan) and `worker` (needs). The format and runtime are in the engine's [Gameplay.md](https://github.com/acro-game-engine/engine/blob/main/docs/Gameplay.md) ("NPC perception and brains").
+
+```json
+{"kind": "utility", "tickRate": 5,
+ "actions": [
+   {"id": "patrol", "weight": 0.2, "nodes": [{"id": "p", "type": "patrol", "points": [[-5, 0, -5], [5, 0, -5]], "relative": true}]},
+   {"id": "attack", "considerations": [{"input": "seesTarget", "curve": "step"},
+                                       {"input": "@awareness", "curve": "logistic", "slope": 1.2, "shift": 0.1}],
+    "tree": "AI/Fight.behavior", "node": "melee"}]}
+```
+
+In the editor, use **New Brain** in the asset browser and double-click the file (or **Open in Brain Builder** in the inspector, which also has **Assign to Selection**) to open the **Brain** tab. The sidebar is a form: preset buttons, a property grid of the brain's settings (kind, tick rate, momentum, randomness, speeds, plan limits), and per action (and goal) a line describing it, a grid of its fields (with a dropdown of the project's behavior trees) and its considerations, each with its response curve drawn and **Remove** / **Add** buttons. Facts (`set`, `preconditions`, `effects`, `conditions`), curve points and inline trees are listed and edited with `brain.edit`. The main area shows what the brain would pick from its own blackboard (`brain.preview`): a bar per action or goal with each consideration's input and score on its curve, and the goal and plan for goap. While playing it becomes the **live debugger** of the selected NPC running the file (else the first one): the running action and for how long, the goal and plan with the step running, the scores of the last decision with each input marked on its curve, what its Perception sees, hears and remembers, recent switches and why, and problems. Every change is one undo step; NPCs running the brain pick it up at once.
+
+The Scene view draws a selected NPC's `Perception`: its sight cone, its all-around near circle and its hearing radius (for a sound at `perception.audioLoudness`); while playing, every NPC aware of something shows its cone tinted by awareness (green, gold suspicious, red sure) with a line to the last known position, and recent sounds show how far they carry.
+
+MCP clients use `brain.new`, `brain.get`, `brain.set`, `brain.edit`, `brain.open`, `brain.examples`, `brain.preview` (scores from given blackboard values and inputs), `brain.assign` (a BrainRunner, plus a Perception unless `perception: false`, as one undo step) and while playing `brain.state` (the debugger's data); see [MCPTools.md](MCPTools.md). Behavior trees have two new nodes for perception: the `perceive` condition and the `search` action.
+
 ## Strings Builder (localization)
 
 String tables (`.strings`, JSON under `Assets/`) hold the game's text in every language: `baseLanguage` (default "en"), `languages`, `fonts` (a fallback font per language, for scripts the main font lacks) and `strings`, each a `key`, a `comment` for translators and `values` per language. A value is text with `{name}` placeholders, or plural forms by CLDR category (`zero`, `one`, `two`, `few`, `many`, `other`; each language uses its own). Every key is optional. The runtime is described in the engine's Tools.md ("Localization and the Strings Builder").

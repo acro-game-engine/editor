@@ -74,6 +74,9 @@ public enum EditorIcons {
         CameraPath.componentName: "orbit",
         CameraRig.componentName: "camera-rig",
         BehaviorTreeRunner.componentName: "bot",
+        BrainRunner.componentName: "lightbulb",
+        Perception.componentName: "flashlight",
+        PerceptionTarget.componentName: "person-standing",
         NavigationArea.componentName: "route",
         NavigationLink.componentName: "redo-2",
         DialoguePlayer.componentName: "file-text",
@@ -160,6 +163,8 @@ public enum EditorIcons {
         "physics-surface": #"<circle cx="12" cy="9" r="5"/><path d="M2 15h20"/><path d="m4 21 3-5"/><path d="m10 21 3-5"/><path d="m16 21 3-5"/>"#,
         // A heart: the Health component.
         "health": #"<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.5 12h4l2-3 3 6 2-3h6"/>"#,
+        // An eye (Lucide's eye): View > Simulate Colorblindness.
+        "eye": #"<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>"#,
         // A crosshair (Lucide's crosshair): the Weapon component and the Weapon Builder.
         "crosshair": #"<circle cx="12" cy="12" r="10"/><path d="M22 12h-4"/><path d="M6 12H2"/><path d="M12 6V2"/><path d="M12 22v-4"/>"#,
         // A shield with a target ring: the Hurtbox component (where it can be hit).
@@ -527,6 +532,7 @@ public enum EditorIcons {
         EditorLayout.musicBuilder: "music",
         EditorLayout.abilityBuilder: "sparkles",
         EditorLayout.weaponBuilder: "crosshair",
+        EditorLayout.brainBuilder: "lightbulb",
         EditorLayout.stringsBuilder: "globe",
     ]
 

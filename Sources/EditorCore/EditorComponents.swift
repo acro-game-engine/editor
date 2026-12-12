@@ -124,6 +124,9 @@ public enum EditorComponentCatalog {
         // A third-person rig; pick its target (it follows its own entity until then).
         register(CameraRig.self) { CameraRig() }
         register(BehaviorTreeRunner.self) { BehaviorTreeRunner() }
+        register(BrainRunner.self) { BrainRunner() }
+        register(Perception.self) { Perception() }
+        register(PerceptionTarget.self) { PerceptionTarget() }
         register(NavigationArea.self) { NavigationArea() }
         register(NavigationLink.self) { NavigationLink() }
         register(DialoguePlayer.self) { DialoguePlayer() }

@@ -163,6 +163,9 @@ public final class EditorSession {
     /// The weapon open in the Weapon tab (`weapon.open`), and how the app shows it.
     public var openWeapon: AssetID?
     public var onOpenWeapon: ((AssetID) -> Void)?
+    /// The brain open in the Brain tab (`brain.open`), and how the app shows it.
+    public var openBrain: AssetID?
+    public var onOpenBrain: ((AssetID) -> Void)?
     /// Shows `DialoguePlayer` conversations while playing (the app's box over the Game view).
     public var dialoguePresenter: (any DialoguePresenter)?
     /// Where `UILayoutPlayer` layouts show while playing (the app's layer over the Game view), and

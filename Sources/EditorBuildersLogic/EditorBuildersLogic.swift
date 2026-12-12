@@ -2,10 +2,10 @@ import EditorCore
 import Engine
 import Foundation
 
-/// The builder tabs of this module: the Visual Script, Behavior Tree, Dialogue, Ability, Weapon and Strings tabs (see EditorCore/EditorBuilders.swift).
+/// The builder tabs of this module: the Visual Script, Behavior Tree, Dialogue, Ability, Weapon, Brain and Strings tabs (see EditorCore/EditorBuilders.swift).
 @MainActor
 package enum EditorBuildersLogic {
-    package static var modules: [EditorBuilderModule] { [visualScript, behaviorTree, dialogue, ability, weapon, strings] }
+    package static var modules: [EditorBuilderModule] { [visualScript, behaviorTree, dialogue, ability, weapon, brain, strings] }
 
     static let visualScriptAsset = EditorBuilderAsset(isFile: { $0.isVisualScriptFile($1) }, newTitle: "New Visual Script", newCommand: VScriptNewCommand.id,
                                              create: { $0.run(VScriptNewCommand.self, .init(folder: $1))?.asset },
@@ -202,6 +202,41 @@ package enum EditorBuildersLogic {
             })
         }
     }
+
+    static let brainAsset = EditorBuilderAsset(isFile: { $0.isBrainFile($1) }, newTitle: "New Brain", newCommand: BrainNewCommand.id,
+                                               create: { $0.run(BrainNewCommand.self, .init(folder: $1))?.asset },
+                                               open: { $0.run(BrainOpenCommand.self, .init(asset: AssetReference($1))) })
+
+    static var brain: EditorBuilderModule {
+        EditorBuilderModule(panelID: EditorLayout.brainBuilder, title: "Brain", minSize: Vec2(420, 240), commands: EditorBrainCommands.all,
+                            asset: brainAsset, inspector: { context in
+            let session = context.session, id = context.asset
+            guard session.isBrainFile(id) else { return nil }
+            let open = Button("Open in Brain Builder", role: .primary, name: "openBrainBuilder") { [unowned session] in
+                session.run(BrainOpenCommand.self, .init(asset: AssetReference(id)))
+            }
+            open.command = BrainOpenCommand.id.rawValue
+            open.tooltip = "Edit this brain in the Brain tab (or double-click it in the Assets panel)"
+            let attach = Button("Assign to Selection", name: "assignBrain") { [unowned session] in
+                if let entity = session.selection.ids.first { session.run(BrainAssignCommand.self, .init(entity: entity, asset: AssetReference(id))) }
+            }
+            attach.command = BrainAssignCommand.id.rawValue
+            attach.tooltip = "Run this brain on the selected entity (adds a BrainRunner and a Perception component)"
+            let brain = session.assets?.brainContents(of: id)
+            let text = brain.map { "A \($0.kind) brain of \($0.actions.count) actions\($0.goals.isEmpty ? "" : " and \($0.goals.count) goals"). An NPC runs it in play mode with a BrainRunner component (brain.assign); the Brain tab debugs it live." }
+                ?? "This file doesn't import (see the Console)."
+            return [HStack(spacing: 6, [open, attach, Spacer()]), context.note(text)]
+        }) { app in
+            let workspace = BrainWorkspace(session: app.session)
+            return EditorBuilderTab(workspace: workspace, view: workspace.view, update: { [unowned workspace] _, _ in workspace.update() },
+                                    connect: { [unowned app, unowned workspace] in
+                app.session.onOpenBrain = { [unowned app, unowned workspace] id in
+                    guard workspace.open(id) else { return }
+                    app.showBuilderPanel(EditorLayout.brainBuilder)
+                }
+            })
+        }
+    }
 }
 
 extension EditorApp {
@@ -215,6 +250,8 @@ extension EditorApp {
     public var abilityWorkspace: AbilityWorkspace! { builderWorkspace(AbilityWorkspace.self) }
     /// The Weapon tab (WeaponWorkspace.swift).
     public var weaponWorkspace: WeaponWorkspace! { builderWorkspace(WeaponWorkspace.self) }
+    /// The Brain tab (BrainWorkspace.swift).
+    public var brainWorkspace: BrainWorkspace! { builderWorkspace(BrainWorkspace.self) }
     /// The Strings tab (StringsWorkspace.swift).
     public var stringsWorkspace: StringsWorkspace! { builderWorkspace(StringsWorkspace.self) }
 }
@@ -239,4 +276,7 @@ extension AssetBrowserModel {
     /// Creates a weapon in the current folder (`weapon.new`) and selects it.
     @discardableResult
     public func newWeapon() -> AssetID? { newBuilderAsset(EditorBuildersLogic.weaponAsset) }
+    /// Creates a brain in the current folder (`brain.new`) and selects it.
+    @discardableResult
+    public func newBrain() -> AssetID? { newBuilderAsset(EditorBuildersLogic.brainAsset) }
 }
