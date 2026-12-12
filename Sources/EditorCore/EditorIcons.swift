@@ -92,6 +92,7 @@ public enum EditorIcons {
         Attributes.componentName: "sliders-horizontal",
         Caster.componentName: "sparkles",
         Pet.componentName: "bot",
+        Weapon.componentName: "crosshair",
         Target.componentName: "circle-dot",
         Threat.componentName: "triangle-alert",
         Inventory.componentName: "package",
@@ -157,6 +158,8 @@ public enum EditorIcons {
         "physics-surface": #"<circle cx="12" cy="9" r="5"/><path d="M2 15h20"/><path d="m4 21 3-5"/><path d="m10 21 3-5"/><path d="m16 21 3-5"/>"#,
         // A heart: the Health component.
         "health": #"<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.5 12h4l2-3 3 6 2-3h6"/>"#,
+        // A crosshair (Lucide's crosshair): the Weapon component and the Weapon Builder.
+        "crosshair": #"<circle cx="12" cy="12" r="10"/><path d="M22 12h-4"/><path d="M6 12H2"/><path d="M12 6V2"/><path d="M12 22v-4"/>"#,
         // A shield with a target ring: the Hurtbox component (where it can be hit).
         "hurtbox": #"<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><circle cx="12" cy="11" r="3"/>"#,
         // A blade with a burst at its tip: the Hitbox component (what hurts).
@@ -418,7 +421,7 @@ public enum EditorIcons {
         case "tilemap": return .texture
         case "ui": return .data
         case "mapzone": return .texture
-        case "loot", "vendor", "quest", "race": return .data
+        case "loot", "vendor", "quest", "race", "weapon": return .data
         case "dialogue": return .text
         case "vscript": return .text
         case "gltf", "glb", "obj", "fbx", "meshbuild", "terrain": return .model
@@ -519,6 +522,7 @@ public enum EditorIcons {
         EditorLayout.groomBuilder: "brush",
         EditorLayout.musicBuilder: "music",
         EditorLayout.abilityBuilder: "sparkles",
+        EditorLayout.weaponBuilder: "crosshair",
         EditorLayout.stringsBuilder: "globe",
     ]
 

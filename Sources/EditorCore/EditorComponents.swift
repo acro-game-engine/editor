@@ -145,6 +145,8 @@ public enum EditorComponentCatalog {
         // Abilities (Gameplay/Abilities): a caster's spellbook, a summoned pet.
         register(Caster.self) { Caster() }
         register(Pet.self) { Pet() }
+        // Weapons (Gameplay/Weapons, Roadmap 6B): a wielder's weapon, spare rounds and aim.
+        register(Weapon.self) { Weapon() }
         // Targeting (Gameplay/Targeting): a unit's selected targets; an NPC's threat table.
         register(Target.self) { Target() }
         register(Threat.self) { Threat() }

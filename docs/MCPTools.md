@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 492 tools.
+named by its id (see README › Use the editor › AI control). 501 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -102,6 +102,7 @@ optional arguments.
 | `view` | [`view.animateInEditMode`](#viewanimateineditmode), [`view.appearance`](#viewappearance), [`view.frameSelection`](#viewframeselection), [`view.gameCamera`](#viewgamecamera), [`view.goTo`](#viewgoto), [`view.home`](#viewhome), [`view.pick`](#viewpick), [`view.scenePostFX`](#viewscenepostfx), [`view.screenshot`](#viewscreenshot) |
 | `vscript` | [`vscript.attach`](#vscriptattach), [`vscript.edit`](#vscriptedit), [`vscript.get`](#vscriptget), [`vscript.new`](#vscriptnew), [`vscript.nodes`](#vscriptnodes), [`vscript.open`](#vscriptopen), [`vscript.set`](#vscriptset), [`vscript.step`](#vscriptstep), [`vscript.validate`](#vscriptvalidate) |
 | `water` | [`water.edit`](#wateredit), [`water.examples`](#waterexamples), [`water.get`](#waterget), [`water.lake`](#waterlake), [`water.new`](#waternew), [`water.open`](#wateropen), [`water.place`](#waterplace), [`water.preview`](#waterpreview), [`water.river`](#waterriver), [`water.sample`](#watersample), [`water.set`](#waterset) |
+| `weapon` | [`weapon.edit`](#weaponedit), [`weapon.examples`](#weaponexamples), [`weapon.fire`](#weaponfire), [`weapon.get`](#weaponget), [`weapon.new`](#weaponnew), [`weapon.open`](#weaponopen), [`weapon.preview`](#weaponpreview), [`weapon.set`](#weaponset), [`weapon.state`](#weaponstate) |
 | `weather` | [`weather.assign`](#weatherassign), [`weather.edit`](#weatheredit), [`weather.examples`](#weatherexamples), [`weather.force`](#weatherforce), [`weather.get`](#weatherget), [`weather.new`](#weathernew), [`weather.open`](#weatheropen), [`weather.preview`](#weatherpreview), [`weather.schedule`](#weatherschedule), [`weather.set`](#weatherset), [`weather.state`](#weatherstate) |
 | `world` | [`world.edit`](#worldedit), [`world.examples`](#worldexamples), [`world.generate`](#worldgenerate), [`world.get`](#worldget), [`world.new`](#worldnew), [`world.open`](#worldopen), [`world.preview`](#worldpreview), [`world.save`](#worldsave), [`world.set`](#worldset), [`world.state`](#worldstate) |
 
@@ -10378,6 +10379,190 @@ Result:
 - `profile`: {absorption?: number[3], choppiness?: number, clarity?: number, color?: number[3], density?: number, drag?: number, flowSpeed?: number, foam?: {amount?: number, color?: number[3], crests?: number, scale?: number, shoreDepth?: number}, reflectivity?: number, refraction?: number, rippleScale?: number, ripples?: number, roughness?: number, screenSpaceReflections?: boolean, seed?: integer, shallowColor?: number[3], spread?: number, waveScale?: number, waves?: [object], wind?: number, windDirection?: number}
 - `warnings`: [string]
 - `waves`: [{amplitude?: number, direction?: number, phase?: number, speed?: number, steepness?: number, wavelength?: number}]
+
+## weapon
+
+### `weapon.edit`
+
+**Edit Weapon** · _undoable_
+
+Changes part of a .weapon file in one undoable step: `fields` is merged into the file key by key, into sections too ({"damage": {"amount": 30}} keeps the other damage keys; arrays such as recoil.pattern are replaced whole; null resets a key to its default). Returns the summary and warnings. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `fields`: any — Any JSON value.
+- `path?`: string
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `name`: string
+- `path`: string
+- `summary`: string
+- `warnings`: [string]
+
+### `weapon.examples`
+
+**Weapon Examples** · _read-only_, _idempotent_
+
+Returns warning-free .weapon files to copy or adapt, one per fire mode and delivery: pistol (semi), assaultRifle (auto, a climbing recoil pattern that loops), burstRifle (3-round bursts), shotgun (8 pellets in a fixed pattern, shells loaded one at a time), sniperRifle (pinpoint when aiming down sights), bow (charge, an arrow that drops), rocketLauncher (slow projectile that explodes) and railgun (charge-up hitscan beam). Pass `name` for one; weapon.new {example} writes one.
+
+Arguments:
+
+- `name?`: string
+
+Result:
+
+- `examples`: [{key: string, name: string, summary: string, weapon: object}]
+
+### `weapon.fire`
+
+**Fire Weapon**
+
+While playing: fires one shot from `entity`'s weapon now (World.fireWeapon), through the same cooldown, ammo and spread as game code, along `direction` from `origin` (default its aim). `weapon` arms it with a .weapon first. Hitscan hits come back at once (victim, damage, region such as head, killed); projectiles fly in later frames (play.step, then weapon.state). Returns why it didn't fire (cooldown, reloading, empty, noWeapon).
+
+Arguments:
+
+- `charge?`: number
+- `direction?`: number[3] — [x, y, z]
+- `entity`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `origin?`: number[3] — [x, y, z]
+- `weapon?`: string
+
+Result:
+
+- `directions`: [number[3]]
+- `failure?`: string
+- `hits`: [{damage: number, distance: number, killed: boolean, kind: string, pellet: integer, point: number[3], region: string, rounds: integer, sequence: integer, shooter?: entity id, shot: integer, time: number, victim?: entity id, weapon: string}]
+- `shot?`: integer
+- `status?`: {charge: number, charging: boolean, cooldown: number, fireMode: "semi" \| "burst" \| "auto" \| "charge", loaded: integer, magazine: integer, name: string, recoil: number[2], reloadProgress: number, reloading: boolean, reserve: integer, shots: integer, spread: number, weapon: string}
+- `succeeded`: boolean
+
+### `weapon.get`
+
+**Get Weapon** · _read-only_, _idempotent_
+
+Reads a .weapon file as stored (defaults left out; `full` lists every key), a one-line summary and its warnings.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `full?`: boolean
+- `path?`: string
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `path`: string
+- `summary`: string
+- `warnings`: [string]
+- `weapon`: any — Any JSON value.
+
+### `weapon.new`
+
+**New Weapon**
+
+Writes a .weapon file in `folder` (default: the Assets root) and imports it: `weapon` as given, else the example `example` (weapon.examples), else the pistol. Returns a summary and warnings. Change it with weapon.edit, see its recoil and spread with weapon.preview. A .weapon file (every key optional): name, description, icon, fireMode semi|burst|auto|charge, fireRate (rounds per minute; burst: between bursts), burst {count, interval s}, charge {time s to full, minimum 0…1 a release fires at, damage (× at full charge), minSpeed (× projectile speed at no charge)}, delivery hitscan|projectile, pellets (rays or projectiles per shot), range (hitscan m), damage {amount, type (a damage type: physical, fire, pierce…), knockback, falloffStart, falloffEnd, falloffMin (× at falloffEnd)}, recoil {pattern [[up, right] degrees per shot of a string], loop (entries at its end that repeat), vertical, horizontal (± random, seeded), recovery (degrees/s back), recoveryDelay, resetTime (s without firing that restarts the pattern), scale}, spread {base (cone half angle, degrees), perShot, max, recovery (degrees/s), aiming (× while aiming down sights), moving (× while moving), pattern [[up, right] fixed pellet offsets: a shotgun]}, projectile {speed m/s, gravity (× world), radius, mass, lifetime s, prefab, explosionRadius, continuous (swept collision: stops at thin walls)}, ammo {magazine (0: straight from the reserve), perShot, item (an inventory item that is the reserve; empty: the Weapon component's reserve, -1 endless), reloadTime, reloadStyle magazine|single, autoReload, startLoaded}, effects {muzzle, tracer, impact (.vfx or prefabs), fire, reload, empty, charge (sounds), muzzleBone, lifetime}, aim {ik (the Animator IK node), bones (its chain when missing), weight, distance}, seed. A wielder has a Weapon component (weapon path, or empty to use the item equipped in a hand or ranged slot whose item table row has a `weapon` column; reserve; playerInput: fire / aimDownSights / reload actions). Problems come back as `warnings`.
+
+Arguments:
+
+- `example?`: string
+- `folder?`: string
+- `name?`: string
+- `weapon?`: {aim?: {bones?: [string], distance?: number, ik?: string, weight?: number}, ammo?: {autoReload?: boolean, item?: string, magazine?: integer, perShot?: integer, reloadStyle?: "magazine" \| "single", reloadTime?: number, startLoaded?: boolean}, burst?: {count?: integer, interval?: number}, charge?: {damage?: number, minSpeed?: number, minimum?: number, time?: number}, damage?: {amount?: number, falloffEnd?: number, falloffMin?: number, falloffStart?: number, knockback?: number, type?: string}, delivery?: "hitscan" \| "projectile", description?: string, effects?: {charge?: string, empty?: string, fire?: string, impact?: string, lifetime?: number, muzzle?: string, muzzleBone?: string, reload?: string, tracer?: string}, fireMode?: "semi" \| "burst" \| "auto" \| "charge", fireRate?: number, icon?: string, name?: string, pellets?: integer, projectile?: {continuous?: boolean, explosionRadius?: number, gravity?: number, lifetime?: number, mass?: number, prefab?: string, radius?: number, speed?: number}, range?: number, recoil?: {horizontal?: number, loop?: integer, pattern?: [number[2]], recovery?: number, recoveryDelay?: number, resetTime?: number, scale?: number, vertical?: number}, seed?: integer, spread?: {aiming?: number, base?: number, max?: number, moving?: number, pattern?: [number[2]], perShot?: number, recovery?: number}}
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `name`: string
+- `path`: string
+- `summary`: string
+- `warnings`: [string]
+
+### `weapon.open`
+
+**Open in Weapon Builder** · _idempotent_
+
+Opens a .weapon file in the editor's Weapon tab (a form for its firing, damage, recoil, spread, projectile, ammo, effects and aim, its warnings, and a plot of a magazine's recoil path and spread) and brings the tab to the front. view.screenshot {source: "panel", panel: "weaponBuilder"} shows it.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `path?`: string
+
+Result:
+
+- `path`: string
+
+### `weapon.preview`
+
+**Preview Weapon** · _read-only_, _idempotent_
+
+Simulates a .weapon with its own deterministic runtime (no game needed): `shots` shots (default a full magazine) fired as fast as it allows (auto held, semi and burst pulled again at once, charge released at `charge`), and returns a PNG with two plots in degrees (up is up, right is right): the recoil path (the aim after each shot, light to dark, with each shot's pellets and the first and last spread cones) and the spread (the first shot's pellets in its cone and the widest cone reached), plus the path's numbers, the cones, damage and DPS, and warnings. `aiming` / `moving` apply those spread multipliers. Works without the editor window.
+
+Arguments:
+
+- `aiming?`: boolean
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `charge?`: number
+- `moving?`: boolean
+- `path?`: string
+- `seed?`: integer
+- `shots?`: integer
+- `size?`: integer
+
+Result:
+
+- `damage`: number
+- `damagePerSecond`: number
+- `duration`: number
+- `firstCone`: number
+- `image`: {data?: string, height: integer, mimeType: string, width: integer}
+- `lastCone`: number
+- `recoilPath`: [number[2]]
+- `shots`: integer
+- `summary`: string
+- `warnings`: [string]
+
+### `weapon.set`
+
+**Set Weapon** · _undoable_, _idempotent_
+
+Replaces a .weapon file's whole contents and reimports it (running games pick it up). Undoable. For a few changes, weapon.edit is shorter. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `path?`: string
+- `weapon`: {aim?: {bones?: [string], distance?: number, ik?: string, weight?: number}, ammo?: {autoReload?: boolean, item?: string, magazine?: integer, perShot?: integer, reloadStyle?: "magazine" \| "single", reloadTime?: number, startLoaded?: boolean}, burst?: {count?: integer, interval?: number}, charge?: {damage?: number, minSpeed?: number, minimum?: number, time?: number}, damage?: {amount?: number, falloffEnd?: number, falloffMin?: number, falloffStart?: number, knockback?: number, type?: string}, delivery?: "hitscan" \| "projectile", description?: string, effects?: {charge?: string, empty?: string, fire?: string, impact?: string, lifetime?: number, muzzle?: string, muzzleBone?: string, reload?: string, tracer?: string}, fireMode?: "semi" \| "burst" \| "auto" \| "charge", fireRate?: number, icon?: string, name?: string, pellets?: integer, projectile?: {continuous?: boolean, explosionRadius?: number, gravity?: number, lifetime?: number, mass?: number, prefab?: string, radius?: number, speed?: number}, range?: number, recoil?: {horizontal?: number, loop?: integer, pattern?: [number[2]], recovery?: number, recoveryDelay?: number, resetTime?: number, scale?: number, vertical?: number}, seed?: integer, spread?: {aiming?: number, base?: number, max?: number, moving?: number, pattern?: [number[2]], perShot?: number, recovery?: number}}
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `name`: string
+- `path`: string
+- `summary`: string
+- `warnings`: [string]
+
+### `weapon.state`
+
+**Weapon State** · _read-only_, _idempotent_
+
+A wielder's weapon now (weapon, rounds loaded and magazine, reserve, reloading and its progress, charge, spread cone, recoil, cooldown, shots fired) and the weapon events (fired, hit with damage and region, impact, projectileLaunched, empty, reloadStarted, reloaded, chargeStarted, equipped). `after` continues from a previous call.
+
+Arguments:
+
+- `after?`: integer
+- `entity?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `limit?`: integer
+
+Result:
+
+- `events`: [{damage: number, distance: number, killed: boolean, kind: string, pellet: integer, point: number[3], region: string, rounds: integer, sequence: integer, shooter?: entity id, shot: integer, time: number, victim?: entity id, weapon: string}]
+- `last`: integer
+- `projectilesInFlight`: integer
+- `status?`: {charge: number, charging: boolean, cooldown: number, fireMode: "semi" \| "burst" \| "auto" \| "charge", loaded: integer, magazine: integer, name: string, recoil: number[2], reloadProgress: number, reloading: boolean, reserve: integer, shots: integer, spread: number, weapon: string}
 
 ## weather
 
