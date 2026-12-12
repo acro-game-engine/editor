@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 529 tools.
+named by its id (see README › Use the editor › AI control). 532 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -37,6 +37,7 @@ optional arguments.
 | `edit` | [`edit.batch`](#editbatch), [`edit.beginBatch`](#editbeginbatch), [`edit.endBatch`](#editendbatch), [`edit.redo`](#editredo), [`edit.undo`](#editundo) |
 | `encounter` | [`encounter.get`](#encounterget) |
 | `entity` | [`entity.create`](#entitycreate), [`entity.delete`](#entitydelete), [`entity.duplicate`](#entityduplicate), [`entity.find`](#entityfind), [`entity.get`](#entityget), [`entity.rename`](#entityrename), [`entity.reparent`](#entityreparent) |
+| `face` | [`face.set`](#faceset), [`face.shapes`](#faceshapes), [`face.visemes`](#facevisemes) |
 | `factions` | [`factions.get`](#factionsget), [`factions.newTable`](#factionsnewtable) |
 | `file` | [`file.openInCodeEditor`](#fileopenincodeeditor), [`file.reveal`](#filereveal) |
 | `files` | [`files.list`](#fileslist), [`files.newScene`](#filesnewscene), [`files.open`](#filesopen) |
@@ -580,7 +581,7 @@ Arguments:
 
 - `addIK?`: [{aimAxis?: number[3], alignFeet?: boolean, bones?: [string], iterations?: integer, legs?: [[string]], lockFeet?: boolean, mask?: integer, maxAngle?: number, maxStep?: number, name?: string, pelvis?: string, plantHeight?: number, pole?: number[3], rayHeight?: number, target?: number[3], targetEntity?: string, tolerance?: number, type?: "twoBoneIK" \| "aim" \| "chainIK" \| "footPlacement", weight?: number, weightParameter?: string}]
 - `addLayers?`: [{blend?: "additive" \| "override", clip?: string, mask?: [string], name?: string, referenceTime?: number, speed?: number, weight?: number}]
-- `addStates?`: [{blend?: object, clip?: string, loops?: boolean, machine?: object, name?: string, position?: number[2], speed?: number, speedParameter?: string}]
+- `addStates?`: [{blend?: object, clip?: string, expression?: string, loops?: boolean, machine?: object, name?: string, position?: number[2], speed?: number, speedParameter?: string}]
 - `addTransitions?`: [{canTransitionToSelf?: boolean, conditions?: [object], duration?: number, exitTime?: number, from?: string, to?: string}]
 - `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `initialState?`: string
@@ -2680,7 +2681,7 @@ Changes part of a .dialogue file in one undoable step, in this order: speakers, 
 
 Arguments:
 
-- `addNodes?`: [{args?: object, changes?: [object], choices?: [object], comment?: string, condition?: string, else?: string, event?: string, id?: string, key?: string, next?: string, position?: [number], speaker?: string, text?: string, type?: "line" \| "choice" \| "condition" \| "set" \| "event" \| "end"}]
+- `addNodes?`: [{args?: object, audio?: string, changes?: [object], choices?: [object], comment?: string, condition?: string, else?: string, event?: string, id?: string, key?: string, next?: string, position?: [number], speaker?: string, text?: string, type?: "line" \| "choice" \| "condition" \| "set" \| "event" \| "end"}]
 - `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `connect?`: [{branch?: string, choice?: integer, from: string, text?: string, to: string}]
 - `generateKeys?`: string
@@ -2997,6 +2998,72 @@ Arguments:
 - `entities`: [entity id]
 - `index?`: integer
 - `parent?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+
+## face
+
+### `face.set`
+
+**Set Face** · _undoable_
+
+Sets a scene character's Face in one undo step (adding one if it has none): `expression` (a preset: neutral, smile, happy, frown, sad, angry, surprised, blink, wink, browsUp, browsDown, jawOpen, pout, or one of its `expressions`), `intensity`, `blendTime`, a held `viseme`, its dialogue `speaker` id, `autoBlink`, `lipSync`, custom `expressions` and a `shapeMap` for blend shapes with other names. Reports the shapes no mesh under it has. Faces show in play mode (and in the Character Builder preview). Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `autoBlink?`: boolean
+- `blendTime?`: number
+- `entity`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `expression?`: string
+- `expressions?`: object
+- `intensity?`: number
+- `lipSync?`: boolean
+- `shapeMap?`: object
+- `speaker?`: string
+- `viseme?`: string
+
+Result:
+
+- `face`: {autoBlink?: boolean, blendTime?: number, expression?: string, expressions?: object, intensity?: number, lipSync?: boolean, lipSyncStrength?: number, shapeMap?: object, speaker?: string, viseme?: string}
+- `meshes`: integer
+- `unmatched`: [string]
+
+### `face.shapes`
+
+**List Blend Shapes** · _read-only_, _idempotent_
+
+Lists the blend shapes (morph targets) of a model or .character asset's meshes, or of a scene entity and its children: each target's name, default weight and vertex count, the standard face shapes (ARKit names: eyeBlinkLeft, jawOpen, mouthSmileLeft...) and visemes the face system matches to them, and the standard shapes no mesh has. A Face's shapeMap maps names that don't match.
+
+Arguments:
+
+- `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
+- `entity?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `path?`: string
+
+Result:
+
+- `expressions`: [string]
+- `meshes`: [{mesh: string, standard: object, targets: [object], vertices: integer, visemes: object}]
+- `missing`: [string]
+- `visemeNames`: [string]
+
+### `face.visemes`
+
+**Preview Visemes** · _read-only_, _idempotent_
+
+Draws the lip-sync track of a dialogue line as one PNG: a row per viseme (sil, PP, FF, TH, DD, kk, CH, SS, nn, RR, aa, E, I, O, U) over time, shaded by weight, with the text's letters along the top. From a sound file asset (`audio`: loudness and band energies, 30 windows a second) or from `text` (letters and digraphs at about 13 a second, or spread over `duration`). Deterministic; returns the keys too.
+
+Arguments:
+
+- `audio?`: string
+- `duration?`: number
+- `text?`: string
+- `width?`: integer
+
+Result:
+
+- `duration`: number
+- `image`: {data?: string, height: integer, mimeType: string, width: integer}
+- `keys`: [{time: number, viseme: string}]
+- `source`: string
 
 ## factions
 
