@@ -47,6 +47,19 @@ import Testing
         return (session, root)
     }
 
+    @Test func scheduler7ASystemsToolShowsLevelsAndAccess() throws {
+        let (session, _) = try makeSession()
+        session.world.addBuiltinAnimationSystems()
+        let result = try session.commands.run(ProfilerSystemsCommand.self)
+        let update = try #require(result.stages.first { $0.stage == "update" })
+        let spin = try #require(update.levels.joined().first { $0.name == "builtin.spin" })
+        #expect(spin.writes == ["Transform"] && spin.reads == ["Spin"])
+        #expect(update.levels.joined().first { $0.name == "builtin.fieldAnimator" }?.writes == nil)
+        // Light flicker and the clock don't conflict: one level.
+        #expect(update.levels.contains { level in Set(level.map(\.name)) == ["builtin.lightFlicker", "timeOfDay"] })
+        #expect(result.declared >= 3 && result.systems > result.declared && result.parallel)
+    }
+
     @Test func headlessTheProfilerIsUnavailable() throws {
         let (session, _) = try makeSession()
         #expect(!session.commands.isAvailable(ProfilerCaptureCommand.id))

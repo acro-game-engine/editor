@@ -4,13 +4,14 @@ import Foundation
 // The GPU profiler and memory budget commands (`profiler.*`, `memory.*`): per-pass GPU times
 // from the engine's recorder (`Engine.gpuProfiler`, GPUProfile.swift), captures kept by name
 // and saved to the project's Library/Profiles so a later editor run can compare against them,
-// and memory reports checked against the project's budgets (MemoryBudgets.swift).
+// memory reports checked against the project's budgets (MemoryBudgets.swift), and the staged
+// system scheduler's levels (`profiler.systems`, Roadmap 7A).
 
 @MainActor
 public enum EditorProfilerCommands {
     public static let all: [any EditorCommand.Type] = [
         ProfilerCaptureCommand.self, ProfilerTopCommand.self, ProfilerCompareCommand.self, ProfilerListCommand.self,
-        MemoryGetCommand.self, MemoryCheckCommand.self, MemorySetBudgetCommand.self,
+        ProfilerSystemsCommand.self, MemoryGetCommand.self, MemoryCheckCommand.self, MemorySetBudgetCommand.self,
     ]
 
     /// Where captures are saved: `<project>/Library/Profiles`.
@@ -250,6 +251,56 @@ public enum ProfilerListCommand: EditorCommand {
             }
         }
         return names
+    }
+}
+
+// MARK: - Systems
+
+/// One system in `profiler.systems`: its name and what it declared it reads and writes.
+public struct ProfilerSystemLine: Codable, Equatable, Sendable {
+    public var name: String
+    /// Nil: undeclared (runs alone, in order).
+    public var reads: [String]?
+    public var writes: [String]?
+}
+
+/// One stage's levels in `profiler.systems`: a level's systems run in parallel, levels in order.
+public struct ProfilerStageLine: Codable, Equatable, Sendable {
+    public var stage: String
+    public var levels: [[ProfilerSystemLine]]
+}
+
+public enum ProfilerSystemsCommand: EditorCommand {
+    public struct Result: Codable, Equatable, Sendable {
+        public var stages: [ProfilerStageLine]
+        /// Systems that declared their access, of all systems.
+        public var declared: Int
+        public var systems: Int
+        /// Threads the world's job system runs systems on.
+        public var threads: Int
+        public var parallel: Bool
+    }
+
+    public static let id: CommandID = "profiler.systems"
+    public static let title = "Show System Schedule"
+    public static let doc = "The staged scheduler's plan for the open world (the play world while playing): each stage's levels in run order, each level's systems (run in parallel when a level has several), and what each declared it reads and writes (null: undeclared, so it runs alone in registration order). Per-system times are in the CPU profiler and server.profile."
+    public static let isReadOnly = true
+    public static let isIdempotent = true
+    public static func unavailableReason(in session: EditorSession) -> String? { nil }
+    public static func run(_ arguments: NoArguments, in session: EditorSession) throws -> Result {
+        let world = session.world
+        var declared = 0, total = 0
+        let stages = SystemStage.allCases.map { stage in
+            ProfilerStageLine(stage: "\(stage)", levels: world.systemLevels(in: stage).map { level in
+                level.map { name in
+                    total += 1
+                    guard let access = world.systemAccess(named: name) else { return ProfilerSystemLine(name: name) }
+                    declared += 1
+                    return ProfilerSystemLine(name: name, reads: access.reads.map(\.description).sorted(), writes: access.writes.map(\.description).sorted())
+                }
+            })
+        }
+        return Result(stages: stages, declared: declared, systems: total, threads: world.jobs.threadCount, parallel: world.parallelSystems)
     }
 }
 
