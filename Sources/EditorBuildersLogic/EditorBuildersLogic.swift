@@ -2,10 +2,10 @@ import EditorCore
 import Engine
 import Foundation
 
-/// The builder tabs of this module: the Visual Script, Behavior Tree, Dialogue, Ability and Strings tabs (see EditorCore/EditorBuilders.swift).
+/// The builder tabs of this module: the Visual Script, Behavior Tree, Dialogue, Ability, Weapon and Strings tabs (see EditorCore/EditorBuilders.swift).
 @MainActor
 package enum EditorBuildersLogic {
-    package static var modules: [EditorBuilderModule] { [visualScript, behaviorTree, dialogue, ability, strings] }
+    package static var modules: [EditorBuilderModule] { [visualScript, behaviorTree, dialogue, ability, weapon, strings] }
 
     static let visualScriptAsset = EditorBuilderAsset(isFile: { $0.isVisualScriptFile($1) }, newTitle: "New Visual Script", newCommand: VScriptNewCommand.id,
                                              create: { $0.run(VScriptNewCommand.self, .init(folder: $1))?.asset },
@@ -170,6 +170,38 @@ package enum EditorBuildersLogic {
             })
         }
     }
+    static let weaponAsset = EditorBuilderAsset(isFile: { $0.isWeaponFile($1) }, newTitle: "New Weapon", newCommand: WeaponNewCommand.id,
+                                                create: { $0.run(WeaponNewCommand.self, .init(folder: $1))?.asset },
+                                                open: { $0.run(WeaponOpenCommand.self, .init(asset: AssetReference($1))) })
+
+    static var weapon: EditorBuilderModule {
+        EditorBuilderModule(panelID: EditorLayout.weaponBuilder, title: "Weapon", minSize: Vec2(420, 240), commands: EditorWeaponCommands.all,
+                            asset: weaponAsset, inspector: { context in
+            let session = context.session, id = context.asset
+            guard session.isWeaponFile(id) else { return nil }
+            let open = Button("Open in Weapon Builder", role: .primary, name: "openWeaponBuilder") { [unowned session] in
+                session.run(WeaponOpenCommand.self, .init(asset: AssetReference(id)))
+            }
+            open.command = WeaponOpenCommand.id.rawValue
+            open.tooltip = "Edit this file in the Weapon tab (or double-click it in the Assets panel)"
+            let text: String
+            if let weapon = session.assets?.weaponContents(of: id) {
+                text = "\(weapon.displayName): \(weapon.summaryLine). A Weapon component fires it (its weapon path, or an equipped item whose weapon column names it)."
+            } else {
+                text = "This file doesn't import (see the Console)."
+            }
+            return [HStack(spacing: 6, [open, Spacer()]), context.note(text)]
+        }) { app in
+            let workspace = WeaponWorkspace(session: app.session)
+            return EditorBuilderTab(workspace: workspace, view: workspace.view, update: { [unowned workspace] _, _ in workspace.update() },
+                                    connect: { [unowned app, unowned workspace] in
+                app.session.onOpenWeapon = { [unowned app, unowned workspace] id in
+                    guard workspace.open(id) else { return }
+                    app.showBuilderPanel(EditorLayout.weaponBuilder)
+                }
+            })
+        }
+    }
 }
 
 extension EditorApp {
@@ -181,6 +213,8 @@ extension EditorApp {
     public var dialogueWorkspace: DialogueWorkspace! { builderWorkspace(DialogueWorkspace.self) }
     /// The Ability tab (AbilityWorkspace.swift).
     public var abilityWorkspace: AbilityWorkspace! { builderWorkspace(AbilityWorkspace.self) }
+    /// The Weapon tab (WeaponWorkspace.swift).
+    public var weaponWorkspace: WeaponWorkspace! { builderWorkspace(WeaponWorkspace.self) }
     /// The Strings tab (StringsWorkspace.swift).
     public var stringsWorkspace: StringsWorkspace! { builderWorkspace(StringsWorkspace.self) }
 }
@@ -201,4 +235,8 @@ extension AssetBrowserModel {
     /// Creates an ability in the current folder (`ability.new`) and selects it.
     @discardableResult
     public func newAbility() -> AssetID? { newBuilderAsset(EditorBuildersLogic.abilityAsset) }
+
+    /// Creates a weapon in the current folder (`weapon.new`) and selects it.
+    @discardableResult
+    public func newWeapon() -> AssetID? { newBuilderAsset(EditorBuildersLogic.weaponAsset) }
 }
