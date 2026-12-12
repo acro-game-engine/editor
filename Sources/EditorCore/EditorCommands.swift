@@ -367,10 +367,12 @@ public enum ProjectNewCommand: EditorCommand {
         public var name: String?
         /// The folder to create the project in (with `name`); default: the last one used, else ~/Games.
         public var location: String?
-        /// What it starts with: `empty`, `starter` (the starter scene in Scenes/Main.scene) or
-        /// `game` (a copy of Projects/SampleGame with its game code). With a template its scene
-        /// is opened in place of the open one; without (the default), only the folders are made
-        /// and the scene stays.
+        /// What it starts with: `empty`, `starter` (the starter scene in Scenes/Main.scene),
+        /// `game` (a copy of Projects/SampleGame with its game code), `action` (a third-person
+        /// action game: Projects/ActionTemplate) or `platformer` (a 2D platformer:
+        /// Projects/PlatformerTemplate), the last three from the samples repository with their
+        /// game code and playtests. With a template its scene is opened in place of the open one;
+        /// without (the default), only the folders are made and the scene stays.
         public var template: ProjectTemplate?
         public init(path: String? = nil, name: String? = nil, location: String? = nil, template: ProjectTemplate? = nil) {
             self.path = path
@@ -382,7 +384,7 @@ public enum ProjectNewCommand: EditorCommand {
 
     public static let id: CommandID = "project.new"
     public static let title = "New Project"
-    public static let doc = "Creates a project (Project.json, Assets/, Library/) at `path`, or in `location` as a folder called `name`, and opens it (it goes to the top of project.recent.list and the launcher closes). With `template` (empty, starter, game) it is filled from the template and its scene opened. Paths outside the project folder (the editor's start folder without one) are refused for AI clients. Returns its root folder."
+    public static let doc = "Creates a project (Project.json, Assets/, Library/) at `path`, or in `location` as a folder called `name`, and opens it (it goes to the top of project.recent.list and the launcher closes). With `template` (empty, starter, game, action, platformer) it is filled from the template and its first scene opened; action and platformer are playable game templates (a third-person action arena, a 2D platformer level) with their Swift game code and agent playtests. Paths outside the project folder (the editor's start folder without one) are refused for AI clients. Returns its root folder."
     public static let isDestructive = true
     public static let confirmsOnlyWhen: String? = "when a `template` is given and the open scene has unsaved changes (the template's scene replaces it)"
     public static func needsConfirmation(_ arguments: Arguments, in session: EditorSession) -> Bool {

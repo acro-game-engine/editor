@@ -7212,7 +7212,7 @@ Arguments: none.
 
 **New Project** · _destructive_
 
-Creates a project (Project.json, Assets/, Library/) at `path`, or in `location` as a folder called `name`, and opens it (it goes to the top of project.recent.list and the launcher closes). With `template` (empty, starter, game) it is filled from the template and its scene opened. Paths outside the project folder (the editor's start folder without one) are refused for AI clients. Returns its root folder. Destructive only when a `template` is given and the open scene has unsaved changes (the template's scene replaces it): then pass confirm: true.
+Creates a project (Project.json, Assets/, Library/) at `path`, or in `location` as a folder called `name`, and opens it (it goes to the top of project.recent.list and the launcher closes). With `template` (empty, starter, game, action, platformer) it is filled from the template and its first scene opened; action and platformer are playable game templates (a third-person action arena, a 2D platformer level) with their Swift game code and agent playtests. Paths outside the project folder (the editor's start folder without one) are refused for AI clients. Returns its root folder. Destructive only when a `template` is given and the open scene has unsaved changes (the template's scene replaces it): then pass confirm: true.
 
 Arguments:
 
@@ -7220,7 +7220,7 @@ Arguments:
 - `location?`: string
 - `name?`: string
 - `path?`: string
-- `template?`: "empty" \| "starter" \| "game"
+- `template?`: "empty" \| "starter" \| "game" \| "action" \| "platformer"
 
 Result:
 

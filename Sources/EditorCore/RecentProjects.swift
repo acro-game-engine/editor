@@ -8,8 +8,10 @@ import Foundation
 // project's name and whether it has game code as they were when last opened, and the scene last
 // opened in it; whether its folder still exists is checked when the list is shown.
 //
-// New projects come from a `ProjectTemplate`: empty, the starter scene, or a copy of the samples
-// repository's Projects/SampleGame with its game code (`ProjectTemplate.sampleGameURL`).
+// New projects come from a `ProjectTemplate`: empty, the starter scene, a copy of the samples
+// repository's Projects/SampleGame with its game code (`ProjectTemplate.sampleGameURL`), or one of
+// the game templates there (Projects/ActionTemplate, Projects/PlatformerTemplate: Roadmap 9B),
+// copied with their game code into the new project's own package.
 
 /// One project in the recent list (`EditorPrefs.recentProjects`).
 public struct RecentProject: Codable, Equatable, Sendable {
@@ -264,12 +266,22 @@ public enum ProjectTemplate: String, CaseIterable, Codable, Sendable {
     /// its assets, its scene and its game code (the SampleGame target's sources, copied into the
     /// project's own package).
     case game
+    /// A third-person action game (the samples repository's Projects/ActionTemplate): a Character
+    /// Builder hero with a sword, a blaster, an ability, hair and a cape, behavior-tree enemies
+    /// that die into ragdolls, a camera rig, a HUD, a title screen and the pause menu.
+    case action
+    /// A 2D platformer (Projects/PlatformerTemplate): pixel sprites, a tile map level with one-way
+    /// platforms, a tuned jump (coyote time, buffering, variable height, apex gravity), coins, a
+    /// hazard, a checkpoint and a goal.
+    case platformer
 
     public var title: String {
         switch self {
         case .empty: "Empty"
         case .starter: "Starter Scene"
         case .game: "Game Module"
+        case .action: "3D Action Game"
+        case .platformer: "2D Platformer"
         }
     }
 
@@ -279,6 +291,8 @@ public enum ProjectTemplate: String, CaseIterable, Codable, Sendable {
         case .empty: "An empty project and an empty scene."
         case .starter: "A camera, a sun, a floor and a few shapes in Scenes/Main.scene."
         case .game: "A copy of the SampleGame project with its game code (Swift) as the project's own package."
+        case .action: "A third-person arena: a hero with sword, blaster and ability fighting AI enemies, with a HUD and menus."
+        case .platformer: "A side-scrolling level: sprites, a tile map, tuned jumping, coins, spikes, a checkpoint and a goal."
         }
     }
 
@@ -287,11 +301,30 @@ public enum ProjectTemplate: String, CaseIterable, Codable, Sendable {
         case .empty: "file"
         case .starter: "box"
         case .game: "gamepad-2"
+        case .action: "person-standing"
+        case .platformer: "layout-grid"
         }
     }
 
     /// The scene a project made from this template opens with (relative to `Assets/`).
     public static let mainScene = "Scenes/Main.scene"
+
+    /// The samples repository's project folder this template copies (nil: built here).
+    public var samplesProject: String? {
+        switch self {
+        case .empty, .starter: nil
+        case .game: "SampleGame"
+        case .action: "ActionTemplate"
+        case .platformer: "PlatformerTemplate"
+        }
+    }
+
+    /// The folder of the samples repository's project this template copies, or nil (see
+    /// `projectURL(named:)`).
+    public func samplesProjectURL(environment: [String: String] = ProcessInfo.processInfo.environment) -> URL? {
+        guard let name = samplesProject else { return nil }
+        return self == .game ? Self.sampleGameURL(environment: environment) : Self.projectURL(named: name, environment: environment)
+    }
 
     /// The samples repository's Projects/SampleGame: found at or above the working directory or
     /// the editor executable, or in a `samples` folder beside one of those folders (a checkout of
@@ -302,11 +335,22 @@ public enum ProjectTemplate: String, CaseIterable, Codable, Sendable {
             let url = URL(fileURLWithPath: path).standardizedFileURL
             return Project.exists(at: url) ? url : nil
         }
+        return projectURL(named: "SampleGame", environment: environment)
+    }
+
+    /// The samples repository's Projects/`name`: under `EDITOR_SAMPLES` (the repository's folder)
+    /// when that is set, else found at or above the working directory or the editor executable,
+    /// or in a `samples` folder beside one of those folders. Nil when it can't be found.
+    public static func projectURL(named name: String, environment: [String: String] = ProcessInfo.processInfo.environment) -> URL? {
+        if let path = environment["EDITOR_SAMPLES"], !path.isEmpty {
+            let url = URL(fileURLWithPath: path).appendingPathComponent("Projects/\(name)", isDirectory: true).standardizedFileURL
+            return Project.exists(at: url) ? url : nil
+        }
         let starts = [URL(fileURLWithPath: FileManager.default.currentDirectoryPath)] + ProjectScaffold.processStarts()
         for start in starts {
             var folder = start.standardizedFileURL
             for _ in 0..<8 {
-                for path in ["Projects/SampleGame", "samples/Projects/SampleGame"] {
+                for path in ["Projects/\(name)", "samples/Projects/\(name)"] {
                     let candidate = folder.appendingPathComponent(path, isDirectory: true)
                     if Project.exists(at: candidate) { return candidate }
                 }
@@ -319,9 +363,9 @@ public enum ProjectTemplate: String, CaseIterable, Codable, Sendable {
 
     /// Why this template can't be used now, or nil.
     public var unavailableReason: String? {
-        self == .game && Self.sampleGameURL() == nil
-            ? "the Game Module template copies Projects/SampleGame from the samples repository (github.com/acro-game-engine/samples), which isn't beside or above the working directory or the editor (set EDITOR_SAMPLE_PROJECT)"
-            : nil
+        guard let name = samplesProject, samplesProjectURL() == nil else { return nil }
+        let variable = self == .game ? "EDITOR_SAMPLE_PROJECT or EDITOR_SAMPLES" : "EDITOR_SAMPLES"
+        return "the \(title) template copies Projects/\(name) from the samples repository (github.com/acro-game-engine/samples), which isn't beside or above the working directory or the editor (set \(variable))"
     }
 
     /// Makes the project at `url` (a new folder, or an existing one without a project) named
@@ -347,11 +391,14 @@ public enum ProjectTemplate: String, CaseIterable, Codable, Sendable {
             try project.saveSettings()
             let scaffold = try ProjectScaffold.write(into: &project, engine: engine)
             return (project, scene, scaffold)
-        case .game:
-            guard let sample = Self.sampleGameURL() else { throw CommandError.failed(unavailableReason ?? "no sample project") }
+        case .game, .action, .platformer:
+            guard let sample = samplesProjectURL() else { throw CommandError.failed(unavailableReason ?? "no sample project") }
             if Project.exists(at: root) { throw AssetError.projectExists(root.path) }
             let sampleProject = try Project.open(at: sample)
-            try Self.copyContents(of: sample, to: root, skipping: [Project.libraryFolder, "Build", ".DS_Store"])
+            // A template's own package (Package.swift, Sources/) is replaced by the new project's,
+            // with the template's sources copied in under the new target's name.
+            try Self.copyContents(of: sample, to: root, skipping: [Project.libraryFolder, "Build", ".DS_Store", ".build", ".swiftpm",
+                                                                    "Package.swift", "Package.resolved", "Sources"])
             var project = try Project.open(at: root)
             project.settings.name = name ?? root.lastPathComponent
             project.settings.game = nil
@@ -372,7 +419,9 @@ public enum ProjectTemplate: String, CaseIterable, Codable, Sendable {
                 project.settings.game = game
                 try project.saveSettings()
             }
-            let scene = project.url(forAssetPath: Self.mainScene)
+            // The first scene the game builds (a template's title screen), else Scenes/Main.scene.
+            let first = project.settings.build?.scenes?.first ?? Self.mainScene
+            let scene = project.url(forAssetPath: first)
             return (project, FileManager.default.fileExists(atPath: scene.path) ? scene : nil, scaffold)
         }
     }

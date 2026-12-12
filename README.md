@@ -14,7 +14,7 @@ The editor is a Swift package that depends on the engine. Check the engine out b
 ```sh
 git clone https://github.com/acro-game-engine/engine
 git clone https://github.com/acro-game-engine/editor
-git clone https://github.com/acro-game-engine/samples   # optional: SampleGame and the Game Module template
+git clone https://github.com/acro-game-engine/samples   # optional: the Game Module, 3D Action Game and 2D Platformer templates
 cd editor
 swift run -c release Editor
 ```
@@ -29,6 +29,8 @@ swift run -c release Editor --project path/to/project
 swift run -c release Editor --project ../samples/Projects/SampleGame
 swift run -c release Editor --help
 ```
+
+**New projects** (the launcher's New Project, `project.new {template}`) start from a template: Empty, Starter Scene, Game Module (a copy of the samples' SampleGame), 3D Action Game or 2D Platformer. The last two are playable games from the samples repository (`Projects/ActionTemplate`, `Projects/PlatformerTemplate`): a third-person arena with a Character Builder hero (sword, blaster, ability, hair and a cape), behavior-tree enemies that die into ragdolls, a camera rig, a HUD, a title screen and the pause menu; and a side-scrolling level with pixel sprites, a tile map with one-way platforms, a tuned jump, coins, spikes, a checkpoint and a goal. Their game code is copied into the new project's own package, and their agent playtests come along (`Playtests/`, `playtest.run`). The samples checkout is found beside the editor's (`../samples`) or at `EDITOR_SAMPLES`.
 
 A project's `"game"` setting (`Project.json`) names its game code, a SwiftPM target the editor builds and loads as a game module, and rebuilds and reloads when its sources are saved. New projects get a Swift package of their own that depends on the engine the editor was built against. `--game <target> [--game-package <folder>]` loads another target instead.
 

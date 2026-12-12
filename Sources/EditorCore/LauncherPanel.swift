@@ -362,7 +362,14 @@ final class LauncherView {
             return (template, button)
         }
         self.templateButtons = templateButtons
-        let templates = HStack(spacing: 6, name: "templates", templateButtons.map(\.1))
+        // Two rows: the starting points, then the game templates (Roadmap 9B), so the row fits
+        // narrow windows.
+        let starts = templateButtons.filter { $0.0.samplesProject == nil || $0.0 == .game }.map(\.1)
+        let games = templateButtons.filter { $0.0.samplesProject != nil && $0.0 != .game }.map(\.1)
+        let templates = VStack(spacing: 6, name: "templates", [
+            HStack(spacing: 6, name: "templateStarts", starts),
+            HStack(spacing: 6, name: "templateGames", games),
+        ])
         templateSummary.wraps = true
         newError.wraps = true
         newError.color = theme.errorTextColor
