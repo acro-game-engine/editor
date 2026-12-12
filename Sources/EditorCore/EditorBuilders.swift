@@ -195,7 +195,7 @@ package enum EditorBuilderRegistry {
     /// frame updates.
     package static let panelOrder = [
         EditorLayout.meshBuilder, EditorLayout.vfxBuilder, EditorLayout.soundBuilder, EditorLayout.postFXBuilder,
-        EditorLayout.skyBuilder, EditorLayout.weatherBuilder, EditorLayout.dataTable, EditorLayout.visualScript, EditorLayout.terrainBuilder, EditorLayout.spriteBuilder,
+        EditorLayout.skyBuilder, EditorLayout.weatherBuilder, EditorLayout.waterBuilder, EditorLayout.dataTable, EditorLayout.visualScript, EditorLayout.terrainBuilder, EditorLayout.spriteBuilder,
         EditorLayout.tilemapBuilder, EditorLayout.gridMapBuilder, EditorLayout.pathBuilder, EditorLayout.behaviorTree,
         EditorLayout.uiBuilder, EditorLayout.dialogueBuilder, EditorLayout.timeline, EditorLayout.animationGraph,
         EditorLayout.characterBuilder, EditorLayout.materialBuilder, EditorLayout.groomBuilder, EditorLayout.musicBuilder,
@@ -293,7 +293,7 @@ extension EditorApp {
 /// The builder tabs still in EditorCore.
 @MainActor
 enum EditorCoreBuilders {
-    static var modules: [EditorBuilderModule] { [sound, postFX, sky, weather, dataTable] }
+    static var modules: [EditorBuilderModule] { [sound, postFX, sky, weather, water, dataTable] }
 
     static var weather: EditorBuilderModule {
         EditorBuilderModule(panelID: EditorLayout.weatherBuilder, title: "Weather", passesPointerThrough: true, commands: EditorWeatherCommands.all,
@@ -317,6 +317,32 @@ enum EditorCoreBuilders {
                     guard workspace.open(id) else { return }
                     if let type { workspace.show(type: type) }
                     app.showBuilderPanel(EditorLayout.weatherBuilder)
+                }
+            }
+        }
+    }
+
+    static var water: EditorBuilderModule {
+        EditorBuilderModule(panelID: EditorLayout.waterBuilder, title: "Water", passesPointerThrough: true, commands: EditorWaterCommands.all,
+                            asset: EditorBuilderAsset(isFile: { $0.isWaterFile($1) }, newTitle: "New Water", newCommand: WaterNewCommand.id,
+                                                      create: { $0.run(WaterNewCommand.self, .init(folder: $1))?.asset },
+                                                      open: { $0.run(WaterOpenCommand.self, .init(asset: AssetReference($1))) }),
+                            inspector: { context in
+            let session = context.session, id = context.asset
+            guard session.isWaterFile(id) else { return nil }
+            let open = Button("Open in Water Builder", role: .primary, name: "openWaterBuilder") { [unowned session] in
+                session.run(WaterOpenCommand.self, .init(asset: AssetReference(id)))
+            }
+            open.command = WaterOpenCommand.id.rawValue
+            open.tooltip = "Edit this water in the Water tab (or double-click it in the Assets panel)"
+            return [HStack(spacing: 6, [open, Spacer()]),
+                    context.note("Waves, color, reflections and foam of a water surface. Use it with water.place, water.lake, water.river or a WaterBody.")]
+        }) { app in
+            let workspace = WaterWorkspace(session: app.session)
+            return .viewport(workspace, app: app) { [unowned app, unowned workspace] in
+                app.session.onOpenWater = { [unowned app] id in
+                    guard workspace.open(id) else { return }
+                    app.showBuilderPanel(EditorLayout.waterBuilder)
                 }
             }
         }

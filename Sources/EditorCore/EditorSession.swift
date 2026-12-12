@@ -145,6 +145,9 @@ public final class EditorSession {
     /// The weather profile open in the Weather tab (`weather.open`), and how the app shows it (with a type to show, or nil).
     public var openWeather: AssetID?
     public var onOpenWeather: ((AssetID, String?) -> Void)?
+    /// The water profile open in the Water tab (`water.open`), and how the app shows it.
+    public var openWater: AssetID?
+    public var onOpenWater: ((AssetID) -> Void)?
     /// The data table open in the Data Table tab (`table.open`), and how the app shows it.
     public var openTable: AssetID?
     public var onOpenTable: ((AssetID) -> Void)?
@@ -816,6 +819,8 @@ public final class EditorSession {
             // Weather loops and thunder (ACRO_NEEDS 25), when the scene has weather.
             if world.count(of: WeatherVolume.self) > 0 { world.addWeatherAudio(audio) }
         }
+        // Water (Roadmap 5A): `.water` files for the renderer and buoyancy.
+        if world.count(of: WaterBody.self) > 0 { world.useWaterAssets { [weak self] in self?.assets } }
         if world.count(of: WeatherVolume.self) > 0 {
             world.useWeatherAssets { [weak self] in self?.assets }
             world.addCameraWeatherSystem()
