@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 528 tools.
+named by its id (see README › Use the editor › AI control). 529 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -75,7 +75,7 @@ optional arguments.
 | `playtest` | [`playtest.assert`](#playtestassert), [`playtest.result`](#playtestresult), [`playtest.run`](#playtestrun), [`playtest.save`](#playtestsave), [`playtest.start`](#playteststart), [`playtest.stop`](#playteststop) |
 | `postfx` | [`postfx.assign`](#postfxassign), [`postfx.edit`](#postfxedit), [`postfx.get`](#postfxget), [`postfx.new`](#postfxnew), [`postfx.open`](#postfxopen), [`postfx.set`](#postfxset) |
 | `prefab` | [`prefab.apply`](#prefabapply), [`prefab.create`](#prefabcreate), [`prefab.createVariant`](#prefabcreatevariant), [`prefab.overrides`](#prefaboverrides), [`prefab.revert`](#prefabrevert), [`prefab.unpack`](#prefabunpack) |
-| `profiler` | [`profiler.capture`](#profilercapture), [`profiler.compare`](#profilercompare), [`profiler.list`](#profilerlist), [`profiler.top`](#profilertop) |
+| `profiler` | [`profiler.capture`](#profilercapture), [`profiler.compare`](#profilercompare), [`profiler.list`](#profilerlist), [`profiler.systems`](#profilersystems), [`profiler.top`](#profilertop) |
 | `project` | [`project.close`](#projectclose), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.recent.list`](#projectrecentlist), [`project.recent.locate`](#projectrecentlocate), [`project.recent.pin`](#projectrecentpin), [`project.recent.remove`](#projectrecentremove), [`project.recent.reveal`](#projectrecentreveal) |
 | `quest` | [`quest.edit`](#questedit), [`quest.examples`](#questexamples), [`quest.get`](#questget), [`quest.new`](#questnew), [`quest.open`](#questopen), [`quest.preview`](#questpreview), [`quest.set`](#questset), [`quest.state`](#queststate) |
 | `queue` | [`queue.join`](#queuejoin), [`queue.state`](#queuestate) |
@@ -6973,6 +6973,22 @@ Result:
 - `backend?`: string
 - `captures`: [string]
 - `recordedFrames`: integer
+
+### `profiler.systems`
+
+**Show System Schedule** · _read-only_, _idempotent_
+
+The staged scheduler's plan for the open world (the play world while playing): each stage's levels in run order, each level's systems (run in parallel when a level has several), and what each declared it reads and writes (null: undeclared, so it runs alone in registration order). Per-system times are in the CPU profiler and server.profile.
+
+Arguments: none.
+
+Result:
+
+- `declared`: integer
+- `parallel`: boolean
+- `stages`: [{levels: [[object]], stage: string}]
+- `systems`: integer
+- `threads`: integer
 
 ### `profiler.top`
 
