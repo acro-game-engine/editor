@@ -53,6 +53,8 @@ public final class UIBuilderWorkspace {
     private let title = Label("UI Builder", role: .heading, name: "uiBuilderTitle")
     private let sizePicker = Dropdown(options: UIBuilderWorkspace.previewPresets.map(\.name), name: "uiBuilderPreviewSize")
     private let interact = Checkbox("Interact", name: "uiBuilderInteract")
+    /// Previews the layout as players with the high-contrast setting see it (Roadmap 5C).
+    private let highContrast = Checkbox("High Contrast", name: "uiBuilderHighContrast")
     private let status = Label("", role: .caption, name: "uiBuilderStatus")
     private let tree = TreeView(roots: [], name: "uiBuilderTree")
     private let leftBar = VStack(spacing: 6, padding: EdgeInsets(top: 8, left: 10, bottom: 8, right: 10), name: "uiBuilderLeft")
@@ -133,12 +135,14 @@ public final class UIBuilderWorkspace {
         }
         interact.tooltip = "Click the preview's buttons to see their events instead of selecting widgets"
         interact.onChange = { [unowned self] _ in dirty = true }
+        highContrast.tooltip = "Preview with the player's high-contrast setting (the uiHighContrast value): the theme's high-contrast colors over this layout's sizes"
+        highContrast.onChange = { [unowned self] _ in dirty = true }
         status.style.shrink = 1
         let closeButton = Button("Close", name: "uiBuilderClose") { [unowned self] in self.close() }
         let playButton = Button("Play", name: "uiBuilderPlayTransitions") { [unowned self] in playTransitions() }
         playButton.tooltip = "Play the layout's hide transition, then its show transition, in the preview"
         let bar = HStack(spacing: 8, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "uiBuilderToolbar",
-                         [title, Spacer(), status, playButton, interact, sizePicker, closeButton])
+                         [title, Spacer(), status, playButton, interact, highContrast, sizePicker, closeButton])
 
         tree.allowsDragAndDrop = true
         tree.style.height = 260
@@ -376,6 +380,14 @@ public final class UIBuilderWorkspace {
     }
 
     var isInteractive: Bool { interact.isOn }
+    /// Whether the preview shows the high-contrast theme.
+    public var previewsHighContrast: Bool {
+        get { highContrast.isOn }
+        set {
+            highContrast.isOn = newValue
+            dirty = true
+        }
+    }
 
     /// Whether widget `id` can be dragged in the preview (it sits on the screen or in a panel and isn't filling it).
     func isDraggable(_ id: String) -> Bool {
@@ -424,6 +436,7 @@ public final class UIBuilderWorkspace {
         let preview = canvas.preview
         preview.load(shownBuild)
         preview.set(previewValues)
+        preview.set("uiHighContrast", .bool(highContrast.isOn))
         preview.images = { [weak self] path in
             guard let self else { return nil }
             // One object of an asset (a zone map's tile).

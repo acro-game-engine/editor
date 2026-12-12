@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 489 tools.
+named by its id (see README › Use the editor › AI control). 492 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -37,6 +37,8 @@ optional arguments.
 | `file` | [`file.openInCodeEditor`](#fileopenincodeeditor), [`file.reveal`](#filereveal) |
 | `files` | [`files.list`](#fileslist), [`files.newScene`](#filesnewscene), [`files.open`](#filesopen) |
 | `game` | [`game.build`](#gamebuild), [`game.buildServer`](#gamebuildserver), [`game.info`](#gameinfo), [`game.load`](#gameload), [`game.reload`](#gamereload), [`game.unload`](#gameunload) |
+| `gameMenu` | [`gameMenu.show`](#gamemenushow) |
+| `gameSettings` | [`gameSettings.get`](#gamesettingsget), [`gameSettings.set`](#gamesettingsset) |
 | `gridMap` | [`gridMap.edit`](#gridmapedit), [`gridMap.erase`](#gridmaperase), [`gridMap.fill`](#gridmapfill), [`gridMap.get`](#gridmapget), [`gridMap.new`](#gridmapnew), [`gridMap.open`](#gridmapopen), [`gridMap.paint`](#gridmappaint), [`gridMap.set`](#gridmapset) |
 | `groom` | [`groom.apply`](#groomapply), [`groom.edit`](#groomedit), [`groom.examples`](#groomexamples), [`groom.get`](#groomget), [`groom.new`](#groomnew), [`groom.open`](#groomopen), [`groom.presets`](#groompresets), [`groom.preview`](#groompreview), [`groom.set`](#groomset) |
 | `group` | [`group.state`](#groupstate) |
@@ -2735,6 +2737,61 @@ Unloads the game module: its systems stop, its components stay in the scene (and
 
 Arguments: none.
 
+## gameMenu
+
+### `gameMenu.show`
+
+**Show Game Menu**
+
+Opens one of the running game's menus (play mode), as the game or the player would: mainMenu, pauseMenu (game time stops), load / save (the save-slot screen), settings, graphicsSettings, audioSettings, accessibility, keybinds; or close (closes them all and resumes). The menus are the engine's presets (uiLayout.new {preset: "mainMenu"} and the others make editable copies) in the project's UI style. Returns what is open and the settings, as gameSettings.get. Look at them with view.screenshot {source: "game"}.
+
+Arguments:
+
+- `menu`: string
+
+Result:
+
+- `file`: string
+- `open`: [string]
+- `settings`: {brightness: number, captions: boolean, clickToMove: boolean, colorblind: "none" \| "protanopia" \| "deuteranopia" \| "tritanopia", colorblindStrength: number, effectsVolume: number, highContrast: boolean, invertY: boolean, masterVolume: number, mouseSensitivity: number, musicVolume: number, quality: integer, renderScale: number, speakerColors: boolean, subtitleBackground: number, subtitleDuration: number, subtitleSize: number, subtitles: boolean, uiScale: number, voiceVolume: number, vsync: boolean}
+- `subtitles`: [string]
+
+## gameSettings
+
+### `gameSettings.get`
+
+**Get Game Settings** · _read-only_, _idempotent_
+
+Reads the running game's player settings (play mode): uiScale, the four volumes, quality, renderScale, vsync, brightness, mouse sensitivity, invertY, clickToMove, subtitles, captions, subtitleSize, subtitleBackground, speakerColors, subtitleDuration, colorblind (none, protanopia, deuteranopia, tritanopia), colorblindStrength and highContrast; the file they are saved in; the menus and settings screens open; and the subtitle and caption lines on screen. Change them with gameSettings.set; the keymap's hold-or-toggle, timing and one-handed layout are input.bindings.set {scope: "player"}.
+
+Arguments: none.
+
+Result:
+
+- `file`: string
+- `open`: [string]
+- `settings`: {brightness: number, captions: boolean, clickToMove: boolean, colorblind: "none" \| "protanopia" \| "deuteranopia" \| "tritanopia", colorblindStrength: number, effectsVolume: number, highContrast: boolean, invertY: boolean, masterVolume: number, mouseSensitivity: number, musicVolume: number, quality: integer, renderScale: number, speakerColors: boolean, subtitleBackground: number, subtitleDuration: number, subtitleSize: number, subtitles: boolean, uiScale: number, voiceVolume: number, vsync: boolean}
+- `subtitles`: [string]
+
+### `gameSettings.set`
+
+**Set Game Settings**
+
+Changes the running game's player settings (play mode) as the settings screens would, and applies them at once: `settings` {name: value} with the names gameSettings.get returns (colorblind takes a mode name; numbers are clamped to the screens' ranges), `reset` back to the defaults first, `save` (default true) to the player's settings file. Subtitles and captions, subtitle size / background / speaker colors / duration, the colorblind filter and brightness, high contrast, the UI scale, volumes and the graphics options all take effect on the next frame. Returns the settings as gameSettings.get does.
+
+Arguments:
+
+- `reset?`: boolean
+- `save?`: boolean
+- `settings?`: object
+
+Result:
+
+- `file`: string
+- `open`: [string]
+- `settings`: {brightness: number, captions: boolean, clickToMove: boolean, colorblind: "none" \| "protanopia" \| "deuteranopia" \| "tritanopia", colorblindStrength: number, effectsVolume: number, highContrast: boolean, invertY: boolean, masterVolume: number, mouseSensitivity: number, musicVolume: number, quality: integer, renderScale: number, speakerColors: boolean, subtitleBackground: number, subtitleDuration: number, subtitleSize: number, subtitles: boolean, uiScale: number, voiceVolume: number, vsync: boolean}
+- `subtitles`: [string]
+
 ## gridMap
 
 ### `gridMap.edit`
@@ -3298,7 +3355,7 @@ Result:
 
 **Get Input Bindings** · _read-only_, _idempotent_
 
-Reads the keymap: contexts, categories, every action's four bindings with its HUD label, click-to-move, conflicts (an input bound twice in one context) and warnings (bindings a browser keeps, keyboard keys in gamepad slots). scope "player" reads the running game's map and the player's overrides. The project's keymap is a .input file (default Assets/Input/default.input; without one games use the built-in "mmo" map): `contexts` [{id, name, exclusive}] (gameplay, ui (menus, exclusive: only its actions fire while a menu is open), vehicle), `categories` [{id, name}], `actions` [{id, name, category, context, primary, secondary, gamepad, gamepadSecondary, keywords}] and `clickToMove`. A binding is text: modifiers (shift, ctrl, alt, cmd), chord parts and the trigger joined with "+": "key.w", "shift+key.num1", "ctrl+key.f", "mouse.left+mouse.right", "mouse.back", "shift+wheel.down", "pad.south", "pad.leftShoulder+pad.west", "axis.leftStickY+", "axis.rightTrigger+". Keys: a…z, num0…num9, f1…f12, space, enter, escape, tab, grave, minus, equal, numpad0…numpad9, home, end, pageUp, pageDown, up, down, left, right, leftShift…; mouse: left, right, middle, back, forward; pad: south, east, west, north, leftShoulder, rightShoulder, leftStickClick, rightStickClick, dpadUp/Down/Left/Right, start, back, guide. Action bar buttons are "actionBar<1-5>.slot<1-12>": the gameplay HUD labels and casts them from these bindings. Game code: world.gameUI?.keybinds.wasPressed("jump"); the keybind screen is uiLayout.new {preset: "keybinds"} (world.gameUI?.showKeybinds() in code), the settings screen {preset: "settings"}.
+Reads the keymap: contexts, categories, every action's four bindings with its HUD label, click-to-move, conflicts (an input bound twice in one context) and warnings (bindings a browser keeps, keyboard keys in gamepad slots). scope "player" reads the running game's map and the player's overrides. The project's keymap is a .input file (default Assets/Input/default.input; without one games use the built-in "mmo" map): `contexts` [{id, name, exclusive}] (gameplay, ui (menus, exclusive: only its actions fire while a menu is open), vehicle), `categories` [{id, name}], `actions` [{id, name, category, context, primary, secondary, gamepad, gamepadSecondary, keywords, pressMode}], `clickToMove`, `timing` and `layout`. An action with a `pressMode` (hold or toggle: moveForward, cameraRotate, cameraTurn in the mmo map) lets players choose between holding its input and pressing it once to turn it on and again to turn it off (Roadmap 5C); `timing` {holdTime, doubleTapTime, repeatDelay, repeatInterval, reactionScale} sets long-press, double-tap and repeat times and how much longer timed prompts wait (keybinds.wasHeld / wasDoubleTapped / wasRepeated); `layout` (standard, oneHandedLeft, oneHandedRight) moves every binding to one side of the keyboard or pad (half-QWERTY mirrors, Alt / Ctrl or LT / RT when the mirror is taken) for players who use one hand. A binding is text: modifiers (shift, ctrl, alt, cmd), chord parts and the trigger joined with "+": "key.w", "shift+key.num1", "ctrl+key.f", "mouse.left+mouse.right", "mouse.back", "shift+wheel.down", "pad.south", "pad.leftShoulder+pad.west", "axis.leftStickY+", "axis.rightTrigger+". Keys: a…z, num0…num9, f1…f12, space, enter, escape, tab, grave, minus, equal, numpad0…numpad9, home, end, pageUp, pageDown, up, down, left, right, leftShift…; mouse: left, right, middle, back, forward; pad: south, east, west, north, leftShoulder, rightShoulder, leftStickClick, rightStickClick, dpadUp/Down/Left/Right, start, back, guide. Action bar buttons are "actionBar<1-5>.slot<1-12>": the gameplay HUD labels and casts them from these bindings. Game code: world.gameUI?.keybinds.wasPressed("jump"); the keybind screen is uiLayout.new {preset: "keybinds"} (world.gameUI?.showKeybinds() in code), the settings screen {preset: "settings"}.
 
 Arguments:
 
@@ -3307,22 +3364,24 @@ Arguments:
 
 Result:
 
-- `actions`: [{category: string, context: string, gamepad?: string, gamepadSecondary?: string, id: string, label: string, longLabel: string, name: string, primary?: string, secondary?: string}]
+- `actions`: [{category: string, context: string, gamepad?: string, gamepadSecondary?: string, id: string, label: string, longLabel: string, name: string, pressMode?: "hold" \| "toggle", primary?: string, secondary?: string}]
 - `categories`: [{id: string, name: string}]
 - `changes`: [string]
 - `clickToMove`: boolean
 - `conflicts`: [string]
 - `contexts`: [{exclusive?: boolean, id: string, name?: string}]
-- `overrides?`: {bindings: object, clickToMove?: boolean}
+- `layout`: "standard" \| "oneHandedLeft" \| "oneHandedRight"
+- `overrides?`: {bindings?: object, clickToMove?: boolean, layout?: "standard" \| "oneHandedLeft" \| "oneHandedRight", pressModes?: object, timing?: {doubleTapTime?: number, holdTime?: number, reactionScale?: number, repeatDelay?: number, repeatInterval?: number}}
 - `path`: string
 - `scope`: string
+- `timing`: {doubleTapTime?: number, holdTime?: number, reactionScale?: number, repeatDelay?: number, repeatInterval?: number}
 - `warnings`: [string]
 
 ### `input.bindings.reset`
 
 **Reset Input Bindings**
 
-Resets the keymap. scope "project" (default) writes the .input file from `preset` (mmo: the World of Doug style map with about 60 actions; empty), or puts one `action` back to the preset's bindings. scope "player" drops the running game's player overrides (all, or one `action`), like the keybind screen's Reset All / Reset Action. The project's keymap is a .input file (default Assets/Input/default.input; without one games use the built-in "mmo" map): `contexts` [{id, name, exclusive}] (gameplay, ui (menus, exclusive: only its actions fire while a menu is open), vehicle), `categories` [{id, name}], `actions` [{id, name, category, context, primary, secondary, gamepad, gamepadSecondary, keywords}] and `clickToMove`. A binding is text: modifiers (shift, ctrl, alt, cmd), chord parts and the trigger joined with "+": "key.w", "shift+key.num1", "ctrl+key.f", "mouse.left+mouse.right", "mouse.back", "shift+wheel.down", "pad.south", "pad.leftShoulder+pad.west", "axis.leftStickY+", "axis.rightTrigger+". Keys: a…z, num0…num9, f1…f12, space, enter, escape, tab, grave, minus, equal, numpad0…numpad9, home, end, pageUp, pageDown, up, down, left, right, leftShift…; mouse: left, right, middle, back, forward; pad: south, east, west, north, leftShoulder, rightShoulder, leftStickClick, rightStickClick, dpadUp/Down/Left/Right, start, back, guide. Action bar buttons are "actionBar<1-5>.slot<1-12>": the gameplay HUD labels and casts them from these bindings. Game code: world.gameUI?.keybinds.wasPressed("jump"); the keybind screen is uiLayout.new {preset: "keybinds"} (world.gameUI?.showKeybinds() in code), the settings screen {preset: "settings"}.
+Resets the keymap. scope "project" (default) writes the .input file from `preset` (mmo: the World of Doug style map with about 60 actions; empty), or puts one `action` back to the preset's bindings. scope "player" drops the running game's player overrides (all, or one `action`), like the keybind screen's Reset All / Reset Action. The project's keymap is a .input file (default Assets/Input/default.input; without one games use the built-in "mmo" map): `contexts` [{id, name, exclusive}] (gameplay, ui (menus, exclusive: only its actions fire while a menu is open), vehicle), `categories` [{id, name}], `actions` [{id, name, category, context, primary, secondary, gamepad, gamepadSecondary, keywords, pressMode}], `clickToMove`, `timing` and `layout`. An action with a `pressMode` (hold or toggle: moveForward, cameraRotate, cameraTurn in the mmo map) lets players choose between holding its input and pressing it once to turn it on and again to turn it off (Roadmap 5C); `timing` {holdTime, doubleTapTime, repeatDelay, repeatInterval, reactionScale} sets long-press, double-tap and repeat times and how much longer timed prompts wait (keybinds.wasHeld / wasDoubleTapped / wasRepeated); `layout` (standard, oneHandedLeft, oneHandedRight) moves every binding to one side of the keyboard or pad (half-QWERTY mirrors, Alt / Ctrl or LT / RT when the mirror is taken) for players who use one hand. A binding is text: modifiers (shift, ctrl, alt, cmd), chord parts and the trigger joined with "+": "key.w", "shift+key.num1", "ctrl+key.f", "mouse.left+mouse.right", "mouse.back", "shift+wheel.down", "pad.south", "pad.leftShoulder+pad.west", "axis.leftStickY+", "axis.rightTrigger+". Keys: a…z, num0…num9, f1…f12, space, enter, escape, tab, grave, minus, equal, numpad0…numpad9, home, end, pageUp, pageDown, up, down, left, right, leftShift…; mouse: left, right, middle, back, forward; pad: south, east, west, north, leftShoulder, rightShoulder, leftStickClick, rightStickClick, dpadUp/Down/Left/Right, start, back, guide. Action bar buttons are "actionBar<1-5>.slot<1-12>": the gameplay HUD labels and casts them from these bindings. Game code: world.gameUI?.keybinds.wasPressed("jump"); the keybind screen is uiLayout.new {preset: "keybinds"} (world.gameUI?.showKeybinds() in code), the settings screen {preset: "settings"}.
 
 Arguments:
 
@@ -3333,45 +3392,52 @@ Arguments:
 
 Result:
 
-- `actions`: [{category: string, context: string, gamepad?: string, gamepadSecondary?: string, id: string, label: string, longLabel: string, name: string, primary?: string, secondary?: string}]
+- `actions`: [{category: string, context: string, gamepad?: string, gamepadSecondary?: string, id: string, label: string, longLabel: string, name: string, pressMode?: "hold" \| "toggle", primary?: string, secondary?: string}]
 - `categories`: [{id: string, name: string}]
 - `changes`: [string]
 - `clickToMove`: boolean
 - `conflicts`: [string]
 - `contexts`: [{exclusive?: boolean, id: string, name?: string}]
-- `overrides?`: {bindings: object, clickToMove?: boolean}
+- `layout`: "standard" \| "oneHandedLeft" \| "oneHandedRight"
+- `overrides?`: {bindings?: object, clickToMove?: boolean, layout?: "standard" \| "oneHandedLeft" \| "oneHandedRight", pressModes?: object, timing?: {doubleTapTime?: number, holdTime?: number, reactionScale?: number, repeatDelay?: number, repeatInterval?: number}}
 - `path`: string
 - `scope`: string
+- `timing`: {doubleTapTime?: number, holdTime?: number, reactionScale?: number, repeatDelay?: number, repeatInterval?: number}
 - `warnings`: [string]
 
 ### `input.bindings.set`
 
 **Set Input Bindings**
 
-Changes the keymap: `bindings` [{action, slot: primary|secondary|gamepad|gamepadSecondary, binding ("" unbinds)}] with `resolution` for inputs already bound in the same context (unbindOther, swap, keepBoth, cancel), `actions` to add or replace, `removeActions`, `categories`, `clickToMove`. scope "project" (default) writes the .input file (Input/default.input from the mmo map when the project has none) and a running game follows it; scope "player" changes the running game's map as the keybind screen would (saved as the player's overrides). Returns the map, the changes, conflicts and warnings. The project's keymap is a .input file (default Assets/Input/default.input; without one games use the built-in "mmo" map): `contexts` [{id, name, exclusive}] (gameplay, ui (menus, exclusive: only its actions fire while a menu is open), vehicle), `categories` [{id, name}], `actions` [{id, name, category, context, primary, secondary, gamepad, gamepadSecondary, keywords}] and `clickToMove`. A binding is text: modifiers (shift, ctrl, alt, cmd), chord parts and the trigger joined with "+": "key.w", "shift+key.num1", "ctrl+key.f", "mouse.left+mouse.right", "mouse.back", "shift+wheel.down", "pad.south", "pad.leftShoulder+pad.west", "axis.leftStickY+", "axis.rightTrigger+". Keys: a…z, num0…num9, f1…f12, space, enter, escape, tab, grave, minus, equal, numpad0…numpad9, home, end, pageUp, pageDown, up, down, left, right, leftShift…; mouse: left, right, middle, back, forward; pad: south, east, west, north, leftShoulder, rightShoulder, leftStickClick, rightStickClick, dpadUp/Down/Left/Right, start, back, guide. Action bar buttons are "actionBar<1-5>.slot<1-12>": the gameplay HUD labels and casts them from these bindings. Game code: world.gameUI?.keybinds.wasPressed("jump"); the keybind screen is uiLayout.new {preset: "keybinds"} (world.gameUI?.showKeybinds() in code), the settings screen {preset: "settings"}.
+Changes the keymap: `bindings` [{action, slot: primary|secondary|gamepad|gamepadSecondary, binding ("" unbinds)}] with `resolution` for inputs already bound in the same context (unbindOther, swap, keepBoth, cancel), `actions` to add or replace, `removeActions`, `categories`, `clickToMove`, `pressModes` {action: hold|toggle}, `timing` and `layout` (player scope). scope "project" (default) writes the .input file (Input/default.input from the mmo map when the project has none) and a running game follows it; scope "player" changes the running game's map as the keybind screen would (saved as the player's overrides). Returns the map, the changes, conflicts and warnings. The project's keymap is a .input file (default Assets/Input/default.input; without one games use the built-in "mmo" map): `contexts` [{id, name, exclusive}] (gameplay, ui (menus, exclusive: only its actions fire while a menu is open), vehicle), `categories` [{id, name}], `actions` [{id, name, category, context, primary, secondary, gamepad, gamepadSecondary, keywords, pressMode}], `clickToMove`, `timing` and `layout`. An action with a `pressMode` (hold or toggle: moveForward, cameraRotate, cameraTurn in the mmo map) lets players choose between holding its input and pressing it once to turn it on and again to turn it off (Roadmap 5C); `timing` {holdTime, doubleTapTime, repeatDelay, repeatInterval, reactionScale} sets long-press, double-tap and repeat times and how much longer timed prompts wait (keybinds.wasHeld / wasDoubleTapped / wasRepeated); `layout` (standard, oneHandedLeft, oneHandedRight) moves every binding to one side of the keyboard or pad (half-QWERTY mirrors, Alt / Ctrl or LT / RT when the mirror is taken) for players who use one hand. A binding is text: modifiers (shift, ctrl, alt, cmd), chord parts and the trigger joined with "+": "key.w", "shift+key.num1", "ctrl+key.f", "mouse.left+mouse.right", "mouse.back", "shift+wheel.down", "pad.south", "pad.leftShoulder+pad.west", "axis.leftStickY+", "axis.rightTrigger+". Keys: a…z, num0…num9, f1…f12, space, enter, escape, tab, grave, minus, equal, numpad0…numpad9, home, end, pageUp, pageDown, up, down, left, right, leftShift…; mouse: left, right, middle, back, forward; pad: south, east, west, north, leftShoulder, rightShoulder, leftStickClick, rightStickClick, dpadUp/Down/Left/Right, start, back, guide. Action bar buttons are "actionBar<1-5>.slot<1-12>": the gameplay HUD labels and casts them from these bindings. Game code: world.gameUI?.keybinds.wasPressed("jump"); the keybind screen is uiLayout.new {preset: "keybinds"} (world.gameUI?.showKeybinds() in code), the settings screen {preset: "settings"}.
 
 Arguments:
 
-- `actions?`: [{category?: string, context?: string, gamepad?: string, gamepadSecondary?: string, id: string, keywords?: string, name?: string, primary?: string, secondary?: string}]
+- `actions?`: [{category?: string, context?: string, gamepad?: string, gamepadSecondary?: string, id: string, keywords?: string, name?: string, pressMode?: "hold" \| "toggle", primary?: string, secondary?: string}]
 - `bindings?`: [{action: string, binding?: string, slot?: "primary" \| "secondary" \| "gamepad" \| "gamepadSecondary"}]
 - `categories?`: [{id: string, name: string}]
 - `clickToMove?`: boolean
+- `layout?`: "standard" \| "oneHandedLeft" \| "oneHandedRight"
 - `path?`: string
+- `pressModes?`: object
 - `removeActions?`: [string]
 - `resolution?`: "unbindOther" \| "swap" \| "keepBoth" \| "cancel"
 - `scope?`: string
+- `timing?`: {doubleTapTime?: number, holdTime?: number, reactionScale?: number, repeatDelay?: number, repeatInterval?: number}
 
 Result:
 
-- `actions`: [{category: string, context: string, gamepad?: string, gamepadSecondary?: string, id: string, label: string, longLabel: string, name: string, primary?: string, secondary?: string}]
+- `actions`: [{category: string, context: string, gamepad?: string, gamepadSecondary?: string, id: string, label: string, longLabel: string, name: string, pressMode?: "hold" \| "toggle", primary?: string, secondary?: string}]
 - `categories`: [{id: string, name: string}]
 - `changes`: [string]
 - `clickToMove`: boolean
 - `conflicts`: [string]
 - `contexts`: [{exclusive?: boolean, id: string, name?: string}]
-- `overrides?`: {bindings: object, clickToMove?: boolean}
+- `layout`: "standard" \| "oneHandedLeft" \| "oneHandedRight"
+- `overrides?`: {bindings?: object, clickToMove?: boolean, layout?: "standard" \| "oneHandedLeft" \| "oneHandedRight", pressModes?: object, timing?: {doubleTapTime?: number, holdTime?: number, reactionScale?: number, repeatDelay?: number, repeatInterval?: number}}
 - `path`: string
 - `scope`: string
+- `timing`: {doubleTapTime?: number, holdTime?: number, reactionScale?: number, repeatDelay?: number, repeatInterval?: number}
 - `warnings`: [string]
 
 ### `input.clear`
@@ -6122,7 +6188,7 @@ Result:
 
 - `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
 - `path`: string
-- `settings`: {adaptationSpeed?: number, aperture?: number, autoExposure?: boolean, autoExposureMax?: number, autoExposureMin?: number, bloom?: boolean, bloomIntensity?: number, chromaticAberration?: number, contrast?: number, depthOfField?: boolean, exposure?: number, filmGrain?: number, focalLength?: number, focusDistance?: number, focusRange?: number, focusTarget?: string, gain?: number[3], gamma?: number[3], lift?: number[3], lut?: string, lutIntensity?: number, maxBlur?: number, saturation?: number, tonemapper?: "none" \| "reinhard" \| "neutral" \| "aces", vignette?: number, vignetteSoftness?: number}
+- `settings`: {adaptationSpeed?: number, aperture?: number, autoExposure?: boolean, autoExposureMax?: number, autoExposureMin?: number, bloom?: boolean, bloomIntensity?: number, chromaticAberration?: number, colorblind?: "none" \| "protanopia" \| "deuteranopia" \| "tritanopia", colorblindSimulate?: boolean, colorblindStrength?: number, contrast?: number, depthOfField?: boolean, exposure?: number, filmGrain?: number, focalLength?: number, focusDistance?: number, focusRange?: number, focusTarget?: string, gain?: number[3], gamma?: number[3], lift?: number[3], lut?: string, lutIntensity?: number, maxBlur?: number, saturation?: number, tonemapper?: "none" \| "reinhard" \| "neutral" \| "aces", vignette?: number, vignetteSoftness?: number}
 - `warnings`: [string]
 
 ### `postfx.get`
@@ -6140,7 +6206,7 @@ Result:
 
 - `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
 - `path`: string
-- `settings`: {adaptationSpeed?: number, aperture?: number, autoExposure?: boolean, autoExposureMax?: number, autoExposureMin?: number, bloom?: boolean, bloomIntensity?: number, chromaticAberration?: number, contrast?: number, depthOfField?: boolean, exposure?: number, filmGrain?: number, focalLength?: number, focusDistance?: number, focusRange?: number, focusTarget?: string, gain?: number[3], gamma?: number[3], lift?: number[3], lut?: string, lutIntensity?: number, maxBlur?: number, saturation?: number, tonemapper?: "none" \| "reinhard" \| "neutral" \| "aces", vignette?: number, vignetteSoftness?: number}
+- `settings`: {adaptationSpeed?: number, aperture?: number, autoExposure?: boolean, autoExposureMax?: number, autoExposureMin?: number, bloom?: boolean, bloomIntensity?: number, chromaticAberration?: number, colorblind?: "none" \| "protanopia" \| "deuteranopia" \| "tritanopia", colorblindSimulate?: boolean, colorblindStrength?: number, contrast?: number, depthOfField?: boolean, exposure?: number, filmGrain?: number, focalLength?: number, focusDistance?: number, focusRange?: number, focusTarget?: string, gain?: number[3], gamma?: number[3], lift?: number[3], lut?: string, lutIntensity?: number, maxBlur?: number, saturation?: number, tonemapper?: "none" \| "reinhard" \| "neutral" \| "aces", vignette?: number, vignetteSoftness?: number}
 - `warnings`: [string]
 
 ### `postfx.new`
@@ -6160,7 +6226,7 @@ Result:
 
 - `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
 - `path`: string
-- `settings`: {adaptationSpeed?: number, aperture?: number, autoExposure?: boolean, autoExposureMax?: number, autoExposureMin?: number, bloom?: boolean, bloomIntensity?: number, chromaticAberration?: number, contrast?: number, depthOfField?: boolean, exposure?: number, filmGrain?: number, focalLength?: number, focusDistance?: number, focusRange?: number, focusTarget?: string, gain?: number[3], gamma?: number[3], lift?: number[3], lut?: string, lutIntensity?: number, maxBlur?: number, saturation?: number, tonemapper?: "none" \| "reinhard" \| "neutral" \| "aces", vignette?: number, vignetteSoftness?: number}
+- `settings`: {adaptationSpeed?: number, aperture?: number, autoExposure?: boolean, autoExposureMax?: number, autoExposureMin?: number, bloom?: boolean, bloomIntensity?: number, chromaticAberration?: number, colorblind?: "none" \| "protanopia" \| "deuteranopia" \| "tritanopia", colorblindSimulate?: boolean, colorblindStrength?: number, contrast?: number, depthOfField?: boolean, exposure?: number, filmGrain?: number, focalLength?: number, focusDistance?: number, focusRange?: number, focusTarget?: string, gain?: number[3], gamma?: number[3], lift?: number[3], lut?: string, lutIntensity?: number, maxBlur?: number, saturation?: number, tonemapper?: "none" \| "reinhard" \| "neutral" \| "aces", vignette?: number, vignetteSoftness?: number}
 - `warnings`: [string]
 
 ### `postfx.open`
@@ -6189,13 +6255,13 @@ Arguments:
 - `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `path?`: string
 - `preset?`: string
-- `settings?`: {adaptationSpeed?: number, aperture?: number, autoExposure?: boolean, autoExposureMax?: number, autoExposureMin?: number, bloom?: boolean, bloomIntensity?: number, chromaticAberration?: number, contrast?: number, depthOfField?: boolean, exposure?: number, filmGrain?: number, focalLength?: number, focusDistance?: number, focusRange?: number, focusTarget?: string, gain?: number[3], gamma?: number[3], lift?: number[3], lut?: string, lutIntensity?: number, maxBlur?: number, saturation?: number, tonemapper?: "none" \| "reinhard" \| "neutral" \| "aces", vignette?: number, vignetteSoftness?: number}
+- `settings?`: {adaptationSpeed?: number, aperture?: number, autoExposure?: boolean, autoExposureMax?: number, autoExposureMin?: number, bloom?: boolean, bloomIntensity?: number, chromaticAberration?: number, colorblind?: "none" \| "protanopia" \| "deuteranopia" \| "tritanopia", colorblindSimulate?: boolean, colorblindStrength?: number, contrast?: number, depthOfField?: boolean, exposure?: number, filmGrain?: number, focalLength?: number, focusDistance?: number, focusRange?: number, focusTarget?: string, gain?: number[3], gamma?: number[3], lift?: number[3], lut?: string, lutIntensity?: number, maxBlur?: number, saturation?: number, tonemapper?: "none" \| "reinhard" \| "neutral" \| "aces", vignette?: number, vignetteSoftness?: number}
 
 Result:
 
 - `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
 - `path`: string
-- `settings`: {adaptationSpeed?: number, aperture?: number, autoExposure?: boolean, autoExposureMax?: number, autoExposureMin?: number, bloom?: boolean, bloomIntensity?: number, chromaticAberration?: number, contrast?: number, depthOfField?: boolean, exposure?: number, filmGrain?: number, focalLength?: number, focusDistance?: number, focusRange?: number, focusTarget?: string, gain?: number[3], gamma?: number[3], lift?: number[3], lut?: string, lutIntensity?: number, maxBlur?: number, saturation?: number, tonemapper?: "none" \| "reinhard" \| "neutral" \| "aces", vignette?: number, vignetteSoftness?: number}
+- `settings`: {adaptationSpeed?: number, aperture?: number, autoExposure?: boolean, autoExposureMax?: number, autoExposureMin?: number, bloom?: boolean, bloomIntensity?: number, chromaticAberration?: number, colorblind?: "none" \| "protanopia" \| "deuteranopia" \| "tritanopia", colorblindSimulate?: boolean, colorblindStrength?: number, contrast?: number, depthOfField?: boolean, exposure?: number, filmGrain?: number, focalLength?: number, focusDistance?: number, focusRange?: number, focusTarget?: string, gain?: number[3], gamma?: number[3], lift?: number[3], lut?: string, lutIntensity?: number, maxBlur?: number, saturation?: number, tonemapper?: "none" \| "reinhard" \| "neutral" \| "aces", vignette?: number, vignetteSoftness?: number}
 - `warnings`: [string]
 
 ## prefab
@@ -7071,7 +7137,7 @@ Result:
 - `appearance?`: {effectiveUIScale: number, theme: string, themes: [string], uiScale: number}
 - `editor`: {cameraFieldOfView?: number, cameraFlySpeed?: number, checkForUpdates?: boolean, codeEditor?: string (7 cases), codeEditorCommand?: string, reloadGameOnSave?: boolean, snapRotateDegrees?: number, snapScale?: number, snapTranslate?: number}
 - `gameTargets?`: [string]
-- `project?`: {build?: {enginePackage?: string, include?: [string], name?: string, output?: string, scenes?: [string], textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {network?: object, physics?: object, window?: object}, version?: integer}
+- `project?`: {build?: {enginePackage?: string, include?: [string], name?: string, output?: string, scenes?: [string], textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {network?: object, physics?: object, ui?: object, window?: object}, version?: integer}
 - `projectPath?`: string
 - `scenes?`: [string]
 
@@ -7118,12 +7184,12 @@ Arguments:
 - `clear?`: [string]
 - `game?`: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}
 - `name?`: string
-- `runtime?`: {network?: {serverURL?: string}, physics?: {fixedTimestep?: number, gravity?: number[3], gravity2D?: number[2]}, window?: {allowLargerThanScreen?: boolean, backend?: "metal" \| "vulkan" \| "webgpu" \| "webgl2" \| "null", height?: integer, minHeight?: integer, minWidth?: integer, msaa?: integer, quality?: "low" \| "medium" \| "high" \| "ultra", renderResolution?: string, showDebugOverlay?: boolean, title?: string, upscaler?: string, upscalerSharpness?: number, vsync?: boolean, width?: integer}}
+- `runtime?`: {network?: {serverURL?: string}, physics?: {fixedTimestep?: number, gravity?: number[3], gravity2D?: number[2]}, ui?: {colors?: object, fontSize?: number, theme?: string}, window?: {allowLargerThanScreen?: boolean, backend?: "metal" \| "vulkan" \| "webgpu" \| "webgl2" \| "null", height?: integer, minHeight?: integer, minWidth?: integer, msaa?: integer, quality?: "low" \| "medium" \| "high" \| "ultra", renderResolution?: string, showDebugOverlay?: boolean, title?: string, upscaler?: string, upscalerSharpness?: number, vsync?: boolean, width?: integer}}
 
 Result:
 
 - `path`: string
-- `project`: {build?: {enginePackage?: string, include?: [string], name?: string, output?: string, scenes?: [string], textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {network?: object, physics?: object, window?: object}, version?: integer}
+- `project`: {build?: {enginePackage?: string, include?: [string], name?: string, output?: string, scenes?: [string], textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {network?: object, physics?: object, ui?: object, window?: object}, version?: integer}
 
 ## sfx
 
@@ -7146,7 +7212,7 @@ Arguments:
 Result:
 
 - `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
-- `build`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
+- `build`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, caption?: string, captionKey?: string, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, tags?: [string], vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
 - `clip`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `duration`: number
 - `path`: string
@@ -7189,7 +7255,7 @@ Arguments:
 Result:
 
 - `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
-- `build`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
+- `build`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, caption?: string, captionKey?: string, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, tags?: [string], vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
 - `clip`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `duration`: number
 - `path`: string
@@ -7205,7 +7271,7 @@ Writes a .sfx file in `folder` (default: the Assets root): a synthesized sound e
 
 Arguments:
 
-- `build?`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
+- `build?`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, caption?: string, captionKey?: string, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, tags?: [string], vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
 - `folder?`: string
 - `name?`: string
 - `preset?`: "jump" \| "coin" \| "laser" \| "explosion" \| "hit" \| "powerUp" \| "blip"
@@ -7214,7 +7280,7 @@ Arguments:
 Result:
 
 - `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
-- `build`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
+- `build`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, caption?: string, captionKey?: string, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, tags?: [string], vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
 - `clip`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `duration`: number
 - `path`: string
@@ -7251,7 +7317,7 @@ Arguments:
 Result:
 
 - `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
-- `build`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
+- `build`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, caption?: string, captionKey?: string, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, tags?: [string], vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
 - `clip`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `duration`: number
 - `path`: string
@@ -7268,13 +7334,13 @@ Replaces a .sfx file's whole contents and reimports it. Undoable. For a few chan
 Arguments:
 
 - `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
-- `build`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
+- `build`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, caption?: string, captionKey?: string, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, tags?: [string], vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
 - `path?`: string
 
 Result:
 
 - `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
-- `build`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
+- `build`: {arpeggio?: number, arpeggioTime?: number, attack?: number, bitCrush?: integer, caption?: string, captionKey?: string, decay?: number, duty?: number, dutySweep?: number, frequency?: number, highPass?: number, lowPass?: number, minFrequency?: number, punch?: number, sampleRate?: integer, seed?: integer, slide?: number, slideAcceleration?: number, sustain?: number, tags?: [string], vibratoDepth?: number, vibratoRate?: number, volume?: number, waveform?: "square" \| "saw" \| "sine" \| "noise"}
 - `clip`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `duration`: number
 - `path`: string
@@ -9322,7 +9388,7 @@ Result:
 
 **New UI Layout**
 
-Writes a .ui file (a game menu or HUD) in `folder` (default: the Assets root) from a `preset` (hud, menu, dialogue, empty; the MMO HUD: mmoHud, mmoBags, mmoCharacter, mmoQuestLog, mmoVendor, mmoLoot, mmoCombatLog, mmoSpellbook; the settings screens: settings, keybinds) plus optional `widgets`, and imports it. Returns the widget ids, value keys, events and warnings. Change it with uiLayout.edit (add/update/move/remove widgets, bindings, sample values) or uiLayout.set. A .ui file is a game menu or HUD: `theme` (game|dark|light|highContrast), `colors` (theme color name → "#RRGGBB[AA]"; names: text, secondaryText, accent, accentText, panel, panelBorder, control, controlHover, barBackground, health, warning, danger, hudText, hudShadow), `fontSize`, `safeArea` (points kept clear of the screen edges), `size` (design screen size [w, h]), `scaleMode` (none|fit|fill|width|height: how the whole layout scales with the screen from `size`; default none), `values` (sample values by key for the preview) and `widgets`, a flat list. Each widget: `id` (unique), `type` (panel|vstack|hstack|label|image|button|bar|spacer|slider|toggle|textField, or an MMO HUD widget: actionBar|castBar|unitFrame|unitGrid|auraRow|itemGrid|list|combatText|nameplates|dialog|rollFrame|chatBox, or the keybind screen's keybindList), `parent` (a container id; "" is the screen). The screen and panels place children by `anchor` (topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight|fill) and `offset` [x, y] points in from the anchored edges; stacks line them up (`spacing`, `align` auto|start|center|end|stretch, `justify` start|center|end|spaceBetween, children's `grow`). Also: width/height (omit to fit content), padding, background/borderColor/color ("#hex" or a theme color name), cornerRadius, opacity, hidden; label/button `text` with `{key}` placeholders (`textKey`: a localization key from a .strings file shown in the player's language instead, `text` when missing; see strings.*), fontSize, textAlign, wrap, shadow; image `image` (path under Assets/), fit fit|fill|stretch; bar value, max, kind progress|health, segments, trail; button primary, event (default: the id); slider value, min, max, step; toggle text, on, toggleStyle checkbox|switch; textField text, placeholder, maxLength. Animation: the layout's and any widget's `show` / `hide` transitions ({kind: none|fade|slide|scale, duration, delay, easing, from: left|right|top|bottom, distance, scale}; a widget's play when visibleWhen / hidden change, the layout's when the game shows or hides it) and a bar's, label's or button's `tween` (seconds its numbers take to move to a new value). Gamepad / arrow-key focus: the layout's `navigation` (widget ids that Down / Right step through, Up / Left back, wrapping) and `focus` (focused first); a button's or input's navUp / navDown / navLeft / navRight override it. Sliders and toggles send their event when the player changes them, text fields on Enter, with the new value. `bind` ties a widget to a value key (bar fill = value / max; label/button text; image path; slider / toggle / text field value, written back as the player changes it) and `visibleWhen` shows it only while a key is truthy ("!key": falsy). In a game, a UILayoutPlayer component (uiLayout.place) shows a layout with no code; game code uses world.gameUI: set("health", 64), on("pause") { event, entity in ... }. MMO HUD widgets show structured gameplay values their `bind` names (dotted paths reach inside: target.cast, loot.items), which the gameplay HUD fills every frame from the world (offline or as a network client): units player, target, targetTarget, focus, pet; party, raid (lists of units); actionBar1…actionBar5; spellbook, bags, equipment, stats, quests, questTracker, combatLog, combatText, nameplates, rolls (lists); loot, vendor, dialog, questSelected (objects); money, moneyText, uiScale, errorText. Their fields: slots, columns, cellSize (icon / cell / row size), variant (unit looks: player|target|small|party|raid), filter (aura rows: buffs|debuffs|mine|all; lists: "field:a,b" tokens and words, {key} placeholders), keybinds (preview labels of an action bar, space separated; in a game the labels and key presses come from the keymap: input.bindings.*), tableColumns ([{key, title, width, align}], key "icon" draws the row's icon), follow (a list keeps its newest row in view), and a bar's maxBind (a key for its max). They send their event with an object value {action: use|alternate|drop|dropOutside|confirm|cancel|need|greed|pass, bind, index, …the cell's fields}. A chatBox binds chat (lines: {id, channel, channelName, sender, target, text, time, echo, links: [{kind: item|quest|ability|player, id, text, tooltip}]}) and also reads chatNames, chatChannels and combatLog; its tableColumns are its tabs (title; key: comma-separated channels, combat or all), variant its options (timestamps, log: read-only, noFade), maxLength its edit box limit (255), placeholder its hint; it sends {action: send|request|roll|link, …}. Presets mmoHud (the whole HUD), mmoBags, mmoCharacter, mmoQuestLog, mmoVendor, mmoLoot, mmoCombatLog, mmoSpellbook are the default layout and its windows; settings (UI scale, volumes, quality, mouse, invert Y, click-to-move, subtitles) and keybinds (categories, search, conflicts, keyboard and gamepad tabs) are the settings screens (world.gameUI?.showSettings() / showKeybinds() in code). Warnings flag HUD widgets with no binding, bindings the gameplay HUD doesn't set and that have no sample value, and sample values of the wrong shape.
+Writes a .ui file (a game menu or HUD) in `folder` (default: the Assets root) from a `preset` (hud, menu, dialogue, empty; the MMO HUD: mmoHud, mmoBags, mmoCharacter, mmoQuestLog, mmoVendor, mmoLoot, mmoCombatLog, mmoSpellbook; the settings screens: settings, keybinds; the menu kit: mainMenu, pauseMenu, saveSlots, graphicsSettings, audioSettings, accessibility) plus optional `widgets`, and imports it. The project's UI style (Project.json runtime.ui: theme, colors, fontSize; settings.setProject) is applied to the preset first; `theme` overrides it. Returns the widget ids, value keys, events and warnings. Change it with uiLayout.edit (add/update/move/remove widgets, bindings, sample values) or uiLayout.set. A .ui file is a game menu or HUD: `theme` (game|dark|light|highContrast), `colors` (theme color name → "#RRGGBB[AA]"; names: text, secondaryText, accent, accentText, panel, panelBorder, control, controlHover, barBackground, health, warning, danger, hudText, hudShadow), `fontSize`, `safeArea` (points kept clear of the screen edges), `size` (design screen size [w, h]), `scaleMode` (none|fit|fill|width|height: how the whole layout scales with the screen from `size`; default none), `values` (sample values by key for the preview) and `widgets`, a flat list. Each widget: `id` (unique), `type` (panel|vstack|hstack|label|image|button|bar|spacer|slider|toggle|textField, or an MMO HUD widget: actionBar|castBar|unitFrame|unitGrid|auraRow|itemGrid|list|combatText|nameplates|dialog|rollFrame|chatBox, or the keybind screen's keybindList), `parent` (a container id; "" is the screen). The screen and panels place children by `anchor` (topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight|fill) and `offset` [x, y] points in from the anchored edges; stacks line them up (`spacing`, `align` auto|start|center|end|stretch, `justify` start|center|end|spaceBetween, children's `grow`). Also: width/height (omit to fit content), padding, background/borderColor/color ("#hex" or a theme color name), cornerRadius, opacity, hidden; label/button `text` with `{key}` placeholders (`textKey`: a localization key from a .strings file shown in the player's language instead, `text` when missing; see strings.*), fontSize, textAlign, wrap, shadow; image `image` (path under Assets/), fit fit|fill|stretch; bar value, max, kind progress|health, segments, trail; button primary, event (default: the id); slider value, min, max, step; toggle text, on, toggleStyle checkbox|switch; textField text, placeholder, maxLength. Animation: the layout's and any widget's `show` / `hide` transitions ({kind: none|fade|slide|scale, duration, delay, easing, from: left|right|top|bottom, distance, scale}; a widget's play when visibleWhen / hidden change, the layout's when the game shows or hides it) and a bar's, label's or button's `tween` (seconds its numbers take to move to a new value). Gamepad / arrow-key focus: the layout's `navigation` (widget ids that Down / Right step through, Up / Left back, wrapping) and `focus` (focused first); a button's or input's navUp / navDown / navLeft / navRight override it. Sliders and toggles send their event when the player changes them, text fields on Enter, with the new value. `bind` ties a widget to a value key (bar fill = value / max; label/button text; image path; slider / toggle / text field value, written back as the player changes it) and `visibleWhen` shows it only while a key is truthy ("!key": falsy). In a game, a UILayoutPlayer component (uiLayout.place) shows a layout with no code; game code uses world.gameUI: set("health", 64), on("pause") { event, entity in ... }. MMO HUD widgets show structured gameplay values their `bind` names (dotted paths reach inside: target.cast, loot.items), which the gameplay HUD fills every frame from the world (offline or as a network client): units player, target, targetTarget, focus, pet; party, raid (lists of units); actionBar1…actionBar5; spellbook, bags, equipment, stats, quests, questTracker, combatLog, combatText, nameplates, rolls (lists); loot, vendor, dialog, questSelected (objects); money, moneyText, uiScale, errorText. Their fields: slots, columns, cellSize (icon / cell / row size), variant (unit looks: player|target|small|party|raid), filter (aura rows: buffs|debuffs|mine|all; lists: "field:a,b" tokens and words, {key} placeholders), keybinds (preview labels of an action bar, space separated; in a game the labels and key presses come from the keymap: input.bindings.*), tableColumns ([{key, title, width, align}], key "icon" draws the row's icon), follow (a list keeps its newest row in view), and a bar's maxBind (a key for its max). They send their event with an object value {action: use|alternate|drop|dropOutside|confirm|cancel|need|greed|pass, bind, index, …the cell's fields}. A chatBox binds chat (lines: {id, channel, channelName, sender, target, text, time, echo, links: [{kind: item|quest|ability|player, id, text, tooltip}]}) and also reads chatNames, chatChannels and combatLog; its tableColumns are its tabs (title; key: comma-separated channels, combat or all), variant its options (timestamps, log: read-only, noFade), maxLength its edit box limit (255), placeholder its hint; it sends {action: send|request|roll|link, …}. Presets mmoHud (the whole HUD), mmoBags, mmoCharacter, mmoQuestLog, mmoVendor, mmoLoot, mmoCombatLog, mmoSpellbook are the default layout and its windows; settings (UI scale, volumes, quality, mouse, invert Y, click-to-move, subtitles) and keybinds (categories, search, conflicts, keyboard and gamepad tabs) are the settings screens (world.gameUI?.showSettings() / showKeybinds() in code). Warnings flag HUD widgets with no binding, bindings the gameplay HUD doesn't set and that have no sample value, and sample values of the wrong shape.
 
 Arguments:
 
@@ -9832,17 +9898,19 @@ Result:
 
 **Scene View Post-FX** · _idempotent_
 
-Shows post-processing in the Scene view (the View menu's Scene Post-FX items): `mode` off (the plain scene, the default), on (the look the game would use at the editor camera: the scene camera's post-fx profile or the scene's PostProcess component, with the PostFXVolumes the editor camera is in blended over it) or split (plain left of `split`, 0.05-0.95 of the width, the look right of it). Without arguments it only returns the setting. view.screenshot {source: "window"} shows the result (the "viewport" source renders without it).
+Shows post-processing in the Scene view (the View menu's Scene Post-FX items): `mode` off (the plain scene, the default), on (the look the game would use at the editor camera: the scene camera's post-fx profile or the scene's PostProcess component, with the PostFXVolumes the editor camera is in blended over it) or split (plain left of `split`, 0.05-0.95 of the width, the look right of it). `colorblind` (protanopia, deuteranopia, tritanopia; none turns it off) simulates that color vision deficiency over the view, with or without the look (the View menu's Simulate Colorblindness items), to check colors players with it can't tell apart; the game's correction filters are the post-fx `colorblind` keys and the player's settings. Without arguments it only returns the setting. view.screenshot {source: "window"} shows the result (the "viewport" source renders without it).
 
 Arguments:
 
+- `colorblind?`: "none" \| "protanopia" \| "deuteranopia" \| "tritanopia"
 - `mode?`: "off" \| "on" \| "split"
 - `split?`: number
 
 Result:
 
-- `mode`: "off" \| "on" \| "split"
-- `split`: number
+- `colorblind?`: "none" \| "protanopia" \| "deuteranopia" \| "tritanopia"
+- `mode?`: "off" \| "on" \| "split"
+- `split?`: number
 
 ### `view.screenshot`
 

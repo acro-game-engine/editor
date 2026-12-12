@@ -832,7 +832,10 @@ public final class EditorSession {
         // The project's `.strings` files in `Localization.current`, reloaded as they change.
         world.addLocalizationSystem(assets: { [weak self] in self?.assets })
         world.addDialogueSystem(assets: { [weak self] in self?.assets }).presenter = dialoguePresenter
-        world.addGameUI(assets: { [weak self] in self?.assets }, in: gameUIRoot).images = gameUIImages
+        let gameUI = world.addGameUI(assets: { [weak self] in self?.assets }, in: gameUIRoot)
+        gameUI.images = gameUIImages
+        // The menus and settings screens in the project's UI style (Roadmap 5C).
+        gameUI.style = runtime.ui
         timelinePlayers = world.addTimelinePlayers(assets: { [weak self] in self?.assets })
         pathFollowers = world.addPathFollowers(assets: { [weak self] in self?.assets })
         // Interaction, combat (hitboxes, damage, hit effects) and game feel (GameFeel.swift).

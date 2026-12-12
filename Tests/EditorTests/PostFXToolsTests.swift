@@ -113,6 +113,25 @@ private func call(_ session: EditorSession, _ command: CommandID, _ arguments: [
         #expect(preview.caption(session.scenePostFX) == "Post-FX split: none in this scene")
     }
 
+    /// Roadmap 5C: the Scene view simulates color vision deficiencies, with or without the look.
+    @Test func ui5cSceneViewSimulatesColorblindness() throws {
+        let session = makeSession()
+        #expect(try call(session, "view.scenePostFX")["colorblind"] as? String == "none")
+        let set = try call(session, "view.scenePostFX", ["colorblind": "tritanopia"])
+        #expect(set["colorblind"] as? String == "tritanopia" && set["mode"] as? String == "off")
+        #expect(session.scenePostFX.isActive, "the preview runs for the simulation alone")
+        let preview = ScenePostFXPreview()
+        #expect(preview.caption(session.scenePostFX) == "Simulating tritanopia")
+        try call(session, "view.scenePostFX", ["mode": "on"])
+        #expect(preview.caption(session.scenePostFX) == "Post-FX: none in this scene · Simulating tritanopia")
+        #expect(throws: (any Error).self) { try call(session, "view.scenePostFX", ["colorblind": "purple"]) }
+        try call(session, "view.scenePostFX", ["mode": "off", "colorblind": "none"])
+        #expect(!session.scenePostFX.isActive)
+        // Older settings without the key still decode.
+        let old = try JSONDecoder().decode(ScenePostFXSettings.self, from: Data(#"{"mode":"on","split":0.3}"#.utf8))
+        #expect(old.colorblind == .none && old.mode == .on)
+    }
+
     @Test func previewUsesTheLookAtTheEditorCamera() throws {
         let folder = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: folder) }
