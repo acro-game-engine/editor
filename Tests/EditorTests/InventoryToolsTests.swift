@@ -103,4 +103,52 @@ import Testing
         try call(session, "edit.undo")
         #expect(equipment(try call(session, "inventory.get", ["entity": id]))["mainHand"] == "copperSword")
     }
+
+    /// crafting.* (Roadmap 5B): a recipe table for the starter items, what a character can craft and why not,
+    /// crafting at a station in edit mode as one undo step, currencies and weight in inventory.give / .get.
+    @Test func craftingToolsCurrenciesAndWeightItems5B() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("InventoryToolsTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let session = makeSession()
+        try call(session, "project.new", ["path": folder.appendingPathComponent("Game").path])
+        try call(session, "item.newTable", ["folder": "Data"])
+        let recipes = try call(session, "crafting.newTable", ["folder": "Data"])
+        #expect(recipes["path"] as? String == "Data/Recipes.table")
+        #expect((recipes["warnings"] as? [String])?.isEmpty == true, "\(recipes["warnings"] ?? "")")
+        let read = try call(session, "crafting.get", ["path": "Data/Recipes.table", "itemTable": "Data/Items.table"])
+        #expect((read["warnings"] as? [String])?.isEmpty == true, "\(read["warnings"] ?? "")")
+        #expect((read["recipes"] as? [[String: Any]])?.map { $0["id"] as? String } == ["smeltCopper", "copperSword", "smallBag", "healingPotion", "signetRing"])
+
+        let world = session.world
+        let smith = world.spawn(Name("Items5B Smith"), Transform(), Inventory(table: "Data/Items.table", backpackSize: 8, maxWeight: 30, recipes: "Data/Recipes.table"))
+        let anvil = world.spawn(Name("Items5B Anvil"), Transform(position: Vec3(1, 0, 0)), CraftingStation(kind: "anvil"))
+        world.ensureID(of: smith)
+        world.ensureID(of: anvil)
+        let id = try #require(world.id(of: smith)).description, anvilID = try #require(world.id(of: anvil)).description
+        var result = try call(session, "inventory.give", ["entity": id, "items": [["item": "copperBar", "count": 6], ["item": "leatherStrip", "count": 4]],
+                                                         "money": 25, "currencies": ["valeTokens": 5]])
+        #expect(result["ok"] as? Bool == true, "\(result)")
+        #expect(inventory(result)["currencies"] as? [String: Int] == ["valeTokens": 5] && inventory(result)["money"] as? Int == 25)
+        #expect(abs((inventory(result)["weight"] as? Double ?? 0) - 6.8) < 1e-9 && inventory(result)["weightLimit"] as? Double == 30)
+        let heavy = try call(session, "inventory.give", ["entity": id, "items": [["item": "greatAxe"], ["item": "greatAxe"], ["item": "greatAxe"]]])
+        #expect(heavy["ok"] as? Bool == false && heavy["failure"] as? String == "tooHeavy")
+
+        let can = try call(session, "crafting.get", ["entity": id])
+        let byID = Dictionary(uniqueKeysWithValues: ((can["recipes"] as? [[String: Any]]) ?? []).map { ($0["id"] as! String, $0) })
+        #expect(byID["copperSword"]?["canCraft"] as? Bool == true, "\(byID["copperSword"] ?? [:])")
+        #expect(byID["smeltCopper"]?["failure"] as? String == "noStation" || byID["smeltCopper"]?["failure"] as? String == "missingMaterials")
+        #expect(byID["signetRing"]?["failure"] as? String == "requirementsNotMet", "level 10")
+
+        // Two swords at the anvil: in edit mode both happen at once, one undo step.
+        result = try call(session, "crafting.craft", ["entity": id, "recipe": "copperSword", "quantity": 2, "station": anvilID])
+        #expect(result["ok"] as? Bool == true, "\(result)")
+        #expect(counts(result) == ["copperSword": 2] && inventory(result)["money"] as? Int == 5, "\(counts(result))")
+        let swords = (inventory(result)["items"] as? [[String: Any]])?.filter { $0["item"] as? String == "copperSword" } ?? []
+        #expect(swords.allSatisfy { ($0["properties"] as? [String: String])?["crafter"] == nil }, "no owner, no crafter")
+        let none = try call(session, "crafting.craft", ["entity": id, "recipe": "copperSword"])
+        #expect(none["ok"] as? Bool == false && none["failure"] as? String == "missingMaterials")
+        try call(session, "edit.undo")
+        #expect(try call(session, "inventory.get", ["entity": id])["counts"] as? [String: Int] == ["copperBar": 6, "leatherStrip": 4])
+    }
 }

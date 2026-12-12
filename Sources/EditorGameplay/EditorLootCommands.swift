@@ -37,7 +37,8 @@ public enum EditorLootCommands {
 
     static let vendorDoc = """
         A .vendor file (every key optional): name, greeting, itemTable (for warnings), items [{item, price (money per purchase), \
-        cost [{item, count}] (items taken per purchase), count (items per purchase, 1), stock (purchases before it sells out; 0 \
+        cost [{item, count}] (items taken per purchase), currencies ({"honor": 50}: other currencies taken per purchase, \
+        Inventory.currencies), count (items per purchase, 1), stock (purchases before it sells out; 0 \
         unlimited), restock (seconds after the first purchase from full until it refills)}], buyback (12: sold items each player can \
         buy back), repairs (false), repairCost (money per durability point, 1), sellRate (× an item's sellPrice, 1), range (6 m). \
         A Vendor component {file, items} makes an entity sell it; servers run NetVendorServer.

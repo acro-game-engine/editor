@@ -9,7 +9,7 @@ import Engine
 package enum EditorGameplay {
     package static let commands: [any EditorCommand.Type] =
         EditorPhysicsCommands.all + EditorCameraRigCommands.all + EditorAttributeCommands.all + EditorTargetingCommands.all
-        + EditorInventoryCommands.all + EditorMobCommands.all + EditorLootCommands.all + EditorQuestCommands.all
+        + EditorInventoryCommands.all + EditorCraftingCommands.all + EditorMobCommands.all + EditorLootCommands.all + EditorQuestCommands.all
         + EditorSocialCommands.all + EditorMapCommands.all + EditorInstanceCommands.all + EditorRaceCommands.all
 
     /// The asset inspector sections for loot tables, quests, zone maps and terrain maps.

@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 489 tools.
+named by its id (see README › Use the editor › AI control). 492 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -28,6 +28,7 @@ optional arguments.
 | `chat` | [`chat.channel`](#chatchannel), [`chat.friends`](#chatfriends), [`chat.log`](#chatlog), [`chat.mute`](#chatmute), [`chat.send`](#chatsend) |
 | `combat` | [`combat.inspect`](#combatinspect), [`combat.overlay`](#combatoverlay), [`combat.simulateHit`](#combatsimulatehit), [`combat.state`](#combatstate) |
 | `component` | [`component.add`](#componentadd), [`component.remove`](#componentremove), [`component.setField`](#componentsetfield), [`component.types`](#componenttypes) |
+| `crafting` | [`crafting.craft`](#craftingcraft), [`crafting.get`](#craftingget), [`crafting.newTable`](#craftingnewtable) |
 | `diagnostics` | [`diagnostics.get`](#diagnosticsget) |
 | `dialogue` | [`dialogue.edit`](#dialogueedit), [`dialogue.get`](#dialogueget), [`dialogue.new`](#dialoguenew), [`dialogue.open`](#dialogueopen), [`dialogue.play`](#dialogueplay), [`dialogue.set`](#dialogueset) |
 | `edit` | [`edit.batch`](#editbatch), [`edit.beginBatch`](#editbeginbatch), [`edit.endBatch`](#editendbatch), [`edit.redo`](#editredo), [`edit.undo`](#editundo) |
@@ -2103,6 +2104,73 @@ Result:
 
 - `components`: [{addable: boolean, fields: [object], name: string, schema: any}]
 
+## crafting
+
+### `crafting.craft`
+
+**Craft** · _undoable_
+
+Crafts `recipe` `quantity` times as `entity` (World.startCrafting): checks the recipe, requirements, station (`station`, or the nearest CraftingStation of the recipe's kind in range), materials, money and currencies, then takes the inputs and gives the outputs, each craft one atomic edit (gear gets a `crafter` property). While playing a recipe with a `time` runs as a job the items system finishes (crafting.get shows it); in edit mode every craft happens at once as one undo step. `cancel: true` stops the job. Refusals come back as `failure` (unknownRecipe, missingMaterials, noStation, requirementsNotMet, notEnoughMoney, notEnoughCurrency, inventoryFull, tooHeavy, busy). With `client` (network play: net.start) it is sent as that client's typed request through its networked gameplay services (its player must be `entity`): the tool steps play frames until the server answers (at most 10 s) and returns the server's state; without it the tool acts on the server's world directly.  Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `cancel?`: boolean
+- `client?`: integer
+- `entity`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `quantity?`: integer
+- `recipe?`: string
+- `station?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+
+Result:
+
+- `failure?`: string
+- `inventory`: {characterClass: string, containerSizes: [integer], counts: object, crafting?: {done: integer, left: integer, progress: number, recipe: string, remaining: number, station?: entity id}, currencies?: object, entity: entity id, equipment: [object], freeSlots: integer, items: [object], log: [string], modifiers: [object], money: integer, owner: string, recipes?: string, revision: integer, table: string, visuals: [object], warnings: [string], weight: number, weightLimit?: number}
+- `message`: string
+- `ok`: boolean
+- `placed`: [string]
+- `removed`: integer
+
+### `crafting.get`
+
+**Get Recipes** · _read-only_, _idempotent_
+
+Reads recipes: with `path`, a recipe table's recipes and warnings (items checked against `itemTable`); with `entity`, the recipes that character can use (its Inventory.recipes table, registered ones, and `station`'s own table) with `canCraft`, `failure` and `reason` for each (unknownRecipe, requirementsNotMet, noStation, missingMaterials, notEnoughMoney, notEnoughCurrency, busy), its crafting job in progress and recent crafting events. A recipe table is a .table with the columns `inputs` and `outputs` (item lists as text: "copperBar x3, leatherStrip"); optional name, description, icon, category, time (seconds per craft; 0: at once), station (a CraftingStation kind needed in range: anvil, forge…), money, currencies ("valeTokens 5"), level (the `level` stat) and requires (a stat formula: "smithing >= 20"). Point an Inventory's `recipes` at it (a CraftingStation's `recipes` adds a table for anyone using it).
+
+Arguments:
+
+- `entity?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `itemTable?`: string
+- `path?`: string
+- `station?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+
+Result:
+
+- `events?`: [string]
+- `job?`: {done: integer, left: integer, progress: number, recipe: string, remaining: number, station?: entity id}
+- `recipes`: [{canCraft?: boolean, category?: string, currencies?: object, failure?: string, id: string, inputs: [object], level?: integer, money?: integer, name: string, outputs: [object], reason?: string, requires?: string, station?: string, time: number}]
+- `table`: string
+- `warnings`: [string]
+
+### `crafting.newTable`
+
+**New Recipe Table**
+
+Writes a starter recipe table for the starter item table (item.newTable) and imports it: smelting copper at a forge, a copper sword at an anvil for a little money, a pouch and a healing potion anywhere, and a ring that costs a currency and needs level 10. A recipe table is a .table with the columns `inputs` and `outputs` (item lists as text: "copperBar x3, leatherStrip"); optional name, description, icon, category, time (seconds per craft; 0: at once), station (a CraftingStation kind needed in range: anvil, forge…), money, currencies ("valeTokens 5"), level (the `level` stat) and requires (a stat formula: "smithing >= 20"). Point an Inventory's `recipes` at it (a CraftingStation's `recipes` adds a table for anyone using it). Warnings report item lists that don't parse, recipes that make or cost nothing, negative times and costs and requirements that don't parse.
+
+Arguments:
+
+- `folder?`: string
+- `name?`: string
+
+Result:
+
+- `asset`: asset id — An asset id: 32 hex digits, with or without the "asset:" prefix (see the editor://assets resource).
+- `columns`: [string]
+- `path`: string
+- `rowCount`: integer
+- `rows`: [string]
+- `warnings`: [string]
+
 ## diagnostics
 
 ### `diagnostics.get`
@@ -3579,7 +3647,7 @@ Arguments:
 Result:
 
 - `failure?`: string
-- `inventory`: {characterClass: string, containerSizes: [integer], counts: object, entity: entity id, equipment: [object], freeSlots: integer, items: [object], log: [string], modifiers: [object], owner: string, revision: integer, table: string, visuals: [object], warnings: [string]}
+- `inventory`: {characterClass: string, containerSizes: [integer], counts: object, crafting?: {done: integer, left: integer, progress: number, recipe: string, remaining: number, station?: entity id}, currencies?: object, entity: entity id, equipment: [object], freeSlots: integer, items: [object], log: [string], modifiers: [object], money: integer, owner: string, recipes?: string, revision: integer, table: string, visuals: [object], warnings: [string], weight: number, weightLimit?: number}
 - `message`: string
 - `ok`: boolean
 - `placed`: [string]
@@ -3589,7 +3657,7 @@ Result:
 
 **Get Inventory** · _read-only_, _idempotent_
 
-Reads an entity's Inventory: every item with its location, count, unique instance id, durability, binding and per-instance properties; equipment; container sizes and free slots; counts by item; the stat modifiers the equipment gives; what other players see (EquipmentVisuals); recent item log lines (including refusals) and warnings (unknown items, a missing or broken item table). Locations are "container:slot" ("0:3": the backpack's 4th slot; containers 1… are the bags in bag slots 1…) or an equipment slot name (head, neck, shoulders, back, chest, shirt, tabard, wrists, hands, waist, legs, feet, finger1, finger2, trinket1, trinket2, mainHand, offHand, ranged, bag1…).
+Reads an entity's Inventory: every item with its location, count, unique instance id, durability, binding and per-instance properties; equipment; container sizes and free slots; counts by item; money, other currencies, the weight carried and its limit; the recipe table and crafting in progress; the stat modifiers the equipment gives; what other players see (EquipmentVisuals); recent item log lines (including refusals) and warnings (unknown items, a missing or broken item table). Locations are "container:slot" ("0:3": the backpack's 4th slot; containers 1… are the bags in bag slots 1…) or an equipment slot name (head, neck, shoulders, back, chest, shirt, tabard, wrists, hands, waist, legs, feet, finger1, finger2, trinket1, trinket2, mainHand, offHand, ranged, bag1…).
 
 Arguments:
 
@@ -3600,34 +3668,42 @@ Result:
 - `characterClass`: string
 - `containerSizes`: [integer]
 - `counts`: object
+- `crafting?`: {done: integer, left: integer, progress: number, recipe: string, remaining: number, station?: entity id}
+- `currencies?`: object
 - `entity`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
 - `equipment`: [{boundTo?: string, count: integer, durability?: integer, id: integer, item: string, location: string, maxDurability?: integer, name: string, properties?: object}]
 - `freeSlots`: integer
 - `items`: [{boundTo?: string, count: integer, durability?: integer, id: integer, item: string, location: string, maxDurability?: integer, name: string, properties?: object}]
 - `log`: [string]
 - `modifiers`: [{kind?: "add" \| "percent" \| "multiply" \| "override", label?: string, priority?: integer, source?: string, stat?: string, value?: number}]
+- `money`: integer
 - `owner`: string
+- `recipes?`: string
 - `revision`: integer
 - `table`: string
 - `visuals`: [{bone?: string, item?: string, look?: object, quality?: string (7 cases), slot?: string, visual?: string}]
 - `warnings`: [string]
+- `weight`: number
+- `weightLimit?`: number
 
 ### `inventory.give`
 
 **Give Items** · _undoable_
 
-Puts items in an entity's bags, as loot or a quest reward would (World.grantItems): `items` [{item (an item table row id), count, properties (per-instance data such as a random suffix)}]. All or nothing: refused when they don't all fit, an item is unknown, or a unique item is already owned. Stacks fill first; bind-on-pickup items bind to the inventory's owner. With `table`, an entity without an Inventory gets one reading that item table. Returns where they went and the inventory. Undoable (one step; edit.undo reverts it).
+Puts items in an entity's bags, as loot or a quest reward would (World.grantItems): `items` [{item (an item table row id), count, properties (per-instance data such as a random suffix)}], with `money` and `currencies` ({"honor": 50}: Inventory.currencies) in the same edit. All or nothing: refused when they don't all fit, would take it over its weight limit (tooHeavy), an item is unknown, or a unique item is already owned. Stacks fill first; bind-on-pickup items bind to the inventory's owner. With `table`, an entity without an Inventory gets one reading that item table. Returns where they went and the inventory. Undoable (one step; edit.undo reverts it).
 
 Arguments:
 
+- `currencies?`: object
 - `entity`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
 - `items`: [{count?: integer, item?: string, properties?: object}]
+- `money?`: integer
 - `table?`: string
 
 Result:
 
 - `failure?`: string
-- `inventory`: {characterClass: string, containerSizes: [integer], counts: object, entity: entity id, equipment: [object], freeSlots: integer, items: [object], log: [string], modifiers: [object], owner: string, revision: integer, table: string, visuals: [object], warnings: [string]}
+- `inventory`: {characterClass: string, containerSizes: [integer], counts: object, crafting?: {done: integer, left: integer, progress: number, recipe: string, remaining: number, station?: entity id}, currencies?: object, entity: entity id, equipment: [object], freeSlots: integer, items: [object], log: [string], modifiers: [object], money: integer, owner: string, recipes?: string, revision: integer, table: string, visuals: [object], warnings: [string], weight: number, weightLimit?: number}
 - `message`: string
 - `ok`: boolean
 - `placed`: [string]
@@ -3652,7 +3728,7 @@ Arguments:
 Result:
 
 - `failure?`: string
-- `inventory`: {characterClass: string, containerSizes: [integer], counts: object, entity: entity id, equipment: [object], freeSlots: integer, items: [object], log: [string], modifiers: [object], owner: string, revision: integer, table: string, visuals: [object], warnings: [string]}
+- `inventory`: {characterClass: string, containerSizes: [integer], counts: object, crafting?: {done: integer, left: integer, progress: number, recipe: string, remaining: number, station?: entity id}, currencies?: object, entity: entity id, equipment: [object], freeSlots: integer, items: [object], log: [string], modifiers: [object], money: integer, owner: string, recipes?: string, revision: integer, table: string, visuals: [object], warnings: [string], weight: number, weightLimit?: number}
 - `message`: string
 - `ok`: boolean
 - `placed`: [string]
@@ -3675,7 +3751,7 @@ Arguments:
 Result:
 
 - `failure?`: string
-- `inventory`: {characterClass: string, containerSizes: [integer], counts: object, entity: entity id, equipment: [object], freeSlots: integer, items: [object], log: [string], modifiers: [object], owner: string, revision: integer, table: string, visuals: [object], warnings: [string]}
+- `inventory`: {characterClass: string, containerSizes: [integer], counts: object, crafting?: {done: integer, left: integer, progress: number, recipe: string, remaining: number, station?: entity id}, currencies?: object, entity: entity id, equipment: [object], freeSlots: integer, items: [object], log: [string], modifiers: [object], money: integer, owner: string, recipes?: string, revision: integer, table: string, visuals: [object], warnings: [string], weight: number, weightLimit?: number}
 - `message`: string
 - `ok`: boolean
 - `placed`: [string]
@@ -3687,7 +3763,7 @@ Result:
 
 **New Item Table**
 
-Writes a starter item table (a .table with columns name, description, icon, quality, stackSize, slot, stats, useAbility, consumeOnUse, bind, unique, durability, sellPrice, level, classes, requires, bagSlots, visual, bone, covers, shell, finish, hidesHair, dye, visuals, sheath; rows: a one-hand sword, a two-hand axe with a level and strength requirement, a buckler, a cap, a class-restricted robe, a unique bind-on-pickup ring, two bags, a potion and trade goods) and imports it. Edit it with table.edit like any data table and point an entity's Inventory.table at it. `stats` is text: "strength +10, critChance +5%, armor x1.1, speed =7" (stat modifiers while equipped). `slot`: none, head, neck, shoulders, back, chest, shirt, tabard, wrists, hands, waist, legs, feet, finger, trinket, oneHand, mainHand, offHand, twoHand, ranged, bag. `bind`: none, pickup, equip, use. `useAbility` is an .ability, `visual` a .meshbuild attached to `bone` when equipped. On characters with a CharacterAppearance: `covers` (body regions hidden: head, torso, upperArms, forearms, hands, thighs, shins, feet, arms, legs), `shell` (meters a skinned shell over them stands off), `finish` (cloth, leather, mail, plate), `hidesHair`, `dye` ("primary #8a8f99, trim #c9a640"), `visuals` ("dwarf=Items/HelmDwarf.meshbuild"), `sheath` (none, back, hip). Warnings report unknown slots, stats that don't parse, missing abilities, icons and visuals, stacking equipment and bags without slots.
+Writes a starter item table (a .table with columns name, description, icon, quality, stackSize, slot, stats, useAbility, consumeOnUse, bind, unique, durability, sellPrice, weight, level, classes, requires, bagSlots, visual, bone, covers, shell, finish, hidesHair, dye, visuals, sheath; rows: a one-hand sword, a two-hand axe with a level and strength requirement, a buckler, a cap, a class-restricted robe, a unique bind-on-pickup ring, two bags, a potion, trade goods and crafting materials for crafting.newTable) and imports it. Edit it with table.edit like any data table and point an entity's Inventory.table at it. `stats` is text: "strength +10, critChance +5%, armor x1.1, speed =7" (stat modifiers while equipped). `slot`: none, head, neck, shoulders, back, chest, shirt, tabard, wrists, hands, waist, legs, feet, finger, trinket, oneHand, mainHand, offHand, twoHand, ranged, bag. `bind`: none, pickup, equip, use. `weight` counts against Inventory.maxWeight (or a carryWeight stat): grants past it are refused as tooHeavy. `useAbility` is an .ability, `visual` a .meshbuild attached to `bone` when equipped. On characters with a CharacterAppearance: `covers` (body regions hidden: head, torso, upperArms, forearms, hands, thighs, shins, feet, arms, legs), `shell` (meters a skinned shell over them stands off), `finish` (cloth, leather, mail, plate), `hidesHair`, `dye` ("primary #8a8f99, trim #c9a640"), `visuals` ("dwarf=Items/HelmDwarf.meshbuild"), `sheath` (none, back, hip). Warnings report unknown slots, stats that don't parse, missing abilities, icons and visuals, stacking equipment and bags without slots.
 
 Arguments:
 
@@ -9475,7 +9551,7 @@ Changes part of a .vendor file in one undoable step: fields (top-level keys), up
 
 Arguments:
 
-- `addItems?`: [{cost?: [object], count?: integer, item?: string, price?: integer, restock?: number, stock?: integer}]
+- `addItems?`: [{cost?: [object], count?: integer, currencies?: object, item?: string, price?: integer, restock?: number, stock?: integer}]
 - `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `fields?`: any — Any JSON value.
 - `path?`: string
@@ -9527,7 +9603,7 @@ Result:
 
 **New Vendor**
 
-Writes a .vendor file in `folder` and imports it: `vendor` as given, else the example `example` (vendor.examples), else General Goods. Give an NPC a Vendor {file: path} to make it sell. Returns the file, one line per offer and warnings. A .vendor file (every key optional): name, greeting, itemTable (for warnings), items [{item, price (money per purchase), cost [{item, count}] (items taken per purchase), count (items per purchase, 1), stock (purchases before it sells out; 0 unlimited), restock (seconds after the first purchase from full until it refills)}], buyback (12: sold items each player can buy back), repairs (false), repairCost (money per durability point, 1), sellRate (× an item's sellPrice, 1), range (6 m). A Vendor component {file, items} makes an entity sell it; servers run NetVendorServer.
+Writes a .vendor file in `folder` and imports it: `vendor` as given, else the example `example` (vendor.examples), else General Goods. Give an NPC a Vendor {file: path} to make it sell. Returns the file, one line per offer and warnings. A .vendor file (every key optional): name, greeting, itemTable (for warnings), items [{item, price (money per purchase), cost [{item, count}] (items taken per purchase), currencies ({"honor": 50}: other currencies taken per purchase, Inventory.currencies), count (items per purchase, 1), stock (purchases before it sells out; 0 unlimited), restock (seconds after the first purchase from full until it refills)}], buyback (12: sold items each player can buy back), repairs (false), repairCost (money per durability point, 1), sellRate (× an item's sellPrice, 1), range (6 m). A Vendor component {file, items} makes an entity sell it; servers run NetVendorServer.
 
 Arguments:
 
