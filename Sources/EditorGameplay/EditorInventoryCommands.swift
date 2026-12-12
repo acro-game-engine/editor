@@ -9,7 +9,7 @@ import Foundation
 // step on the Inventory component; while playing it changes the live world.
 //
 // ```
-// item.newTable {folder: "Data", name: "items"}                       // a starter item table
+// item.newTable {folder: "Data", name: "items"}                       // a starter item table (crafting.* for recipes)
 // inventory.give {entity: "…", items: [{item: "copperSword"}, {item: "linenCloth", count: 30}]}
 // inventory.equip {entity: "…", from: "0:0"}                         // or {unequip: "mainHand"}
 // inventory.move {entity: "…", from: "0:1", to: "0:5", count: 10}    // a split; {sort: true} sorts
@@ -53,6 +53,15 @@ public struct InventoryResult: Codable, Equatable, Sendable {
     public var equipment: [InventorySlotInfo]
     /// Item id → how many (bags and equipment).
     public var counts: [String: Int]
+    public var money: Int
+    /// Other currencies by name.
+    public var currencies: [String: Int]?
+    /// What the items weigh, and the limit (the carryWeight stat, else Inventory.maxWeight; absent: none).
+    public var weight: Double
+    public var weightLimit: Double?
+    /// The recipe table it crafts from (Inventory.recipes) and its crafting in progress.
+    public var recipes: String?
+    public var crafting: CraftingJobInfo?
     /// The stat modifiers equipment gives (sources "item:<instance id>").
     public var modifiers: [StatModifier]
     /// What other players see.
@@ -116,6 +125,13 @@ extension EditorSession {
                                items: all.filter { !$0.location.isEquipment }.map { info($0.location, $0.item) },
                                equipment: all.filter { $0.location.isEquipment }.map { info($0.location, $0.item) },
                                counts: all.reduce(into: [:]) { $0[$1.item.item, default: 0] += $1.item.count },
+                               money: inventory.money, currencies: inventory.currencies.isEmpty ? nil : inventory.currencies,
+                               weight: world.inventoryWeight(of: entity), weightLimit: world.weightLimit(of: entity) > 0 ? world.weightLimit(of: entity) : nil,
+                               recipes: inventory.recipes.isEmpty ? nil : inventory.recipes,
+                               crafting: world.craftingJob(of: entity).map { j in
+                                   CraftingJobInfo(recipe: j.recipe, left: j.left, done: j.done, progress: j.progress, remaining: j.remaining,
+                                                   station: j.station.flatMap { world.id(of: $0) })
+                               },
                                modifiers: world.equipmentModifiers(inventory), visuals: world.equipmentVisuals(inventory).items,
                                log: Array(log), warnings: warnings)
     }
@@ -157,7 +173,7 @@ public enum ItemNewTableCommand: EditorCommand {
 
     public static let id: CommandID = "item.newTable"
     public static let title = "New Item Table"
-    public static let doc = "Writes a starter item table (a .table with columns name, description, icon, quality, stackSize, slot, stats, useAbility, consumeOnUse, bind, unique, durability, sellPrice, level, classes, requires, bagSlots, visual, bone, covers, shell, finish, hidesHair, dye, visuals, sheath; rows: a one-hand sword, a two-hand axe with a level and strength requirement, a buckler, a cap, a class-restricted robe, a unique bind-on-pickup ring, two bags, a potion and trade goods) and imports it. Edit it with table.edit like any data table and point an entity's Inventory.table at it. `stats` is text: \"strength +10, critChance +5%, armor x1.1, speed =7\" (stat modifiers while equipped). `slot`: none, head, neck, shoulders, back, chest, shirt, tabard, wrists, hands, waist, legs, feet, finger, trinket, oneHand, mainHand, offHand, twoHand, ranged, bag. `bind`: none, pickup, equip, use. `useAbility` is an .ability, `visual` a .meshbuild attached to `bone` when equipped. On characters with a CharacterAppearance: `covers` (body regions hidden: head, torso, upperArms, forearms, hands, thighs, shins, feet, arms, legs), `shell` (meters a skinned shell over them stands off), `finish` (cloth, leather, mail, plate), `hidesHair`, `dye` (\"primary #8a8f99, trim #c9a640\"), `visuals` (\"dwarf=Items/HelmDwarf.meshbuild\"), `sheath` (none, back, hip). Warnings report unknown slots, stats that don't parse, missing abilities, icons and visuals, stacking equipment and bags without slots."
+    public static let doc = "Writes a starter item table (a .table with columns name, description, icon, quality, stackSize, slot, stats, useAbility, consumeOnUse, bind, unique, durability, sellPrice, weight, level, classes, requires, bagSlots, visual, bone, covers, shell, finish, hidesHair, dye, visuals, sheath; rows: a one-hand sword, a two-hand axe with a level and strength requirement, a buckler, a cap, a class-restricted robe, a unique bind-on-pickup ring, two bags, a potion, trade goods and crafting materials for crafting.newTable) and imports it. Edit it with table.edit like any data table and point an entity's Inventory.table at it. `stats` is text: \"strength +10, critChance +5%, armor x1.1, speed =7\" (stat modifiers while equipped). `slot`: none, head, neck, shoulders, back, chest, shirt, tabard, wrists, hands, waist, legs, feet, finger, trinket, oneHand, mainHand, offHand, twoHand, ranged, bag. `bind`: none, pickup, equip, use. `weight` counts against Inventory.maxWeight (or a carryWeight stat): grants past it are refused as tooHeavy. `useAbility` is an .ability, `visual` a .meshbuild attached to `bone` when equipped. On characters with a CharacterAppearance: `covers` (body regions hidden: head, torso, upperArms, forearms, hands, thighs, shins, feet, arms, legs), `shell` (meters a skinned shell over them stands off), `finish` (cloth, leather, mail, plate), `hidesHair`, `dye` (\"primary #8a8f99, trim #c9a640\"), `visuals` (\"dwarf=Items/HelmDwarf.meshbuild\"), `sheath` (none, back, hip). Warnings report unknown slots, stats that don't parse, missing abilities, icons and visuals, stacking equipment and bags without slots."
     public static func isAvailable(in session: EditorSession) -> Bool { hasProject(session) }
     public static func unavailableReason(in session: EditorSession) -> String? { noProjectReason }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> TableResult {
@@ -175,7 +191,7 @@ public enum InventoryGetCommand: EditorCommand {
 
     public static let id: CommandID = "inventory.get"
     public static let title = "Get Inventory"
-    public static let doc = "Reads an entity's Inventory: every item with its location, count, unique instance id, durability, binding and per-instance properties; equipment; container sizes and free slots; counts by item; the stat modifiers the equipment gives; what other players see (EquipmentVisuals); recent item log lines (including refusals) and warnings (unknown items, a missing or broken item table). " + EditorInventoryCommands.locationDoc
+    public static let doc = "Reads an entity's Inventory: every item with its location, count, unique instance id, durability, binding and per-instance properties; equipment; container sizes and free slots; counts by item; money, other currencies, the weight carried and its limit; the recipe table and crafting in progress; the stat modifiers the equipment gives; what other players see (EquipmentVisuals); recent item log lines (including refusals) and warnings (unknown items, a missing or broken item table). " + EditorInventoryCommands.locationDoc
     public static let isReadOnly = true
     public static let isIdempotent = true
     public static func unavailableReason(in session: EditorSession) -> String? { nil }
@@ -192,20 +208,28 @@ public enum InventoryGiveCommand: EditorCommand {
         public var items: [ItemGrant]
         /// Adds an Inventory reading this item table when the entity has none.
         public var table: String?
-        public init(entity: EntityID, items: [ItemGrant], table: String? = nil) {
+        /// Money (the smallest coin) given with the items.
+        public var money: Int?
+        /// Other currencies by name given with the items ({"honor": 50}).
+        public var currencies: [String: Int]?
+        public init(entity: EntityID, items: [ItemGrant] = [], table: String? = nil, money: Int? = nil, currencies: [String: Int]? = nil) {
             self.entity = entity
             self.items = items
             self.table = table
+            self.money = money
+            self.currencies = currencies
         }
     }
 
     public static let id: CommandID = "inventory.give"
     public static let title = "Give Items"
-    public static let doc = "Puts items in an entity's bags, as loot or a quest reward would (World.grantItems): `items` [{item (an item table row id), count, properties (per-instance data such as a random suffix)}]. All or nothing: refused when they don't all fit, an item is unknown, or a unique item is already owned. Stacks fill first; bind-on-pickup items bind to the inventory's owner. With `table`, an entity without an Inventory gets one reading that item table. Returns where they went and the inventory."
+    public static let doc = "Puts items in an entity's bags, as loot or a quest reward would (World.grantItems): `items` [{item (an item table row id), count, properties (per-instance data such as a random suffix)}], with `money` and `currencies` ({\"honor\": 50}: Inventory.currencies) in the same edit. All or nothing: refused when they don't all fit, would take it over its weight limit (tooHeavy), an item is unknown, or a unique item is already owned. Stacks fill first; bind-on-pickup items bind to the inventory's owner. With `table`, an entity without an Inventory gets one reading that item table. Returns where they went and the inventory."
     public static let isUndoable = true
     public static func unavailableReason(in session: EditorSession) -> String? { nil }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> InventoryChangeResult {
-        guard !arguments.items.isEmpty else { throw CommandError.failed("\(title): give at least one item") }
+        guard !arguments.items.isEmpty || (arguments.money ?? 0) != 0 || !(arguments.currencies ?? [:]).isEmpty else {
+            throw CommandError.failed("\(title): give at least one item, money or a currency")
+        }
         let entity = try session.world.require(arguments.entity)
         if !session.world.has(Inventory.self, for: entity) {
             guard let table = arguments.table else {
@@ -213,7 +237,9 @@ public enum InventoryGiveCommand: EditorCommand {
             }
             try session.commands.check(session.perform(try AddComponentCommand(entity, Inventory(table: table), in: session.world, label: title)), title)
         }
-        return try session.changeInventory(arguments.entity, title) { session.world.grantItems(arguments.items, to: $0) }
+        return try session.changeInventory(arguments.entity, title) {
+            session.world.grantItems(arguments.items, money: arguments.money ?? 0, currencies: arguments.currencies ?? [:], to: $0)
+        }
     }
 }
 
