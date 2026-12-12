@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 492 tools.
+named by its id (see README › Use the editor › AI control). 498 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -13,6 +13,7 @@ optional arguments.
 | Namespace | Tools |
 |---|---|
 | `ability` | [`ability.cast`](#abilitycast), [`ability.edit`](#abilityedit), [`ability.examples`](#abilityexamples), [`ability.get`](#abilityget), [`ability.log`](#abilitylog), [`ability.new`](#abilitynew), [`ability.open`](#abilityopen), [`ability.preview`](#abilitypreview), [`ability.set`](#abilityset), [`ability.state`](#abilitystate) |
+| `achievements` | [`achievements.get`](#achievementsget), [`achievements.new`](#achievementsnew), [`achievements.reset`](#achievementsreset), [`achievements.setStat`](#achievementssetstat), [`achievements.unlock`](#achievementsunlock) |
 | `activity` | [`activity.clear`](#activityclear), [`activity.list`](#activitylist), [`activity.revert`](#activityrevert) |
 | `ai` | [`ai.settings`](#aisettings) |
 | `animGraph` | [`animGraph.assign`](#animgraphassign), [`animGraph.bones`](#animgraphbones), [`animGraph.clipEvents`](#animgraphclipevents), [`animGraph.edit`](#animgraphedit), [`animGraph.get`](#animgraphget), [`animGraph.hitboxes`](#animgraphhitboxes), [`animGraph.new`](#animgraphnew), [`animGraph.open`](#animgraphopen), [`animGraph.set`](#animgraphset), [`animGraph.setClipEvents`](#animgraphsetclipevents) |
@@ -86,6 +87,7 @@ optional arguments.
 | `spawner` | [`spawner.get`](#spawnerget), [`spawner.new`](#spawnernew), [`spawner.preview`](#spawnerpreview), [`spawner.set`](#spawnerset) |
 | `sprite` | [`sprite.draw`](#spritedraw), [`sprite.edit`](#spriteedit), [`sprite.get`](#spriteget), [`sprite.importSheet`](#spriteimportsheet), [`sprite.new`](#spritenew), [`sprite.open`](#spriteopen), [`sprite.set`](#spriteset) |
 | `stats` | [`stats.get`](#statsget) |
+| `steam` | [`steam.depots`](#steamdepots) |
 | `strings` | [`strings.check`](#stringscheck), [`strings.edit`](#stringsedit), [`strings.examples`](#stringsexamples), [`strings.export`](#stringsexport), [`strings.get`](#stringsget), [`strings.import`](#stringsimport), [`strings.language`](#stringslanguage), [`strings.new`](#stringsnew), [`strings.open`](#stringsopen), [`strings.preview`](#stringspreview), [`strings.set`](#stringsset) |
 | `table` | [`table.edit`](#tableedit), [`table.exportCsv`](#tableexportcsv), [`table.get`](#tableget), [`table.importCsv`](#tableimportcsv), [`table.new`](#tablenew), [`table.open`](#tableopen), [`table.query`](#tablequery), [`table.set`](#tableset) |
 | `target` | [`target.click`](#targetclick), [`target.get`](#targetget), [`target.set`](#targetset), [`target.tab`](#targettab) |
@@ -334,6 +336,115 @@ Result:
 - `movementMultiplier`: number
 - `pets`: [entity id]
 - `target?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+
+## achievements
+
+### `achievements.get`
+
+**Get Achievements** · _read-only_, _idempotent_
+
+Reads the project's achievements (the table at runtime.achievements.table, default Data/achievements.table): each definition, its name and description in the current language, the stats they read, and problems (a stat without a threshold, a threshold without a stat, Steam names used twice or with characters Steam refuses, localization keys no .strings file has, bad cells). In play mode also each one's progress (unlocked, when, the stat's value against the threshold), every stat's value, the toast on screen and warnings from the running game.
+
+Arguments: none.
+
+Result:
+
+- `achievements`: [{definition: object, displayDescription: string, displayName: string, progress?: object}]
+- `path`: string
+- `playing`: boolean
+- `statValues?`: object
+- `stats`: [{id: string, type: "int" \| "float"}]
+- `toast?`: string
+- `toastsShown?`: integer
+- `warnings`: [string]
+
+### `achievements.new`
+
+**New Achievements Table**
+
+Writes the project's achievements table (Roadmap 7C): a Data Table with one row per achievement (the row id is its id) and the columns name, description, nameKey, descriptionKey (Localization keys, which win over the text), icon, lockedIcon (images), hidden (bool: lists hide it until unlocked), stat + threshold (the stat that unlocks it; no stat: a manual unlock from code or the Unlock Achievement node), statType (int or float, as Steam keeps it), steamName (its Steam API name; empty: the id) and order. Without `rows` it has three examples. Fails when the file exists (edit it with table.edit). Exported games and play mode load it; unlocks show the achievementToast `.ui` (runtime.achievements.toastLayout replaces it: uiLayout.new {preset: "achievementToast"}) and are saved in the `_achievements` save slot, and synced to Steam when runtime.steam is on. Returns what achievements.get does.
+
+Arguments:
+
+- `path?`: string
+- `rows?`: [boolean]
+
+Result:
+
+- `achievements`: [{definition: object, displayDescription: string, displayName: string, progress?: object}]
+- `path`: string
+- `playing`: boolean
+- `statValues?`: object
+- `stats`: [{id: string, type: "int" \| "float"}]
+- `toast?`: string
+- `toastsShown?`: integer
+- `warnings`: [string]
+
+### `achievements.reset`
+
+**Reset Achievements**
+
+Locks achievements again in the running game (play mode): one (`id`) or all, and with `stats` sets their stats back to 0. Returns what achievements.get does.
+
+Arguments:
+
+- `id?`: string
+- `stats?`: boolean
+
+Result:
+
+- `achievements`: [{definition: object, displayDescription: string, displayName: string, progress?: object}]
+- `path`: string
+- `playing`: boolean
+- `statValues?`: object
+- `stats`: [{id: string, type: "int" \| "float"}]
+- `toast?`: string
+- `toastsShown?`: integer
+- `warnings`: [string]
+
+### `achievements.setStat`
+
+**Set Achievement Stat**
+
+Sets (`value`) or adds to (`add`) a stat in the running game (play mode), unlocking the achievements whose threshold it reaches (with their toasts) and raising progress events at a quarter, half and three quarters. Returns what achievements.get does.
+
+Arguments:
+
+- `add?`: number
+- `stat`: string
+- `value?`: number
+
+Result:
+
+- `achievements`: [{definition: object, displayDescription: string, displayName: string, progress?: object}]
+- `path`: string
+- `playing`: boolean
+- `statValues?`: object
+- `stats`: [{id: string, type: "int" \| "float"}]
+- `toast?`: string
+- `toastsShown?`: integer
+- `warnings`: [string]
+
+### `achievements.unlock`
+
+**Unlock Achievement**
+
+Unlocks an achievement in the running game (play mode), as game code or the Unlock Achievement node would: the unlock toast shows (look at it with view.screenshot {source: "game"}) and On Achievement Unlocked nodes run. Play mode keeps the record in memory: stopping forgets it. Fails for an unknown id; unlocking one twice changes nothing. Returns what achievements.get does.
+
+Arguments:
+
+- `id`: string
+
+Result:
+
+- `achievements`: [{definition: object, displayDescription: string, displayName: string, progress?: object}]
+- `path`: string
+- `playing`: boolean
+- `statValues?`: object
+- `stats`: [{id: string, type: "int" \| "float"}]
+- `toast?`: string
+- `toastsShown?`: integer
+- `warnings`: [string]
 
 ## activity
 
@@ -2579,7 +2690,7 @@ Result:
 
 **Build Game** · _deferred_
 
-Exports the project as a standalone game: cooks every asset reachable from the scenes into one pack (textures block-compressed for the target GPU family, no source files; a Web build has a pack per family, BC and ASTC, and the page downloads the one the browser's GPU samples, unless `textureFamily` names one), builds the game module (a generated one that only plays the scenes when the project has no game code) and Engine in release and links them into one executable, and lays out a runnable app (macOS: <output>/<Name>.app; Linux: <output>/<Name>/ with run.sh; Web: <output>/<Name>/, a static folder with index.html, the .wasm and the pack, to host on any web server and play in a browser: WebGPU, or WebGL 2 where WebGPU is missing; `renderer` (auto, webgpu or webgl2) picks the one it starts with). Runs in the background (the first build compiles Engine in release, minutes; later ones seconds); progress and errors go to the console. Returns the output path, the pack's contents and sizes, and timings. `platform`, `architecture` (x86_64 or arm64) and `configuration` (release or debug) pick what is built; only this machine's platform can be built (macOS builds either architecture, other platforms only their own), except with `docker: true`, which builds a Linux game in a container from any machine for either architecture (Docker must be installed and running; the first build takes many minutes). `platform: web` builds from any machine with the open-source Swift toolchain and its WebAssembly SDK (the error says how to install them); the result reports the .wasm's gzip and brotli sizes. `output` may be any folder. `cookOnly` writes just the pack (for any platform). The output folder is replaced.
+Exports the project as a standalone game: cooks every asset reachable from the scenes into one pack (textures block-compressed for the target GPU family, no source files; a Web build has a pack per family, BC and ASTC, and the page downloads the one the browser's GPU samples, unless `textureFamily` names one), builds the game module (a generated one that only plays the scenes when the project has no game code) and Engine in release and links them into one executable, and lays out a runnable app (macOS: <output>/<Name>.app; Linux: <output>/<Name>/ with run.sh; Web: <output>/<Name>/, a static folder with index.html, the .wasm and the pack, to host on any web server and play in a browser: WebGPU, or WebGL 2 where WebGPU is missing; `renderer` (auto, webgpu or webgl2) picks the one it starts with). Runs in the background (the first build compiles Engine in release, minutes; later ones seconds); progress and errors go to the console. Returns the output path, the pack's contents and sizes, and timings. `platform`, `architecture` (x86_64 or arm64) and `configuration` (release or debug) pick what is built; only this machine's platform can be built (macOS builds either architecture, other platforms only their own), except with `docker: true`, which builds a Linux game in a container from any machine for either architecture (Docker must be installed and running; the first build takes many minutes). `platform: web` builds from any machine with the open-source Swift toolchain and its WebAssembly SDK (the error says how to install them); the result reports the .wasm's gzip and brotli sizes. `output` may be any folder. `cookOnly` writes just the pack (for any platform). The output folder is replaced. Projects with runtime.steam on get steam_appid.txt beside the executable (development runs); `steam: true` then lays out Steam depots from this build and the other platforms' exported ones (as steam.depots, which says what it writes).
 
 Arguments:
 
@@ -2591,6 +2702,7 @@ Arguments:
 - `platform?`: "macos" \| "linux" \| "windows" \| "web"
 - `renderer?`: "auto" \| "webgpu" \| "webgl2"
 - `scenes?`: [string]
+- `steam?`: boolean
 - `textureFamily?`: "bc" \| "astc"
 - `textures?`: "compress" \| "asImported"
 
@@ -2602,6 +2714,7 @@ Result:
 - `outputPath`: string
 - `packPath`: string
 - `servers?`: [{architecture: "x86_64" \| "arm64", executableBytes: integer, executablePath: string, image?: string, outputPath: string}]
+- `steam?`: {appBuildScript: string, command: string, contentFolders: object, depotScripts: object, fileCounts: object, output: string, steamLibraries: [string], warnings: [string]}
 - `summary`: string
 - `totalSeconds`: number
 - `warnings?`: [string]
@@ -2629,6 +2742,7 @@ Result:
 - `outputPath`: string
 - `packPath`: string
 - `servers?`: [{architecture: "x86_64" \| "arm64", executableBytes: integer, executablePath: string, image?: string, outputPath: string}]
+- `steam?`: {appBuildScript: string, command: string, contentFolders: object, depotScripts: object, fileCounts: object, output: string, steamLibraries: [string], warnings: [string]}
 - `summary`: string
 - `totalSeconds`: number
 - `warnings?`: [string]
@@ -7137,7 +7251,7 @@ Result:
 - `appearance?`: {effectiveUIScale: number, theme: string, themes: [string], uiScale: number}
 - `editor`: {cameraFieldOfView?: number, cameraFlySpeed?: number, checkForUpdates?: boolean, codeEditor?: string (7 cases), codeEditorCommand?: string, reloadGameOnSave?: boolean, snapRotateDegrees?: number, snapScale?: number, snapTranslate?: number}
 - `gameTargets?`: [string]
-- `project?`: {build?: {enginePackage?: string, include?: [string], name?: string, output?: string, scenes?: [string], textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {network?: object, physics?: object, ui?: object, window?: object}, version?: integer}
+- `project?`: {build?: {enginePackage?: string, include?: [string], name?: string, output?: string, scenes?: [string], steam?: object, textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {achievements?: object, network?: object, physics?: object, steam?: object, ui?: object, window?: object}, version?: integer}
 - `projectPath?`: string
 - `scenes?`: [string]
 
@@ -7176,20 +7290,20 @@ Result:
 
 **Project Settings** · _idempotent_
 
-Changes the open project's settings (the Settings window's Project tab) and writes Project.json. `name` sets the display name; `game`, `build` and `runtime` each replace their whole section (read it with settings.get, change it, send it back); `clear` removes sections. `runtime.window` (title, width, height, vsync, quality low|medium|high|ultra, showDebugOverlay, renderResolution native|720p|1080p|4k|<w>x<h>|quality|balanced|performance|ultraperformance|<factor>x, upscaler bilinear|fsr1|metalfx|metalfx-temporal|taau|fsr3, upscalerSharpness 0-4 stops, msaa 1|2|4|8, backend metal|vulkan, minWidth, minHeight, allowLargerThanScreen) applies to exported games; `runtime.physics` (gravity [x,y,z], gravity2D [x,y], fixedTimestep in seconds) applies in play mode and exported games; `runtime.network.serverURL` (ws://host:7778, wss://host:7778 or host:7777) makes exported games join that dedicated server as clients (web builds need ws:// or wss://). AI clients can't change `game`, `build.enginePackage` or `build.output` (they decide what code runs and where files go): change those in the editor. Not while playing.
+Changes the open project's settings (the Settings window's Project tab) and writes Project.json. `name` sets the display name; `game`, `build` and `runtime` each replace their whole section (read it with settings.get, change it, send it back); `clear` removes sections. `runtime.window` (title, width, height, vsync, quality low|medium|high|ultra, showDebugOverlay, renderResolution native|720p|1080p|4k|<w>x<h>|quality|balanced|performance|ultraperformance|<factor>x, upscaler bilinear|fsr1|metalfx|metalfx-temporal|taau|fsr3, upscalerSharpness 0-4 stops, msaa 1|2|4|8, backend metal|vulkan, minWidth, minHeight, allowLargerThanScreen) applies to exported games; `runtime.physics` (gravity [x,y,z], gravity2D [x,y], fixedTimestep in seconds) applies in play mode and exported games; `runtime.network.serverURL` (ws://host:7778, wss://host:7778 or host:7777) makes exported games join that dedicated server as clients (web builds need ws:// or wss://). `runtime.achievements` (table, toastLayout, toasts, toastSeconds 0.5-30) and `runtime.steam` (enabled, appID, cloudSaves, richPresence, pauseOnOverlay, restartThroughSteam, steamInput) set up achievements and Steam in play mode and exported games; `build.steam` (appID, depots {windows, macos, linux}, description, branch, output) is what steam.depots lays out (Roadmap 7C). AI clients can't change `game`, `build.enginePackage`, `build.output` or `build.steam.output` (they decide what code runs and where files go): change those in the editor. Not while playing.
 
 Arguments:
 
-- `build?`: {enginePackage?: string, include?: [string], name?: string, output?: string, scenes?: [string], textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}
+- `build?`: {enginePackage?: string, include?: [string], name?: string, output?: string, scenes?: [string], steam?: {appID?: integer, branch?: string, depots?: object, description?: string, output?: string}, textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}
 - `clear?`: [string]
 - `game?`: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}
 - `name?`: string
-- `runtime?`: {network?: {serverURL?: string}, physics?: {fixedTimestep?: number, gravity?: number[3], gravity2D?: number[2]}, ui?: {colors?: object, fontSize?: number, theme?: string}, window?: {allowLargerThanScreen?: boolean, backend?: "metal" \| "vulkan" \| "webgpu" \| "webgl2" \| "null", height?: integer, minHeight?: integer, minWidth?: integer, msaa?: integer, quality?: "low" \| "medium" \| "high" \| "ultra", renderResolution?: string, showDebugOverlay?: boolean, title?: string, upscaler?: string, upscalerSharpness?: number, vsync?: boolean, width?: integer}}
+- `runtime?`: {achievements?: {table?: string, toastLayout?: string, toastSeconds?: number, toasts?: boolean}, network?: {serverURL?: string}, physics?: {fixedTimestep?: number, gravity?: number[3], gravity2D?: number[2]}, steam?: {appID?: integer, cloudSaves?: boolean, enabled?: boolean, pauseOnOverlay?: boolean, restartThroughSteam?: boolean, richPresence?: boolean, steamInput?: boolean}, ui?: {colors?: object, fontSize?: number, theme?: string}, window?: {allowLargerThanScreen?: boolean, backend?: "metal" \| "vulkan" \| "webgpu" \| "webgl2" \| "null", height?: integer, minHeight?: integer, minWidth?: integer, msaa?: integer, quality?: "low" \| "medium" \| "high" \| "ultra", renderResolution?: string, showDebugOverlay?: boolean, title?: string, upscaler?: string, upscalerSharpness?: number, vsync?: boolean, width?: integer}}
 
 Result:
 
 - `path`: string
-- `project`: {build?: {enginePackage?: string, include?: [string], name?: string, output?: string, scenes?: [string], textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {network?: object, physics?: object, ui?: object, window?: object}, version?: integer}
+- `project`: {build?: {enginePackage?: string, include?: [string], name?: string, output?: string, scenes?: [string], steam?: object, textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {achievements?: object, network?: object, physics?: object, steam?: object, ui?: object, window?: object}, version?: integer}
 
 ## sfx
 
@@ -7907,6 +8021,30 @@ Result:
 - `viewport?`: [integer]
 - `viewportCulled?`: integer
 - `viewportDrawn?`: integer
+
+## steam
+
+### `steam.depots`
+
+**Lay Out Steam Depots**
+
+Lays out the project's exported builds as Steam depots for steamcmd (Roadmap 7C), without running it or uploading: under build.steam.output (default Build/steam) scripts/app_build_<app>.vdf (AppID, Desc, SetLive for build.steam.branch unless it is default, the depots), scripts/depot_build_<depot>.vdf per platform (ContentRoot, a recursive FileMapping, FileExclusions for steam_appid.txt and debug symbols), content/<platform>/ (a copy of Build/<platform>-<arch>/ from game.build) and README.txt with the steamcmd command. Set build.steam {appID, depots: {windows, macos, linux}, description, branch} with settings.setProject first (IDs from the Steamworks partner site; never commit real ones to a public repository). The Steamworks redistributable is copied into each depot from STEAMWORKS_SDK when the editor has it set; otherwise a warning says the game will run without Steam. Exported builds of projects with runtime.steam on carry steam_appid.txt for development runs; depots leave it out. Returns the scripts, content folders, file counts, warnings and the upload command.
+
+Arguments:
+
+- `configuration?`: "release" \| "debug"
+- `platforms?`: [string]
+
+Result:
+
+- `appBuildScript`: string
+- `command`: string
+- `contentFolders`: object
+- `depotScripts`: object
+- `fileCounts`: object
+- `output`: string
+- `steamLibraries`: [string]
+- `warnings`: [string]
 
 ## strings
 
