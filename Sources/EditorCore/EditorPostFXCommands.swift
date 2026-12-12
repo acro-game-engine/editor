@@ -29,7 +29,8 @@ public enum EditorPostFXCommands {
         ambientOcclusionRadius (m, 0..5), screenSpaceGI (bool, one bounce of the lit image, probes off screen), \
         screenSpaceGIIntensity (0..2), screenSpaceGIDistance (m, 0..50), screenSpaceReflections (bool, reflection probes where \
         the trace misses), screenSpaceReflectionsIntensity (0..1), screenSpaceReflectionsMaxRoughness (0..1), \
-        screenSpaceReflectionsDistance (m, 0..200). Presets: \
+        screenSpaceReflectionsDistance (m, 0..200); rainOnLens (0..1, raindrops on the lens while the camera is under the open \
+        sky in a WeatherVolume's rain, 0 off; off on low quality). Presets: \
         \(PostFXPreset.allCases.map(\.rawValue).joined(separator: ", ")). Assign a profile to a camera (Camera.postFX) or a \
         PostFXVolume component (profile, shape box|sphere, size, radius, blendDistance, priority, weight, isGlobal) with postfx.assign.
         """
