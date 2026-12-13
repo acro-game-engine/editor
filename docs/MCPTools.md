@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 538 tools.
+named by its id (see README › Use the editor › AI control). 543 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -95,6 +95,7 @@ optional arguments.
 | `stats` | [`stats.get`](#statsget) |
 | `steam` | [`steam.depots`](#steamdepots) |
 | `strings` | [`strings.check`](#stringscheck), [`strings.edit`](#stringsedit), [`strings.examples`](#stringsexamples), [`strings.export`](#stringsexport), [`strings.get`](#stringsget), [`strings.import`](#stringsimport), [`strings.language`](#stringslanguage), [`strings.new`](#stringsnew), [`strings.open`](#stringsopen), [`strings.preview`](#stringspreview), [`strings.set`](#stringsset) |
+| `style` | [`style.apply`](#styleapply), [`style.check`](#stylecheck), [`style.get`](#styleget), [`style.presets`](#stylepresets), [`style.set`](#styleset) |
 | `table` | [`table.edit`](#tableedit), [`table.exportCsv`](#tableexportcsv), [`table.get`](#tableget), [`table.importCsv`](#tableimportcsv), [`table.new`](#tablenew), [`table.open`](#tableopen), [`table.query`](#tablequery), [`table.set`](#tableset) |
 | `target` | [`target.click`](#targetclick), [`target.get`](#targetget), [`target.set`](#targetset), [`target.tab`](#targettab) |
 | `terrain` | [`terrain.edit`](#terrainedit), [`terrain.get`](#terrainget), [`terrain.new`](#terrainnew), [`terrain.open`](#terrainopen), [`terrain.paint`](#terrainpaint), [`terrain.scatter`](#terrainscatter), [`terrain.sculpt`](#terrainsculpt), [`terrain.set`](#terrainset) |
@@ -8948,6 +8949,101 @@ Result:
 - `languages`: [string]
 - `path`: string
 - `progress`: [string]
+- `warnings`: [string]
+
+## style
+
+### `style.apply`
+
+**Apply Project Style** · _undoable_
+
+Fixes assets to match the project style: writes each style.check fix into its file (only that value; the rest of the file stays) for one `path`, a list of `paths` or every styled asset, optionally only some `rules`, as one undo step. Returns the files changed, the fixes and what the check still finds (excluded assets are left alone). Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `path?`: string
+- `paths?`: [string]
+- `rules?`: [string]
+
+Result:
+
+- `changed`: [string]
+- `fixed`: integer
+- `fixes`: object
+- `remaining`: integer
+- `summary`: string
+- `warnings`: [string]
+
+### `style.check`
+
+**Check Project Style** · _read-only_, _idempotent_
+
+Reports the assets that don't match the project style: per value its `asset`, `field` ("parts[2].color"), `rule` (palette, saturation, value, roughness, metalness, edgeWear, texelDensity, pixelsPerUnit, pixelGrid, paletteLock), `severity` (info: small, the importer applies it anyway; warning; error: far off), a `message` naming the nearest palette color or the range, the file's `value` and the `fix` style.apply writes. Excluded assets (the style's `exclude`) are listed apart. `preset` checks against a preset without changing the project. Read-only.
+
+Arguments:
+
+- `limit?`: integer
+- `path?`: string
+- `paths?`: [string]
+- `preset?`: string
+- `severity?`: string
+
+Result:
+
+- `checked`: integer
+- `counts`: object
+- `excluded`: [string]
+- `issues`: [{asset: string, field: string, fix: any, message: string, path: [integer], rule: string (10 cases), severity: "info" \| "warning" \| "error", value: any}]
+- `more`: integer
+- `summary`: string
+
+### `style.get`
+
+**Get Project Style** · _read-only_, _idempotent_
+
+Reads the project style (Assets/Project.style): its keys, how colors are styled, problems with it and the style check's one-line summary. `exists` false: the project has no style (style.set makes one). Assets/Project.style (every key optional): preset (informational), colors free|range|palette (default: palette when there is one, else range), palette {"name": "#rrggbb" or [r,g,b] sRGB}, palettes {category: {name: color}} (categories: a mesh build part's look name or "metal", a character's skin|body|legs|accent|eyes, hair (grooms), cloth, terrain, water and sky (these two only with a palette of their own)), saturation [min, max] and value [min, max] (HSV 0..1, range colors), roughness [min, max], metalness any|binary|none, edgeWear 0..1 (mesh build look parts without a wear), texelDensity px/m (look textures and automatic terrain albedo are generated at it; worldUV textures and terrain sizes more than 2x off are reported), pixelArt {pixelsPerUnit, paletteLock (sprite palettes snap to palette)} (sprite pivots must sit on whole pixels), applyOnImport (default true; false only checks), exclude [paths under Assets/, * wildcards] (the per-asset opt-out). Styled files: .meshbuild, .material (plain), .proctex, .character, .groom, .cloth, .sprite, .tilemap, .terrain, .path, .water, .weather.
+
+Arguments: none.
+
+Result:
+
+- `check?`: string
+- `colorMode?`: string
+- `exists`: boolean
+- `path`: string
+- `style?`: {applyOnImport?: boolean, colors?: "free" \| "range" \| "palette", edgeWear?: number, exclude?: [string], metalness?: "any" \| "binary" \| "none", palette?: object, palettes?: object, pixelArt?: {paletteLock?: boolean, pixelsPerUnit?: number}, preset?: string, roughness?: number[2], saturation?: number[2], texelDensity?: number, value?: number[2]}
+- `warnings`: [string]
+
+### `style.presets`
+
+**Project Style Presets** · _read-only_, _idempotent_
+
+Lists the style presets (realistic, stylized: hand-painted, lowPoly: flat, pixelArt) with a summary and their full style; style.set {preset} starts the project's style from one. Read-only.
+
+Arguments: none.
+
+### `style.set`
+
+**Set Project Style** · _undoable_
+
+Writes the project style in one undoable step: a `preset` or a whole `style`, then `changes` (keys over it; palette and palettes merge by name, null removes), `optOut` / `optIn` asset paths (the per-asset opt-out, `exclude`), or `remove: true` to delete it. Every asset the style covers is reimported with it. Returns the style, its problems and the check's summary; run style.check for the assets that don't match and style.apply to fix them. Assets/Project.style (every key optional): preset (informational), colors free|range|palette (default: palette when there is one, else range), palette {"name": "#rrggbb" or [r,g,b] sRGB}, palettes {category: {name: color}} (categories: a mesh build part's look name or "metal", a character's skin|body|legs|accent|eyes, hair (grooms), cloth, terrain, water and sky (these two only with a palette of their own)), saturation [min, max] and value [min, max] (HSV 0..1, range colors), roughness [min, max], metalness any|binary|none, edgeWear 0..1 (mesh build look parts without a wear), texelDensity px/m (look textures and automatic terrain albedo are generated at it; worldUV textures and terrain sizes more than 2x off are reported), pixelArt {pixelsPerUnit, paletteLock (sprite palettes snap to palette)} (sprite pivots must sit on whole pixels), applyOnImport (default true; false only checks), exclude [paths under Assets/, * wildcards] (the per-asset opt-out). Styled files: .meshbuild, .material (plain), .proctex, .character, .groom, .cloth, .sprite, .tilemap, .terrain, .path, .water, .weather. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `changes?`: any — Any JSON value.
+- `optIn?`: [string]
+- `optOut?`: [string]
+- `preset?`: string
+- `remove?`: boolean
+- `style?`: {applyOnImport?: boolean, colors?: "free" \| "range" \| "palette", edgeWear?: number, exclude?: [string], metalness?: "any" \| "binary" \| "none", palette?: object, palettes?: object, pixelArt?: {paletteLock?: boolean, pixelsPerUnit?: number}, preset?: string, roughness?: number[2], saturation?: number[2], texelDensity?: number, value?: number[2]}
+
+Result:
+
+- `check?`: string
+- `colorMode?`: string
+- `exists`: boolean
+- `path`: string
+- `style?`: {applyOnImport?: boolean, colors?: "free" \| "range" \| "palette", edgeWear?: number, exclude?: [string], metalness?: "any" \| "binary" \| "none", palette?: object, palettes?: object, pixelArt?: {paletteLock?: boolean, pixelsPerUnit?: number}, preset?: string, roughness?: number[2], saturation?: number[2], texelDensity?: number, value?: number[2]}
 - `warnings`: [string]
 
 ## table

@@ -449,6 +449,7 @@ public enum EditorIcons {
         case "sky": return .material
         case "weather": return .material
         case "water": return .material
+        case "style": return .material
         case "world": return .scene
         case "prefab": return .prefab
         case "scene": return .scene

@@ -39,7 +39,7 @@ public enum BuiltinCommands {
         PrefabUnpackCommand.self, PrefabCreateVariantCommand.self,
         LogReadCommand.self, StatsGetCommand.self, DiagnosticsGetCommand.self,
     ] + EditorUICommands.all + EditorSafetyCommands.all + EditorGameModuleCommands.all + EditorBuildCommands.all
-      + EditorRecoveryCommands.all + EditorNetCommands.all + EditorLobbyCommands.all + EditorRollbackCommands.all + EditorLauncherCommands.all + EditorUpdateCommands.all + EditorScriptCommands.all + EditorFilesCommands.all
+      + EditorRecoveryCommands.all + EditorNetCommands.all + EditorLobbyCommands.all + EditorRollbackCommands.all + EditorStyleCommands.all + EditorLauncherCommands.all + EditorUpdateCommands.all + EditorScriptCommands.all + EditorFilesCommands.all
       + EditorProceduralTextureCommands.all + EditorSettingsCommands.all + [ViewAnimateInEditModeCommand.self]
       + EditorWorldCommands.all + EditorLightingCommands.all + EditorProfilerCommands.all + EditorAchievementCommands.all
 

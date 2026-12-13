@@ -7,7 +7,8 @@ import Foundation
 ///   gizmo snapping and the viewport camera (`tool.snapping`, `settings.setEditor`), reopening
 ///   the last project (`launcher.settings`) and what AI clients may do (`ai.settings`).
 /// - **Project**: the open project's `Project.json` (`settings.setProject`): name, game window,
-///   physics, Build Game's defaults and the game code.
+///   physics, Build Game's defaults and the game code; and its style (`Assets/Project.style`,
+///   `style.set`, `style.check`, `style.apply`: engine Roadmap 9C).
 ///
 /// Every field applies at once by running its command (numbers when the edit ends, text on
 /// Enter or when the field loses focus), so there is no Save button; a value the command
@@ -29,6 +30,8 @@ public final class SettingsDialog: Widget {
     private let scroll: ScrollView
     private var tabButtons: [(Tab, Button)] = []
     private let resetButton = Button("Reset Editor Settings", name: "settingsReset")
+    /// The Style section's check summary.
+    private let styleStatus = Label("", role: .secondary, name: "settingsStyleStatus")
     /// Pushes the current values into the fields (skipping ones being edited).
     private var refreshers: [() -> Void] = []
     /// The project the Project tab was built for (rebuilt when another one opens).
@@ -346,6 +349,8 @@ public final class SettingsDialog: Widget {
                  get: { [unowned self] in modes.firstIndex(of: project.build?.textures ?? .compress) ?? 0 },
                  set: { [unowned self] index in updateBuild { $0.textures = modes[index] == .compress ? nil : modes[index] } })
 
+        styleSection()
+
         section("Game code", note: "The Swift target the editor loads and hot-reloads.")
         gameTarget()
         text("Package folder", name: "settingsGamePackage", command: setProject, placeholder: "Found by searching up from the project",
@@ -360,6 +365,41 @@ public final class SettingsDialog: Widget {
         checkbox("Reload when its sources change", name: "settingsGameWatch", command: setProject,
                  get: { [unowned self] in project.game?.watch ?? session.editorSettings.reloadGameOnSave },
                  set: { [unowned self] on in updateGame { $0.watch = on == session.editorSettings.reloadGameOnSave ? nil : on } })
+    }
+
+    /// The Style section (Roadmap 9C): the project style's preset, the check's summary, and Check
+    /// and Apply buttons (the issues go to the console).
+    private func styleSection() {
+        section("Style", note: "Assets/Project.style: the palette and rules every builder applies when it generates (style.* tools).")
+        let presets: [ProjectStylePreset?] = [nil] + ProjectStylePreset.allCases
+        let titles = ["No style", "Realistic", "Stylized (hand-painted)", "Low-poly flat", "Pixel art"]
+        func current() -> Int {
+            guard let style = session.assets?.projectStyle() else { return 0 }
+            return presets.firstIndex { $0 != nil && $0?.rawValue == style.preset } ?? presets.count
+        }
+        dropdown("Preset", name: "settingsStylePreset", command: StyleSetCommand.id, options: titles + ["Custom"],
+                 tooltip: "Start the project's style from a preset (replaces its palette and rules)",
+                 get: current, set: { [unowned self] index in
+                     guard index != current(), index < presets.count else { return }
+                     session.run(StyleSetCommand.self, presets[index].map { .init(preset: $0.rawValue) } ?? .init(remove: true))
+                     styleStatus.text = session.assets?.styleCheck().summary ?? ""
+                 })
+        styleStatus.text = session.assets?.projectStyle() == nil ? "No style" : session.assets?.styleCheck().summary ?? ""
+        styleStatus.wraps = true
+        row("Assets", styleStatus)
+        buttons([
+            ("Check Style", "settingsStyleCheck", StyleCheckCommand.id, { [unowned self] in
+                guard let result = session.run(StyleCheckCommand.self, .init(limit: 20)) else { return }
+                styleStatus.text = result.summary
+                session.log.info("Style check: \(result.summary)")
+                for issue in result.issues { session.log.info("  \(issue.severity.rawValue): \(issue.asset) \(issue.message)") }
+            }),
+            ("Apply to All Assets", "settingsStyleApply", StyleApplyCommand.id, { [unowned self] in
+                guard let result = session.run(StyleApplyCommand.self, .init()) else { return }
+                styleStatus.text = result.summary
+                session.log.info("Applied the project style: \(result.fixed) values in \(result.changed.count) files; \(result.summary)")
+            }),
+        ])
     }
 
     /// The Build section's scene list: a row per scene (start scene first) with Make Start and
