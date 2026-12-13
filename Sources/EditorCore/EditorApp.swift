@@ -112,7 +112,6 @@ public final class EditorApp: Game, EditorHost {
     /// Outlines the interactable the player focuses in the Game view (`World.interactionFocus`).
     private var interactionOutline: SelectionOutlineRenderer?
     /// Draws `Sprite` components in the Scene and Game views.
-    private var sceneSprites: SceneSpriteDrawer!
     /// Selection and gizmos in the viewport (set up with the renderer, which it picks against).
     public private(set) var transformTool: TransformTool!
     private var currentView: SceneView?
@@ -271,7 +270,6 @@ public final class EditorApp: Game, EditorHost {
         gameTarget = try RenderTarget(device: engine.device, width: 640, height: 360, label: "game view")
         outline = try SelectionOutlineRenderer(device: engine.device)
         toolDrawRenderer = try DebugDrawRenderer(device: engine.device)
-        sceneSprites = SceneSpriteDrawer(device: engine.device)
         transformTool = TransformTool(meshes: sceneRenderer)
         do {
             thumbnails = try AssetThumbnails(device: engine.device, quality: engine.quality)
@@ -1761,15 +1759,11 @@ public final class EditorApp: Game, EditorHost {
             session.gameWorld.gameUI?.renderMapView(renderer: sceneRenderer, frame: frame)
             sceneRenderer.atmosphereViewSize = (gameTarget.width, gameTarget.height)
             sceneRenderer.beginViews(world: session.gameWorld, frame: frame, shadowFocus: game)
-            sceneSprites.prepare(world: session.gameWorld, assets: session.assets, reversedZ: game.reversedZ)
-            let sprites: (RenderPass) -> Void = { [unowned self] pass in
-                sceneSprites.render(into: pass, viewProjection: game.viewProjection, reversedZ: game.reversedZ)
-            }
             if session.isPlaying, let focus = session.gameWorld.interactionFocus(), let outliner = gameInteractionOutline() {
                 outliner.renderView(game, sceneRenderer: sceneRenderer, world: session.gameWorld, selection: [focus], primary: focus,
-                                    into: gameTarget, pixelScale: ui.scale, frame: frame, debugDraw: gameDraw, overlay: sprites)
+                                    into: gameTarget, pixelScale: ui.scale, frame: frame, debugDraw: gameDraw)
             } else {
-                sceneRenderer.renderView(game, into: gameTarget, frame: frame, debugDraw: gameDraw, overlay: sprites)
+                sceneRenderer.renderView(game, into: gameTarget, frame: frame, debugDraw: gameDraw)
             }
         }
         guard let view = currentView, sizer.width > 0, viewportWidget.isEffectivelyVisible else {
@@ -1782,11 +1776,9 @@ public final class EditorApp: Game, EditorHost {
         let world = session.world
         let debugView = DebugView(view: view.view, projection: view.projection,
                                   viewportSize: (target.width, target.height), reversedZ: view.reversedZ)
-        sceneSprites.prepare(world: world, assets: session.assets, reversedZ: view.reversedZ)
         outline.renderView(view, sceneRenderer: sceneRenderer, world: world, selection: session.selection.entities(in: world),
                            primary: session.selection.primaryEntity(in: world), into: target, pixelScale: ui.scale,
                            frame: frame, debugDraw: gizmos) { [unowned self] pass in
-            sceneSprites.render(into: pass, viewProjection: view.viewProjection, reversedZ: view.reversedZ)
             toolDrawRenderer.draw(toolDraw, in: pass, view: debugView)
         }
         scenePostFX.render(view: view, target: target, world: world, renderer: sceneRenderer, assets: session.assets,
@@ -2125,9 +2117,7 @@ extension EditorApp {
         if request.grid || request.gizmos { fillGizmos(draw, context: context, grid: request.grid, gizmos: request.gizmos) }
         let debugView = DebugView(view: view.view, projection: view.projection, viewportSize: (shot.width, shot.height),
                                   reversedZ: view.reversedZ)
-        sceneSprites.prepare(world: world, assets: session.assets, reversedZ: view.reversedZ)
         let overlay: (RenderPass) -> Void = { [unowned self] pass in
-            sceneSprites.render(into: pass, viewProjection: view.viewProjection, reversedZ: view.reversedZ)
             if request.gizmos && isViewport { toolDrawRenderer.draw(toolDraw, in: pass, view: debugView) }
         }
         if request.outline, let outliner = captureOutline ?? (try? SelectionOutlineRenderer(device: sceneRenderer.device,
