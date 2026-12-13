@@ -35,7 +35,26 @@ Builder tools let people and AI agents author game content inside the Acro edito
 | [Quests](#quests) | `.quest` | Quests: givers, objectives, prerequisites, chains, repeatables, rewards; phased NPCs |
 | [Zone maps](#zone-maps) | `.mapzone` | Minimap and world map tiles baked from a scene or terrain: stylized or a top-down render |
 
-Planned builders are tracked in [Tools.md](../Tools.md).
+Planned builders are tracked in [Tools.md](../Tools.md). Every builder that makes surfaces or pixels follows the [project style](#project-style).
+
+## Project style
+
+`Assets/Project.style` gives a project one look (engine Roadmap 9C). It is a JSON file (every key optional) with:
+
+- **Palettes**: `palette`, named colors (`"#rrggbb"` or `[r, g, b]`, sRGB), and `palettes`, named colors per category. A category is a mesh build part's `look` name (`stone`, `wood`…) or `metal` for metal parts, a character's region (`skin`, `body`, `legs`, `accent`, `eyes`), `hair` for grooms, `cloth`, `terrain` for terrain layers, `water` and `sky` (weather fog and dust). A field uses its category's palette if there is one, else `palette`. Water and sky only use a palette of their own.
+- **Colors**: `colors` is `free`, `range` (saturation and value are clamped to `saturation` and `value`, HSV 0 to 1) or `palette` (each color snaps to the nearest palette color, compared in OKLab).
+- **Surfaces**: `roughness` [min, max]; `metalness` `any`, `binary` (0 or 1) or `none`; `edgeWear`, the wear mesh build look parts get when they don't set one.
+- **Texel density**: `texelDensity` in texture pixels per meter. Mesh build looks are generated at the power of two closest to it over their `lookScale` (64 to 2048 pixels), and terrains with an automatic `albedoSize` bake at it. `worldUV` textures and terrain sizes more than twice off are reported.
+- **Pixel art**: `pixelArt.pixelsPerUnit` for sprites and tile maps, sprite pivots on whole pixels, and `paletteLock`, which snaps sprite palettes to `palette`.
+- **Opt-out**: `exclude` lists paths under `Assets/` (`*` matches anything) that keep their own look. `applyOnImport: false` turns the style into a check only.
+
+Builders apply the style when they generate: the Mesh Builder (colors, roughness, metalness, edge wear, look texture resolution), plain materials, procedural textures, characters and their attachments, grooms, cloth, terrain, paths, pixel sprites and tile maps (also when games read them). The file is read as a dependency, so changing it reimports what it styles. Water and weather profiles have nothing to generate, so they are only checked.
+
+**The check** (`style.check`) lists every value in a styled file that the style changes: the asset, the field (`parts[2].color`), the rule (palette, saturation, value, roughness, metalness, edgeWear, texelDensity, pixelsPerUnit, pixelGrid, paletteLock), a severity (info: small, applied on import anyway; warning; error: far off), a message naming the nearest palette color or the range, and the fix. `style.apply` writes the fixes into the files, for one asset, a list or all of them, as one undo step; only the fixed values change in each file.
+
+**Presets** (`style.presets`): `realistic` (albedo kept out of pure black and white, binary metalness, light wear, 512 px/m), `stylized` (hand-painted: a 20-color palette, matte, chunky worn edges, 256 px/m), `lowPoly` (a flat 16-color palette, rough, no metal, no wear) and `pixelArt` (PICO-8 locked on sprites, 16 pixels per unit). The engine has no toon or outline shading, so the style has no settings for them. The action template is stylized with its own palette, and the platformer template is pixel art.
+
+In the editor, **Settings › Project › Style** picks a preset and shows the check's summary. **Check Style** writes the issues to the console, and **Apply to All Assets** fixes them. MCP clients use `style.get`, `style.set` (`preset`, a whole `style`, `changes` merged over it, `optOut` / `optIn` paths, `remove`), `style.check` (`path`, `paths`, a `preset` to compare against, `severity`, `limit`), `style.apply` (`path`, `paths`, `rules`) and `style.presets`; see [MCPTools.md](MCPTools.md).
 
 ## Mesh Builder
 
