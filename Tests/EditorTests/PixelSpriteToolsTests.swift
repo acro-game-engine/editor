@@ -352,7 +352,7 @@ import QuartzCore
 
 @MainActor
 @Suite struct PixelSpriteSceneViewTests {
-    @Test func sceneViewQueuesSpriteComponentsFromSpriteAssets() throws {
+    @Test func sceneRendererLoadsSpriteComponentsFromSpriteAssets() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("PixelSpriteSceneViewTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -362,15 +362,21 @@ import QuartzCore
         sprite.stamp(rows: ["11", "11"], frame: 0, layer: 0)
         try #require(session.createPixelSpriteAsset(in: "Sprites", name: "Hero", sprite: sprite))
 
-        let drawer = SceneSpriteDrawer(device: try MetalRenderDevice(layer: CAMetalLayer(), sampleCount: 1))
+        let device = try MetalRenderDevice(layer: CAMetalLayer(), sampleCount: 1)
+        let renderer = try SceneRenderer(device: device, quality: .low)
+        renderer.assets = session.assets
         let world = World()
         world.spawn(Transform(), Sprite(atlas: SpriteAtlasHandle("Sprites/Hero.sprite"), frame: 1))
         world.spawn(Transform(), Sprite(atlas: SpriteAtlasHandle("not-a-sprite")))
         world.spawn(Transform(), Sprite(atlas: SpriteAtlasHandle("Sprites/Hero.sprite"), visible: false))
         world.propagateTransforms()
-        #expect(drawer.prepare(world: world, assets: session.assets, reversedZ: true) == 1, "unknown atlases and hidden sprites are skipped")
-        #expect(drawer.prepare(world: World(), assets: session.assets, reversedZ: true) == 0)
-        #expect(drawer.prepare(world: world, assets: nil, reversedZ: false) == 0, "no project: nothing to load")
+        // What `prepare` / `beginViews` do before the views draw.
+        renderer.prepareSprites(world: world)
+        #expect(Set(renderer.sprites.atlases.keys) == ["Sprites/Hero.sprite"], "only .sprite assets load")
+        renderer.assets = nil
+        renderer.sprites.atlases = [:]
+        renderer.prepareSprites(world: world)
+        #expect(renderer.sprites.atlases.isEmpty, "no project: nothing to load")
     }
 }
 #endif
