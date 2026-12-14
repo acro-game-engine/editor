@@ -85,6 +85,8 @@ public final class MeshBuilderView {
     private var pending: (build: MeshBuild, label: String, select: String?, previous: MeshBuild?)?
     /// A drag in progress in the viewport or the profile panel (MeshBuilderLiveEdit.swift).
     var liveEdit: LiveEdit?
+    /// Whether the Include button's file picker is open (MeshBuilderView+Relations.swift).
+    var includePickerOpen = false
 
     /// Call every frame: applies the pending edit and keeps the grid in step with the proxy.
     public func refresh() {
@@ -139,7 +141,9 @@ public final class MeshBuilderView {
             }
             shapes.addChild(button)
         }
+        addIncludeButton(to: shapes)  // MeshBuilderView+Relations.swift
         view.addChild(shapes)
+        addIncludePicker()
 
         view.addChild(Label("Parts", role: .secondary))
         listedParts = orderedParts()
@@ -150,6 +154,7 @@ public final class MeshBuilderView {
             return String(repeating: "    ", count: depth) + name + "  ·  " + (part?.shape.rawValue ?? "") + (part.map(Self.copiesSummary) ?? "")
                 + (part.map { sculptOf[$0.name] != nil ? Self.blendSummary($0) : "" } ?? "")
         }
+        (listedParts, partList.items) = withIncludedRows(listedParts, partList.items)  // included parts under their include part
         if let selectedPart, let row = listedParts.firstIndex(of: selectedPart) { partList.selectRow(row, reveal: true) }
         view.addChild(partList)
         let duplicate = Button("Duplicate", name: "meshBuildDuplicate") { [unowned self] in duplicateSelected() }
@@ -176,6 +181,7 @@ public final class MeshBuilderView {
         addSculptSection(for: part)
         addLookSection(for: part)  // MeshBuilderView+Looks.swift
         addPaintSection(for: part)  // MeshBuilderView+Paint.swift
+        addRelationsSection(for: part)  // attach, anchors, include (MeshBuilderView+Relations.swift)
         addSymmetrySection(for: part)
         addAnimationSection(for: part)
     }
@@ -218,7 +224,7 @@ public final class MeshBuilderView {
         view.addChild(HStack(spacing: 6, mirrorRow))
 
         let repetition = part.repetition
-        let count = NumberField(value: Double(repetition?.count ?? 1), isInteger: true, range: 1...Double(MeshBuildRepeat.maxCount),
+        let count = NumberField(value: Double(repetition?.along?.count ?? repetition?.on?.count ?? repetition?.count ?? 1), isInteger: true, range: 1...Double(MeshBuildRepeat.maxCount),
                                 step: 1, name: "meshBuildRepeatCount")
         count.tooltip = "Parts in all, this one included (1: no copies)"
         count.onEditEnded = { [unowned self] _, end in
@@ -227,6 +233,8 @@ public final class MeshBuilderView {
                 if n <= 1 { p.repetition = nil; return }
                 var r = p.repetition ?? MeshBuildRepeat(offset: Vec3(p.size.x + 0.1, 0, 0))
                 r.count = n
+                if r.along != nil { r.along?.count = n; r.along?.spacing = nil }
+                if r.on != nil { r.on?.count = n; r.on?.spacing = nil }
                 p.repetition = r
             }
         }
@@ -234,11 +242,15 @@ public final class MeshBuilderView {
         view.addChild(HStack(spacing: 6, [rowLabel("Repeat"), count]))
         guard let repetition else { return }
 
-        let modes = ["Line", "Ring around parent", "Ring around itself"]
-        let mode = repetition.radial == nil ? 0 : repetition.radial?.radius == nil ? 1 : 2
+        let modes = ["Line", "Ring around parent", "Ring around itself", "Along a path", "On a surface"]
+        let mode = repetition.along != nil ? 3 : repetition.on != nil ? 4 : repetition.radial == nil ? 0 : repetition.radial?.radius == nil ? 1 : 2
         let modeMenu = Dropdown(options: modes, selectedIndex: mode, name: "meshBuildRepeatMode") { [unowned self] index in
+            if index >= 3 { return editPart(name, label: "Repeat Part") { [build] p in Self.setPattern(along: index == 3, in: &p, build: build) } }
             editPart(name, label: "Repeat Part") { p in
                 guard var r = p.repetition else { return }
+                r.along = nil
+                r.on = nil
+                r.placements = nil
                 switch index {
                 case 0: r.radial = nil
                 case 1: r.radial = MeshBuildRepeat.Radial(axis: r.radial?.axis ?? .y, angle: r.radial?.angle ?? 360); r.offset = .zero
@@ -248,9 +260,10 @@ public final class MeshBuilderView {
                 p.repetition = r
             }
         }
-        modeMenu.tooltip = "A row of copies, a ring about the parent's origin, or a ring centered on this part"
+        modeMenu.tooltip = "A row of copies, a ring about the parent's origin, a ring centered on this part, copies along a path or spread over a part's surface"
         modeMenu.style.grow = 1
         view.addChild(HStack(spacing: 6, [rowLabel("Arrange"), modeMenu]))
+        if repetition.along != nil || repetition.on != nil { return addRepeatPatternRows(part) }  // MeshBuilderView+Relations.swift
 
         let offset = VectorField(count: 3, values: [repetition.offset.x, repetition.offset.y, repetition.offset.z].map(Double.init),
                                  step: 0.05, name: "meshBuildRepeatOffset")

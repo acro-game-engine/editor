@@ -90,6 +90,8 @@ public final class MeshBuilderWorkspace {
     private let gizmos = DebugDraw()
     private let toolDraw = DebugDraw()
     private var wasDragging = false
+    /// A Move drag of an attached part (MeshBuilderWorkspace+Relations.swift).
+    var attachDrag: AttachDrag?
     /// The wireframe of the last sculpt child shown as a ghost, by its part.
     private var ghost: (part: MeshBuildPart, lines: [(Vec3, Vec3)])?
 
@@ -305,6 +307,7 @@ public final class MeshBuilderWorkspace {
             input.move = .zero
             viewport.update(input) { [unowned self] view in toolContext(view: view) }
         }
+        followAttachedDrag(wasDragging: wasDragging)  // an attached part slides over its target
         let dragging = transformTool?.isDragging ?? false
         if wasDragging && !dragging { commitGizmoEdit() }
         wasDragging = dragging
@@ -481,6 +484,7 @@ public final class MeshBuilderWorkspace {
     /// multiplied into the part's size.
     private func commitGizmoEdit() {
         guard let builder else { return }
+        if commitAttachedDrag() { return }  // MeshBuilderWorkspace+Relations.swift
         var changes: [String: Transform] = [:]
         for entity in selection.entities(in: world) {
             if let name = part(of: entity), copySources[name] == nil, let transform = world.get(Transform.self, for: entity) { changes[name] = transform }
