@@ -18,37 +18,93 @@ public enum EditorMeshBuildCommands {
         MeshBuildCompareCommand.self,
         MeshBuildQueryCommand.self,
         MeshBuildExamplesCommand.self,
+        MeshBuildDocsCommand.self,  // MeshBuildDocs.swift
     ]
 
-    /// What the tool docs say about the file format, shared by the tools.
-    static let formatDoc = """
+    /// The core meshBuild.new carries (set and edit point to it): the conventions, the shape names, the most-used keys and the loop. The full reference is split into
+    /// `meshBuild.docs` topics (MeshBuildDocs.swift), so an agent loads only what it needs.
+    static let coreDoc: String =
+        "A mesh build is a model made of `parts` (and optional `animations`); every key is optional. " + conventionsDoc + " Shapes: "
+            + MeshBuildShape.allCases.map(\.rawValue).joined(separator: "|") + " (a group has no mesh: a pivot for children). "
+            + "Most-used part keys: name, shape, parent, position, rotation, size, segments, color [r,g,b] 0-1, look, wear, roughness, metallic, glow, bevel, mirror, repeat, profile (lathe/extrude), path (sweep), sections (loft), blend/smooth (sculpt children), attach. "
+            + workflowDoc + " The full reference is in meshBuild.docs {topic} (several: {topic: [\"sculpt\", \"looks\"]}); read the topics you use before building: "
+            + MeshBuildDocs.topicList + "."
+
+    /// What meshBuild.set and meshBuild.edit say about the format (meshBuild.new carries the core).
+    static let pointerDoc = "Parts and animations as in meshBuild.new (its description has the conventions); meshBuild.docs {topic} has the full reference: " + MeshBuildDocs.topicNames + "."
+
+    /// The file's part keys (the `conventions` topic).
+    static let partsDoc = """
         A mesh build is a model made of shapes: `parts` (each: name, shape \
         group|box|sphere|hemisphere|cylinder|cone|capsule|torus|tube|plane|wedge|pyramid|lathe|extrude|sculpt|sweep|loft|foliage|include|cage|text|decal, parent (another part's name; \
         children move with it), position [x,y,z] m: the part's center in the parent's space, rotation [x,y,z] degrees \
-        (about X, then Y, then Z, fixed axes; children inherit it), size [x,y,z] m (the box the shape fills; lathe/extrude/sweep/loft: a multiplier, see below), segments, \
+        (about X, then Y, then Z, fixed axes; children inherit it), size [x,y,z] m (the box the shape fills; lathe/extrude/sweep/loft: a multiplier, see the shapes and curves topics), segments, \
         thickness (tube wall), color [r,g,b] 0-1 sRGB, opacity, texture (path under Assets/ such as "Textures/brick.png" \
         or a .proctex, or "asset:<id>"), textureScale [u,v], worldUV (texture keeps its size in meters), metallic, \
         roughness, glow [r,g,b] emitted color, glowStrength, material (a .material asset replacing the look)) and \
-        `animations` (each: name, autoplay (default true; every autoplay animation plays at once in play mode and games), \
-        loop loop|once|pingPong, speed, motions (ready-made: {part, kind spin|bob|swing|pulse|shake, axis x|y|z (the \
-        part's own axes), amount (spin: turns, bob/shake: m, swing: degrees, pulse: growth fraction), period seconds}) \
-        and tracks (keyframes: {part, property position|rotation|scale, interpolation linear|hermite|step, keys [{time, \
-        value [x,y,z]}]}; values are relative to the part's rest pose: position offset in m, rotation degrees added, \
-        scale multiplier (1 = unchanged))). Every key is optional. A group part has no mesh: use it as a pivot (hinge, \
-        turret) for animated children. \
+        `animations` (see the animation topic). Every key is optional. A group part has no mesh: use it as a pivot (hinge, \
+        turret) for animated children. Other part keys: groom (a .groom file: fur grown on the part, see groom.apply), \
+        physicsMaterial (a .physmat asset: friction, bounce and sounds when it collides). File keys besides parts and \
+        animations: ao (looks topic), lod, lodDistances, impostor and wind (plants topic).
+        """
+
+    /// Units, axes and the origin (in the core and the `conventions` topic).
+    static let conventionsDoc = """
         Conventions: meters; +Y is up, the model's front faces -Z (the engine's forward), +X is its right. The origin is \
-        the model's base center: it stands on y=0, so a 1 m box on the ground has position [0,0.5,0]. Cylinders, cones, \
-        capsules and tubes run along Y: a wheel on an axle along X (a vehicle facing -Z) needs rotation [0,0,90], one \
-        on an axle along Z [90,0,0]. Real sizes: person 1.8 m, door 2 x 0.9 m, table top 0.75 m high, chair seat 0.45 m, \
-        car about 4.5 x 1.5 x 1.8 m (long, high, wide). \
+        the model's base center: it stands on y=0, so a 1 m box on the ground has position [0,0.5,0]. A part's position \
+        is its center in the parent's space; rotation [x,y,z] degrees turns it about X, then Y, then Z (fixed axes), and \
+        children inherit it. Cylinders, cones, capsules and tubes run along Y: a wheel on an axle along X (a vehicle \
+        facing -Z) needs rotation [0,0,90], one on an axle along Z [90,0,0]. Real sizes: person 1.8 m, door 2 x 0.9 m, \
+        table top 0.75 m high, chair seat 0.45 m, car about 4.5 x 1.5 x 1.8 m (long, high, wide).
+        """
+
+    /// What the primitives draw (the `shapes` topic, before `MeshBuildPart.shapesDoc`).
+    static let primitivesDoc = """
+        Primitives fill their part's `size` box, centered on its origin: box; sphere (an ellipsoid); hemisphere (flat \
+        base at the bottom of the box, dome up); cylinder (along Y: diameter size.x by size.z, height size.y); cone (along \
+        Y, tip up); capsule (along Y, rounded ends); torus (a ring in XZ, tube thickness size.y); tube (a hollow cylinder \
+        along Y, wall `thickness` m); plane (a flat quad in XZ facing up); wedge (a ramp: full height at -Z sloping to \
+        nothing at +Z); pyramid (square base, tip up). `segments` sets how smooth round shapes are.
+        """
+
+    /// The `animations` key (the `animation` topic).
+    static let animationDoc = """
+        Animations: `animations` (each: name, autoplay (default true; every autoplay animation plays at once in play \
+        mode and games), loop loop|once|pingPong, speed, motions (ready-made: {part, kind spin|bob|swing|pulse|shake, \
+        axis x|y|z (the part's own axes), amount (spin: turns, bob/shake: m, swing: degrees, pulse: growth fraction), \
+        period seconds}) and tracks (keyframes: {part, property position|rotation|scale, interpolation \
+        linear|hermite|step, keys [{time, value [x,y,z]}]}; values are relative to the part's rest pose: position offset \
+        in m, rotation degrees added, scale multiplier (1 = unchanged))). Animate a group part to swing its children \
+        about the group's origin (a hinge, a turret); a sculpt is one mesh, so animate the sculpt, not its children. \
+        meshBuild.edit adds motions and tracks with addMotions / addTracks (into `animation`); meshBuild.preview poses \
+        one with `animation` and `time`; mirror and repeat copies play their source's animation mirrored.
+        """
+
+    /// What every result reports (the `checks` topic).
+    static let resultsDoc = """
         Results include `bounds` (size, min, max, base), `triangles` and warnings about floating, buried, hidden or \
         out-of-scale parts, a model off the ground, parts sunk halfway into others, meshes passing through themselves, walls too thin \
-        to see and cages with holes or edges of three faces. Workflow: build, look at it with meshBuild.preview, fix the warnings, repeat; \
-        meshBuild.query measures the real surface (raycasts, surface points, sections, gaps); meshBuild.examples has correct builds to copy.
-        """ + " " + MeshBuildPart.shapesDoc + " " + MeshBuildPart.curvesDoc + " " + symmetryDoc + " " + relationsDoc + " " + MeshBuildPart.sculptDoc + " " + looksDoc + " " + MeshBuildPart.foliageDoc + " " + MeshBuildPart.cageDoc + " " + MeshBuildPart.paintDoc
-        + " " + MeshBuildPart.hardSurfaceDoc  // cuts, text and decals
+        to see and cages with holes or edges of three faces. meshBuild.get adds every part's world box.
+        """
 
-    /// The look part keys and the file's `ao` (appended to `formatDoc`).
+    /// The build loop (in the core and the `checks` topic).
+    static let workflowDoc = """
+        Workflow: build, look at it with meshBuild.preview and measure it with meshBuild.query (raycasts, surface points, \
+        sections, gaps on the real surface), fix the result's warnings, repeat; meshBuild.compare scores it against \
+        reference images; meshBuild.examples {technique} has correct builds to copy.
+        """
+
+    /// Which tool checks what (the `checks` topic).
+    static let checkToolsDoc = """
+        Checking tools: meshBuild.preview draws front, right, top and 3/4 views (`mode` wireframe|normals|xray|density \
+        for diagnostics, `section` to cut the model open, `focus`/`zoom`/`parts` for close-ups, `labels`, `highlight`); \
+        meshBuild.query answers with numbers (where a ray hits, the surface point seen from a side, outlines in a \
+        cutting plane, the gap or overlap between two parts); meshBuild.compare overlays reference images and lists \
+        where the silhouette and colors differ, with a lathe profile to copy; meshBuild.open and meshBuild.viewCamera \
+        show it in the Mesh Builder tab. Each tool's own description has its arguments.
+        """
+
+    /// The look part keys and the file's `ao` (the `looks` topic).
     static let looksDoc = """
         Looks: a part's look gives it a realistic surface (generated color, bump, roughness and metal textures, sized in \
         meters, so it looks right at any part size): \(MeshBuildLook.allCases.map(\.rawValue).joined(separator: "|")). \
@@ -75,7 +131,7 @@ public enum EditorMeshBuildCommands {
         "Eye Left", "shape": "sphere", "size": [0.024, 0.024, 0.024], "look": "eye", "eye": {"iris": "brown"}}.
         """
 
-    /// The `mirror` / `repeat` part keys (appended to `formatDoc`).
+    /// The `mirror` / `repeat` part keys (the `symmetry` topic).
     static let symmetryDoc = """
         Symmetry: a part's mirror ("x"|"y"|"z" or ["x","z"]: every combination) adds a mirror image of it and its children \
         across the parent's plane through its origin, and repeat {count (parts in all, the original first), offset [x,y,z] \
@@ -263,7 +319,7 @@ public enum MeshBuildNewCommand: EditorCommand {
 
     public static let id: CommandID = "meshBuild.new"
     public static let title = "New Mesh Build"
-    public static let doc = "Writes a .meshbuild file in `folder` (default: the Assets root) and imports it as a model (a prefab of its parts, one mesh and material per part), optionally placing it in the scene (`place`, at `position`; undoable). Returns the asset, its prefab, the part names, `bounds` and warnings. Edit it later with meshBuild.edit (small changes) or meshBuild.set (whole contents); placed copies update. " + EditorMeshBuildCommands.formatDoc
+    public static let doc = "Writes a .meshbuild file in `folder` (default: the Assets root) and imports it as a model (a prefab of its parts, one mesh and material per part), optionally placing it in the scene (`place`, at `position`; undoable). Returns the asset, its prefab, the part names, `bounds` and warnings. Edit it later with meshBuild.edit (small changes) or meshBuild.set (whole contents); placed copies update. " + EditorMeshBuildCommands.coreDoc
     public static func isAvailable(in session: EditorSession) -> Bool { hasProject(session) }
     public static func unavailableReason(in session: EditorSession) -> String? { noProjectReason }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> MeshBuildResult {
@@ -368,7 +424,7 @@ public enum MeshBuildSetCommand: EditorCommand {
 
     public static let id: CommandID = "meshBuild.set"
     public static let title = "Set Mesh Build"
-    public static let doc = "Replaces a .meshbuild file's whole contents and reimports it; placed copies update. Undoable. For a few changes, meshBuild.edit is shorter."
+    public static let doc = "Replaces a .meshbuild file's whole contents and reimports it; placed copies update. Undoable. For a few changes, meshBuild.edit is shorter. " + EditorMeshBuildCommands.pointerDoc
     public static let isUndoable = true
     public static let isIdempotent = true
     public static func isAvailable(in session: EditorSession) -> Bool { hasProject(session) }
@@ -425,7 +481,10 @@ public enum MeshBuildEditCommand: EditorCommand {
 
     public static let id: CommandID = "meshBuild.edit"
     public static let title = "Edit Mesh Build"
-    public static let doc = "Changes part of a .meshbuild file in one undoable step, in this order: removeParts, addParts, updateParts (name → fields to change; \"name\" renames; a key may be a glob pattern \"Leg*\", \"* Left\" or a list \"A, B\", and moveBy [x,y,z] m, rotateBy [x,y,z] degrees, scaleBy (number or [x,y,z]) with about (a part or a point; default each part's origin) change parts relative to where they are, in the model's space; a child of a selected part follows it), transformParts ([{parts: name, pattern or list, moveBy, rotateBy, scaleBy, about}]), removeAnimations, addAnimations, then addMotions / addTracks into `animation`. Placed copies update. Returns the part and animation names, `bounds` and warnings (broken references and spatial problems)."
+    public static let doc = "Changes part of a .meshbuild file in one undoable step, in this order: removeParts, addParts, updateParts (name → fields to change; \"name\" renames), transformParts, removeAnimations, addAnimations, then addMotions / addTracks into `animation`. " + relativeEditsDoc + " Placed copies update. Returns the part and animation names, `bounds` and warnings (broken references and spatial problems). " + EditorMeshBuildCommands.pointerDoc
+
+    /// Pattern keys and relative moves (here and in the `relations` topic).
+    static let relativeEditsDoc = "Edits by pattern and relative moves: an updateParts key may be a glob pattern \"Leg*\", \"* Left\" or a list \"A, B\", and moveBy [x,y,z] m, rotateBy [x,y,z] degrees, scaleBy (number or [x,y,z]) with about (a part or a point; default each part's origin) change parts relative to where they are, in the model's space (a child of a selected part follows it); transformParts [{parts: name, pattern or list, moveBy, rotateBy, scaleBy, about}] does the same as a list."
     public static let isUndoable = true
     public static func isAvailable(in session: EditorSession) -> Bool { hasProject(session) }
     public static func unavailableReason(in session: EditorSession) -> String? { noProjectReason }

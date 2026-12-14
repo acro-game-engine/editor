@@ -67,8 +67,9 @@ private func call(_ session: EditorSession, _ command: CommandID, _ arguments: [
                                                                        "size": [0.3, 0.2, 0.3], "smooth": 0.05]]])
         #expect((stray["warnings"] as? [String] ?? []).contains { $0.contains("'Hat'") && $0.contains("isn't in a sculpt") })
 
-        let doc = MeshBuildNewCommand.doc
-        #expect(doc.contains("|sculpt") && doc.contains(MeshBuildPart.sculptDoc) && doc.contains(EditorMeshBuildCommands.symmetryDoc))
+        #expect(MeshBuildNewCommand.doc.contains("|sculpt") && MeshBuildNewCommand.doc.contains("sculpt ("))
+        #expect(MeshBuildDocs.topic("sculpt")?.text.contains(MeshBuildPart.sculptDoc) == true)
+        #expect(MeshBuildDocs.topic("symmetry")?.text.contains(EditorMeshBuildCommands.symmetryDoc) == true)
     }
 
     @Test func checksSeeTheSculptNotItsChildren() throws {

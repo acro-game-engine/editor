@@ -52,11 +52,16 @@ public enum MeshBuildCageCommand: EditorCommand {
 
     public static let id: CommandID = "meshBuild.cage"
     public static let title = "Edit Mesh Build Cage"
-    public static let doc = """
+    /// What the tool does (its description, with `opsDoc`'s names).
+    static let summaryDoc = """
         Edits a cage part (shape cage) of a .meshbuild file by operations instead of index lists, in one undoable step: `part` \
         names it, `ops` is a list applied in order (all or nothing; a cage on `from` is written out first). Returns each op's \
         result (`points` / `faces` it made or changed, indices after it), the point and face counts, the groups, the cage's \
-        box, the model's bounds, triangles and warnings. \
+        box, the model's bounds, triangles and warnings.
+        """
+    public static let doc = summaryDoc + " Ops: " + MeshBuildCageOpKind.allCases.map(\.rawValue).joined(separator: ", ") + "; selections by points, faces, edges, group, box, sphere, where, plane, facing, nearest, loop, ring, boundary, all or last. Every op's arguments, the selection keys and groups are in meshBuild.docs {topic: \"cage\"} (with the cage part's own keys): read it first. A finger from a hand's tip face: {\"op\":\"extrude\",\"select\":{\"group\":\"Index Base\"},\"distance\":[0.035,0.025,0.02],\"scale\":[0.95,0.9,0.75],\"as\":\"Index Tip\"}."
+    /// Selections, groups and every op (the `cage` topic of meshBuild.docs).
+    static let opsDoc = """
         Selection (`select`): keys intersect; {"points": [i]}, {"faces": [i]}, {"edges": [[a,b]]}, {"group": "Name"} (or a \
         list), {"box": {"min","max"} or {"center","size"}}, {"sphere": {"center","radius"}}, {"where": {"y": {">": 1.5}, "x": \
         [0.1, 0.3], "z": 0}} (> >= < <=, a [low, high] range or a value), {"plane": {"point","normal"}} (the side it faces), \

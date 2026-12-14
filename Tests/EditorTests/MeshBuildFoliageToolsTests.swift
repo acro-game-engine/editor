@@ -42,9 +42,10 @@ private func call(_ session: EditorSession, _ command: CommandID, _ arguments: [
     }
 
     @Test func toolDocsAndEditorOfferFoliage() {
-        let doc = MeshBuildNewCommand.doc
+        #expect(MeshBuildNewCommand.doc.contains("|foliage|") && MeshBuildNewCommand.doc.contains("plants ("))
+        let doc = MeshBuildDocs.topic("plants")?.text ?? ""
         for text in ["foliage", "cardSize", "ribbon", "open", "pineNeedles", "triangles", "\"on\""] {
-            #expect(doc.contains(text), "the format doc mentions \(text)")
+            #expect(doc.contains(text), "the plants topic mentions \(text)")
         }
         #expect(MeshBuilderView.shapeButtons.contains { $0.0 == .foliage })
         var part = MeshBuildPart(name: "Foliage", shape: .foliage)

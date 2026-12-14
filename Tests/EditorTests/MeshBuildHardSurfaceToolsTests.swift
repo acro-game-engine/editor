@@ -44,8 +44,8 @@ private func call(_ session: EditorSession, _ command: CommandID, _ arguments: [
         let bounds = try #require(created["bounds"] as? [String: Any])
         #expect(bounds["base"] as? Double == 0, "stands on y=0")
         print("MeshBuildHardSurfaceToolsTests crate: \(bounds["size"] ?? ""), \(triangles) triangles")
-        let doc = EditorMeshBuildCommands.formatDoc
-        #expect(doc.contains("|text|decal,") && doc.contains("shape \"text\"") && doc.contains("shape \"decal\""))
+        let doc = MeshBuildDocs.topic("hardSurface")?.text ?? ""
+        #expect(MeshBuildNewCommand.doc.contains("|text|decal") && doc.contains("shape \"text\"") && doc.contains("shape \"decal\""))
         #expect(MeshBuilderView.shapeButtons.contains { $0.0 == .text })
     }
 

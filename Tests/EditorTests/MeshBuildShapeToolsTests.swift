@@ -57,6 +57,7 @@ private func call(_ session: EditorSession, _ command: CommandID, _ arguments: [
 
         let doc = MeshBuildNewCommand.doc
         #expect(doc.contains("lathe|extrude") && doc.contains("bevel") && doc.contains("profile"))
+        #expect(MeshBuildDocs.topic("shapes")?.text.contains(MeshBuildPart.shapesDoc) == true)
     }
 
     @Test func builderFormAddsProfileShapesAndEditsThem() throws {

@@ -12,7 +12,7 @@ extension MeshBuildResult {
 }
 
 extension EditorMeshBuildCommands {
-    /// The relative placement keys (appended to `formatDoc`; the notes are in EngineMeshBuild/MeshBuildAttach.swift and MeshBuildInclude.swift).
+    /// The relative placement keys (the `relations` topic of meshBuild.docs; the notes are in EngineMeshBuild/MeshBuildAttach.swift and MeshBuildInclude.swift).
     static let relationsDoc = """
         Relative placement (worked out on the built meshes each build, so parts follow edits to what they sit on): \
         attach {to (a part; default the parent; "Part.Anchor" for an anchor), from (the side the part comes from: \

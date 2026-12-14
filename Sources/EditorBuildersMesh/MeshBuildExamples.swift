@@ -11,6 +11,44 @@ public struct MeshBuildExample: Codable, Equatable, Sendable {
     /// What it demonstrates.
     public var about: String
     public var build: MeshBuild
+
+    /// The techniques it shows, named as meshBuild.docs topics (worked out from the build, so they can't drift).
+    public var techniques: [String] { MeshBuildExample.techniques(of: build) }
+
+    /// Every technique an example can show, in topic order.
+    public static let techniqueNames = ["shapes", "curves", "symmetry", "relations", "sculpt", "cage", "looks", "plants", "hardSurface", "animation"]
+
+    /// The meshBuild.docs topics `build` uses beyond plain primitives.
+    public static func techniques(of build: MeshBuild) -> [String] {
+        let parts = build.parts
+        let byName = Dictionary(parts.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        func inSculpt(_ part: MeshBuildPart) -> Bool {
+            var parent = byName[part.parent], seen: Set<String> = []
+            while let p = parent, seen.insert(p.name).inserted {
+                if p.shape == .sculpt { return true }
+                parent = byName[p.parent]
+            }
+            return false
+        }
+        func any(_ test: (MeshBuildPart) -> Bool) -> Bool { parts.contains(where: test) }
+        var found: Set<String> = []
+        if any({ [.lathe, .extrude].contains($0.shape) || ($0.bevel ?? 0) > 0 || $0.holes != nil || $0.wall != nil }) { found.insert("shapes") }
+        if any({ [.sweep, .loft].contains($0.shape) || !($0.deform ?? []).isEmpty }) { found.insert("curves") }
+        if any({ $0.mirror != nil || ($0.repetition.map { $0.along == nil && $0.on == nil } ?? false) }) { found.insert("symmetry") }
+        if any({ $0.attach != nil || $0.anchors != nil || $0.shape == .include || $0.repetition?.along != nil || $0.repetition?.on != nil }) {
+            found.insert("relations")
+        }
+        if any({ $0.shape == .sculpt }) { found.insert("sculpt") }
+        if any({ $0.shape == .cage }) { found.insert("cage") }
+        if any({ ($0.look != nil && $0.leafLook == nil) || $0.paint != nil || $0.skin != nil || $0.eye != nil }) { found.insert("looks") }
+        if any({ $0.shape == .foliage || $0.leafLook != nil || $0.ribbon != nil }) { found.insert("plants") }
+        // Cuts: a subtract / intersect child of a mesh part (a sculpt's children blend instead).
+        if any({ [.text, .decal].contains($0.shape) || ($0.blend.map { $0 != .add } ?? false) && !inSculpt($0) }) {
+            found.insert("hardSurface")
+        }
+        if !build.animations.isEmpty { found.insert("animation") }
+        return techniqueNames.filter(found.contains)
+    }
 }
 
 public enum MeshBuildExamples {
@@ -29,6 +67,34 @@ public enum MeshBuildExamples {
             return example
         }
     }
+
+    /// One line per example for the plain meshBuild.examples listing (its `about` is the long notes).
+    /// MeshBuildDocsToolsTests checks every example has one.
+    static let summaries: [String: String] = [
+        "Street Lamp": "A street lamp: a parent chain, painted metal with wear, a glowing bulb.",
+        "Wooden Cart": "A cart: wheels turned onto an axle along X, a spin animation.",
+        "Turret": "A turret: a group pivot swinging its children (animation).",
+        "Weathered Crate": "A crate of worn planks: looks, wear, mirrored corner caps.",
+        "Park Bench": "A park bench: mirror and repeat, wood and painted iron.",
+        "Armchair": "A sculpt: parts melted together with smooth, cushions in a second fabric with their own look.",
+        "Stone Arch": "A sculpt: a wall carved with subtracts, mortar joints repeated, roughened with noise.",
+        "Teapot": "A sculpt: swept spout and handle melted onto a lathe body, a knob in another glaze.",
+        "Mossy Stone": "A sculpt: a boulder with noise and moss melting onto it (looks blending over a smooth band).",
+        "Sailboat": "Curves: a lofted hull, bent mast, billowing sails, swept rigging.",
+        "Gnarled Tree": "A tree: tapered bark sweeps, leaf-card foliage on branches and in a crown.",
+        "Desk Lamp": "Curves: lathes, swept arms, helical springs, a cable.",
+        "Shrub": "A flowering shrub: repeated bark stems, broadleaf cards, sprigs on the stems, grass and flower tufts.",
+        "Potted Fern": "A potted fern: a lathe pot and ribbon fronds.",
+        "Small Pine": "A small pine: whorls of branches with needle cards, detail levels.",
+        "Fruit Bowl": "A lathe bowl with a wall, bananas lofted along a path, round fruit.",
+        "Gear Train": "Extruded gears with holes and chamfered bevels on axles, a lathe guard.",
+        "Sports Car": "A cage body welded to its mirror with creases, wheels in arches.",
+        "Fox Head": "A cage head with a snout, cage ears, eyes, on a stand.",
+        "Stylized Human": "A stylized character of welded mirror cages, fitted to reference silhouettes.",
+        "Realistic Human": "A realistic adult man: cages fitted to reference silhouettes, skin, lips and eye looks, clothes.",
+        "Mug on a Riveted Tray": "Relations: attach with flush and offset, an anchor, repeat along a path and over a surface.",
+        "Sci-Fi Crate": "Hard surface: a bevelled box with exact cuts (vents, panel lines), text and decals.",
+    ]
 
     /// Dark green-black paint for street furniture.
     static let lampPaint = Vec3(0.09, 0.13, 0.11)
@@ -319,9 +385,17 @@ extension MeshBuildExamples {
 
 public enum MeshBuildExamplesCommand: EditorCommand {
     public struct Arguments: Codable, Equatable, Sendable {
-        /// One example by name (default: all).
+        /// One example by name.
         public var name: String?
-        public init(name: String? = nil) { self.name = name }
+        /// The examples showing a technique (a meshBuild.docs topic name).
+        public var technique: String?
+        /// With neither: true returns every build (large); default lists names, abouts and techniques only.
+        public var builds: Bool?
+        public init(name: String? = nil, technique: String? = nil, builds: Bool? = nil) {
+            self.name = name
+            self.technique = technique
+            self.builds = builds
+        }
     }
 
     public struct Result: Codable, Equatable, Sendable {
@@ -332,7 +406,10 @@ public enum MeshBuildExamplesCommand: EditorCommand {
     public struct Example: Codable, Equatable, Sendable {
         public var name: String
         public var about: String
-        public var build: JSONValue
+        /// The meshBuild.docs topics it shows.
+        public var techniques: [String]
+        /// The build (left out of the plain listing).
+        public var build: JSONValue?
     }
 
     /// `build` as JSON without the keys that hold their default values (names are kept).
@@ -360,15 +437,29 @@ public enum MeshBuildExamplesCommand: EditorCommand {
 
     public static let id: CommandID = "meshBuild.examples"
     public static let title = "Mesh Build Examples"
-    public static let doc = "Returns small, correct mesh builds to learn from or start with (pass one's `build` to meshBuild.new; keys at their defaults are left out): a street lamp (a parent chain, glow), a wooden cart (wheels turned onto an axle, a spin animation), a turret (a group pivot swinging its children), a weathered crate (looks, wear, mirrored corner caps), a park bench (mirror and repeat, wood and painted iron), three sculpts: an armchair (parts melted together with smooth, cushions in a second fabric as children with their own look), a stone arch (carved with subtracts, roughened with noise) and a ceramic teapot (swept spout and handle melted onto a lathe body, a knob in another glaze), three built from curves: a sailboat (lofted hull, bent mast, billowing sails, swept rigging), a gnarled tree (tapered bark sweeps, leaf-card foliage on branches and in a crown) and a desk lamp (lathes, swept arms, helical springs, a cable), plants: a flowering shrub, a potted fern (a lathe pot, ribbon fronds) and a small pine (whorls of branches with needle cards), and a mug on a riveted tray (placed by relations: attach with flush and offset, an anchor, repeat along a path). Each stands on y=0, faces -Z and gives no warnings. `name` picks one."
+    public static let doc = "Small, correct mesh builds to learn from or start with (pass one's `build` to meshBuild.new; keys at their defaults are left out). Each stands on y=0, faces -Z and gives no warnings. With no arguments, lists every example's name, a line on what it shows and its `techniques` (no builds, so browsing is cheap); `name` returns that one with its build and full notes; `technique` returns the builds showing it (\(MeshBuildExample.techniqueNames.joined(separator: ", ")): the meshBuild.docs topics of the same names); `builds`: true returns every build (large)."
     public static let isReadOnly = true
     public static let isIdempotent = true
     public static func unavailableReason(in session: EditorSession) -> String? { nil }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> Result {
-        let matches = MeshBuildExamples.all.filter { arguments.name == nil || $0.name.caseInsensitiveCompare(arguments.name!) == .orderedSame }
-        guard !matches.isEmpty else {
-            throw CommandError.failed("No example named \(arguments.name ?? "") (examples: \(MeshBuildExamples.all.map(\.name).joined(separator: ", ")))")
+        var matches = MeshBuildExamples.all
+        let names = matches.map(\.name).joined(separator: ", ")
+        if let name = arguments.name {
+            matches = matches.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+            guard !matches.isEmpty else { throw CommandError.failed("No example named \(name) (examples: \(names))") }
         }
-        return Result(examples: try matches.map { Example(name: $0.name, about: $0.about, build: try compact($0.build)) })
+        if let technique = arguments.technique {
+            let known = MeshBuildExample.techniqueNames
+            guard let canonical = known.first(where: { $0.caseInsensitiveCompare(technique) == .orderedSame }) else {
+                throw CommandError.failed("No technique \(technique) (techniques: \(known.joined(separator: ", ")))")
+            }
+            matches = matches.filter { $0.techniques.contains(canonical) }
+            guard !matches.isEmpty else { throw CommandError.failed("No example shows \(canonical)\(arguments.name.map { " among \($0)" } ?? "")") }
+        }
+        let withBuilds = arguments.name != nil || arguments.technique != nil || arguments.builds == true
+        return Result(examples: try matches.map {
+            Example(name: $0.name, about: withBuilds ? $0.about : MeshBuildExamples.summaries[$0.name] ?? $0.about,
+                    techniques: $0.techniques, build: withBuilds ? try compact($0.build) : nil)
+        })
     }
 }
