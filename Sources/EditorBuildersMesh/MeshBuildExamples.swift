@@ -21,6 +21,7 @@ public enum MeshBuildExamples {
             + plants  // MeshBuildExamples+Plants.swift
             + shapeOptionExamples  // MeshBuildExamples+ShapeOptions.swift
             + cageExamples  // MeshBuildExamples+Cage.swift
+            + relationExamples  // MeshBuildExamples+Relations.swift
         return examples.map { example in
             var example = example
             if example.build.ao == nil { example.build.ao = true }
@@ -358,7 +359,7 @@ public enum MeshBuildExamplesCommand: EditorCommand {
 
     public static let id: CommandID = "meshBuild.examples"
     public static let title = "Mesh Build Examples"
-    public static let doc = "Returns small, correct mesh builds to learn from or start with (pass one's `build` to meshBuild.new; keys at their defaults are left out): a street lamp (a parent chain, glow), a wooden cart (wheels turned onto an axle, a spin animation), a turret (a group pivot swinging its children), a weathered crate (looks, wear, mirrored corner caps), a park bench (mirror and repeat, wood and painted iron), three sculpts: an armchair (parts melted together with smooth, cushions in a second fabric as children with their own look), a stone arch (carved with subtracts, roughened with noise) and a ceramic teapot (swept spout and handle melted onto a lathe body, a knob in another glaze), three built from curves: a sailboat (lofted hull, bent mast, billowing sails, swept rigging), a gnarled tree (tapered bark sweeps, leaf-card foliage on branches and in a crown) and a desk lamp (lathes, swept arms, helical springs, a cable), and plants: a flowering shrub, a potted fern (a lathe pot, ribbon fronds) and a small pine (whorls of branches with needle cards). Each stands on y=0, faces -Z and gives no warnings. `name` picks one."
+    public static let doc = "Returns small, correct mesh builds to learn from or start with (pass one's `build` to meshBuild.new; keys at their defaults are left out): a street lamp (a parent chain, glow), a wooden cart (wheels turned onto an axle, a spin animation), a turret (a group pivot swinging its children), a weathered crate (looks, wear, mirrored corner caps), a park bench (mirror and repeat, wood and painted iron), three sculpts: an armchair (parts melted together with smooth, cushions in a second fabric as children with their own look), a stone arch (carved with subtracts, roughened with noise) and a ceramic teapot (swept spout and handle melted onto a lathe body, a knob in another glaze), three built from curves: a sailboat (lofted hull, bent mast, billowing sails, swept rigging), a gnarled tree (tapered bark sweeps, leaf-card foliage on branches and in a crown) and a desk lamp (lathes, swept arms, helical springs, a cable), plants: a flowering shrub, a potted fern (a lathe pot, ribbon fronds) and a small pine (whorls of branches with needle cards), and a mug on a riveted tray (placed by relations: attach with flush and offset, an anchor, repeat along a path). Each stands on y=0, faces -Z and gives no warnings. `name` picks one."
     public static let isReadOnly = true
     public static let isIdempotent = true
     public static func unavailableReason(in session: EditorSession) -> String? { nil }
