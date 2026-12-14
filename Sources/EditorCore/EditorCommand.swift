@@ -437,6 +437,10 @@ public final class CommandRegistry {
         logMarks.append(mark)
         defer { logMarks.removeLast() }
         do {
+            // Mesh builds' `include` parts read the project's files (EditorSession+MeshBuildIncludes.swift).
+            if C.id.rawValue.hasPrefix("meshBuild."), MeshBuild.includeLoader == nil, let loader = session.meshBuildIncludeLoader {
+                return try MeshBuild.$includeLoader.withValue(loader) { try C.run(arguments, in: session) }
+            }
             return try C.run(arguments, in: session)
         } catch {
             if session.log.problem(since: mark) == nil { session.log.error("\(C.title) failed: \(Self.describe(error))") }

@@ -23,7 +23,7 @@ public enum EditorMeshBuildCommands {
     /// What the tool docs say about the file format, shared by the tools.
     static let formatDoc = """
         A mesh build is a model made of shapes: `parts` (each: name, shape \
-        group|box|sphere|hemisphere|cylinder|cone|capsule|torus|tube|plane|wedge|pyramid|lathe|extrude|sculpt|sweep|loft|foliage|cage, parent (another part's name; \
+        group|box|sphere|hemisphere|cylinder|cone|capsule|torus|tube|plane|wedge|pyramid|lathe|extrude|sculpt|sweep|loft|foliage|include|cage, parent (another part's name; \
         children move with it), position [x,y,z] m: the part's center in the parent's space, rotation [x,y,z] degrees \
         (about X, then Y, then Z, fixed axes; children inherit it), size [x,y,z] m (the box the shape fills; lathe/extrude/sweep/loft: a multiplier, see below), segments, \
         thickness (tube wall), color [r,g,b] 0-1 sRGB, opacity, texture (path under Assets/ such as "Textures/brick.png" \
@@ -45,7 +45,7 @@ public enum EditorMeshBuildCommands {
         out-of-scale parts, a model off the ground, parts sunk halfway into others, meshes passing through themselves, walls too thin \
         to see and cages with holes or edges of three faces. Workflow: build, look at it with meshBuild.preview, fix the warnings, repeat; \
         meshBuild.query measures the real surface (raycasts, surface points, sections, gaps); meshBuild.examples has correct builds to copy.
-        """ + " " + MeshBuildPart.shapesDoc + " " + MeshBuildPart.curvesDoc + " " + symmetryDoc + " " + MeshBuildPart.sculptDoc + " " + looksDoc + " " + MeshBuildPart.foliageDoc + " " + MeshBuildPart.cageDoc + " " + MeshBuildPart.paintDoc
+        """ + " " + MeshBuildPart.shapesDoc + " " + MeshBuildPart.curvesDoc + " " + symmetryDoc + " " + relationsDoc + " " + MeshBuildPart.sculptDoc + " " + looksDoc + " " + MeshBuildPart.foliageDoc + " " + MeshBuildPart.cageDoc + " " + MeshBuildPart.paintDoc
 
     /// The look part keys and the file's `ao` (appended to `formatDoc`).
     static let looksDoc = """
@@ -203,6 +203,13 @@ public struct MeshBuildResult: Codable, Equatable, Sendable {
     public var lodTriangles: [Int]?
     /// Plants: the camera distances in meters where levels 1, 2 and the impostor take over.
     public var lodDistances: [Float]?
+    /// Where `attach` put parts: the target, the position (parent space), rotation when aligned, and the
+    /// surface point and normal (model space). MeshBuildResult+Relations.swift.
+    public var attached: [MeshBuildAttachment]?
+    /// What `repeat.along` / `repeat.on` made: copies in all and their spacing.
+    public var patterns: [MeshBuildPatternReport]?
+    /// Each include part → the .meshbuild file it draws.
+    public var includes: [String: String]?
 }
 
 extension MeshBuildResult {
@@ -215,8 +222,10 @@ extension MeshBuildResult {
                   animations: build.animations.map(\.name),
                   warnings: (record?.importError.map { ["import failed: \($0)"] } ?? []) + check.warnings,
                   bounds: check.bounds, entities: entities)
-        let copies = build.hasCopies ? build.expansion().copies : []
+        let expansion = build.needsExpansion ? build.expansion() : nil
+        let copies = expansion?.copies ?? []
         self.copies = copies.isEmpty ? nil : copies
+        if let expansion { setRelations(expansion) }  // MeshBuildResult+Relations.swift
         if let record, let assets = session.assets {
             let meshes = record.objects.filter { $0.kind == .mesh }
             if let model = assets.prefab(prefab), case let levels = MeshBuildResult.levelTriangles(model, assets: assets), !levels.triangles.isEmpty {
@@ -393,10 +402,12 @@ public enum MeshBuildEditCommand: EditorCommand {
         public var addTracks: [MeshBuildTrack]?
         /// The animation `addMotions` / `addTracks` go into (created when missing). Default: the first animation, else "Idle".
         public var animation: String?
+        /// Relative moves of parts by name, pattern or list, after updateParts (MeshBuildEditTransforms.swift).
+        public var transformParts: [MeshBuildPartTransform]?
         public init(asset: AssetReference? = nil, path: String? = nil, removeParts: [String]? = nil, addParts: [MeshBuildPart]? = nil,
                     updateParts: [String: JSONValue]? = nil, removeAnimations: [String]? = nil,
                     addAnimations: [MeshBuildAnimation]? = nil, addMotions: [MeshBuildMotion]? = nil,
-                    addTracks: [MeshBuildTrack]? = nil, animation: String? = nil) {
+                    addTracks: [MeshBuildTrack]? = nil, animation: String? = nil, transformParts: [MeshBuildPartTransform]? = nil) {
             self.asset = asset
             self.path = path
             self.removeParts = removeParts
@@ -407,12 +418,13 @@ public enum MeshBuildEditCommand: EditorCommand {
             self.addMotions = addMotions
             self.addTracks = addTracks
             self.animation = animation
+            self.transformParts = transformParts
         }
     }
 
     public static let id: CommandID = "meshBuild.edit"
     public static let title = "Edit Mesh Build"
-    public static let doc = "Changes part of a .meshbuild file in one undoable step, in this order: removeParts, addParts, updateParts (name → fields to change; \"name\" renames), removeAnimations, addAnimations, then addMotions / addTracks into `animation`. Placed copies update. Returns the part and animation names, `bounds` and warnings (broken references and spatial problems)."
+    public static let doc = "Changes part of a .meshbuild file in one undoable step, in this order: removeParts, addParts, updateParts (name → fields to change; \"name\" renames; a key may be a glob pattern \"Leg*\", \"* Left\" or a list \"A, B\", and moveBy [x,y,z] m, rotateBy [x,y,z] degrees, scaleBy (number or [x,y,z]) with about (a part or a point; default each part's origin) change parts relative to where they are, in the model's space; a child of a selected part follows it), transformParts ([{parts: name, pattern or list, moveBy, rotateBy, scaleBy, about}]), removeAnimations, addAnimations, then addMotions / addTracks into `animation`. Placed copies update. Returns the part and animation names, `bounds` and warnings (broken references and spatial problems)."
     public static let isUndoable = true
     public static func isAvailable(in session: EditorSession) -> Bool { hasProject(session) }
     public static func unavailableReason(in session: EditorSession) -> String? { noProjectReason }
@@ -435,25 +447,38 @@ public enum MeshBuildEditCommand: EditorCommand {
             part.name = build.uniquePartName(part.name)
             build.parts.append(part)
         }
-        for (name, changes) in (arguments.updateParts ?? [:]).sorted(by: { $0.key < $1.key }) {
-            guard let index = build.parts.firstIndex(where: { $0.name == name }) else { throw CommandError.failed("No part named \(name)") }
-            guard case .object(let fields) = changes else { throw CommandError.failed("updateParts[\(name)] must be an object of fields") }
-            var json = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(build.parts[index]))
-            guard case .object(var current) = json else { continue }
-            for (key, value) in fields { current[key] = value }
-            json = .object(current)
-            let updated: MeshBuildPart
-            do { updated = try JSONDecoder().decode(MeshBuildPart.self, from: JSONEncoder().encode(json)) } catch {
-                throw CommandError.failed("updateParts[\(name)]: \(error)")
+        for (key, changes) in (arguments.updateParts ?? [:]).sorted(by: { $0.key < $1.key }) {
+            // Keys may be patterns or lists, and moveBy / rotateBy / scaleBy are relative (MeshBuildEditTransforms.swift).
+            guard case .object(let allFields) = changes else { throw CommandError.failed("updateParts[\(key)] must be an object of fields") }
+            let names = try MeshBuildEditTransforms.match([key], in: build)
+            let (fields, relative) = try MeshBuildEditTransforms.split(allFields, key: key)
+            if names.count > 1, fields["name"] != nil { throw CommandError.failed("updateParts[\(key)]: \"name\" renames one part, but this matches \(names.count)") }
+            var renamed: [String: String] = [:]
+            for name in names where !fields.isEmpty {
+                guard let index = build.parts.firstIndex(where: { $0.name == name }) else { throw CommandError.failed("No part named \(name)") }
+                var json = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(build.parts[index]))
+                guard case .object(var current) = json else { continue }
+                for (key, value) in fields { current[key] = value }
+                json = .object(current)
+                let updated: MeshBuildPart
+                do { updated = try JSONDecoder().decode(MeshBuildPart.self, from: JSONEncoder().encode(json)) } catch {
+                    throw CommandError.failed("updateParts[\(name)]: \(error)")
+                }
+                let newName = updated.name
+                build.parts[index] = updated
+                build.parts[index].name = name
+                if newName != name {
+                    guard !build.parts.contains(where: { $0.name == newName }) else { throw CommandError.failed("A part is already named \(newName)") }
+                    build.renamePart(name, to: newName)
+                    renamed[name] = newName
+                }
             }
-            let newName = updated.name
-            build.parts[index] = updated
-            build.parts[index].name = name
-            if newName != name {
-                guard !build.parts.contains(where: { $0.name == newName }) else { throw CommandError.failed("A part is already named \(newName)") }
-                build.renamePart(name, to: newName)
+            if var relative {
+                relative.parts = MeshBuildPartSelector(names.map { renamed[$0] ?? $0 })
+                try MeshBuildEditTransforms.apply(relative, to: &build)
             }
         }
+        for transform in arguments.transformParts ?? [] { try MeshBuildEditTransforms.apply(transform, to: &build) }
         if let names = arguments.removeAnimations { build.animations.removeAll { names.contains($0.name) } }
         for animation in arguments.addAnimations ?? [] {
             if let i = build.animations.firstIndex(where: { $0.name == animation.name }) {
