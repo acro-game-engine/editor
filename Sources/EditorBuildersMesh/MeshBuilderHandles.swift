@@ -13,7 +13,8 @@ import Foundation
 //   over the smooth surface, with a dot per point of the file's cage; points drag like path
 //   points (camera plane, or the Move gizmo once selected), and a point on a welded mirror plane
 //   stays on it. The mirror half follows because it is the same points reflected.
-// - The toolbar's Insert / Delete / Up / Down act on the selected point or section. A click
+// - The toolbar's Insert / Delete / Up / Down act on the selected point or section; a selected
+//   cage point gets Extrude (the faces round it) and Loop (a cut across its longest edge). A click
 //   away from the handles drops the handle selection (and picks as usual).
 //
 // Each drag is one undo step (MeshBuilderLiveEdit.swift); the model follows while dragging.
@@ -350,6 +351,21 @@ final class MeshBuildHandleTool: ViewportTool {
         if case .cagePoint = selected.kind { return false }  // faces name points by index: no removing
         if case .pathPoint = selected.kind { return (MeshBuildHandleEdits.pathPoints(of: target.part)?.count ?? 0) > MeshBuildHandleEdits.minimumPathPoints }
         return (MeshBuildHandleEdits.sections(of: target.part)?.count ?? 0) > MeshBuildHandleEdits.minimumSections
+    }
+
+    /// The selected cage point, nil when the selection is something else.
+    var selectedCagePoint: Int? {
+        guard let selected, case .cagePoint(let i) = selected.kind else { return nil }
+        return i
+    }
+
+    /// Extrudes the faces around the selected cage point, or cuts a loop through it (one undo step).
+    func cageOperation(extrude: Bool) {
+        guard drag == nil, let selected, let i = selectedCagePoint, let builder = workspace?.builder,
+              builder.selectedPart == selected.part else { return }
+        builder.updatePart(selected.part, label: extrude ? "Extrude Cage Faces" : "Insert Cage Loop") { part in
+            if extrude { MeshBuildHandleEdits.extrudeAroundCagePoint(i, in: &part) } else { MeshBuildHandleEdits.insertLoopAtCagePoint(i, in: &part) }
+        }
     }
 
     /// Whether Insert works on the selection (not on cage points).
