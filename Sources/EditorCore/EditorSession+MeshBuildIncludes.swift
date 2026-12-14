@@ -3,13 +3,16 @@ import Foundation
 
 extension EditorSession {
     /// Reads the `.meshbuild` files `include` parts name from the open project (nil: no project),
-    /// for `MeshBuild.includeLoader` (EngineMeshBuild/MeshBuildInclude.swift). Commands run with it set.
-    public var meshBuildIncludeLoader: MeshBuildIncludeLoader? {
-        guard let assets else { return nil }
-        let root = assets.project.assetsURL
-        var byID: [AssetID: String] = [:]
-        for record in assets.allRecords where record.path.lowercased().hasSuffix(".meshbuild") { byID[record.id] = record.path }
-        let paths = byID
-        return .files(root: nil, assetsRoot: root, paths: { paths[$0] })
+    /// for `MeshBuild.includeLoader` (EngineMeshBuild/MeshBuildInclude.swift). Every command runs
+    /// with it set (`CommandRegistry.run`); views that expand builds themselves use
+    /// `withMeshBuildIncludes`.
+    public var meshBuildIncludeLoader: MeshBuildIncludeLoader? { assets?.meshBuildIncludeLoader() }
+
+    /// Runs `body` with `MeshBuild.includeLoader` reading the open project's files (unless one is
+    /// already set). `root` is the path of the build being expanded, so one including itself is
+    /// caught at once. Without a project `body` runs as is (include parts warn).
+    public func withMeshBuildIncludes<T>(root: String? = nil, _ body: () throws -> T) rethrows -> T {
+        guard let assets else { return try body() }
+        return try assets.withMeshBuildIncludes(root: root, body)
     }
 }

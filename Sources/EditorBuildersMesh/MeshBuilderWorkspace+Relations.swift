@@ -32,10 +32,10 @@ extension MeshBuilderWorkspace {
         var shown: Transform?
     }
 
-    /// Runs `body` with the project's include loader (so included parts are there).
+    /// Runs `body` with the project's include loader (so included parts are there; a build
+    /// including itself is caught at once).
     func withIncludes<T>(_ body: () -> T) -> T {
-        guard MeshBuild.includeLoader == nil, let loader = session.meshBuildIncludeLoader else { return body() }
-        return MeshBuild.$includeLoader.withValue(loader, operation: body)
+        session.withMeshBuildIncludes(root: asset.flatMap { session.assets?.path(of: $0) }, body)
     }
 
     /// The selected part when it is attached (and in the file).
