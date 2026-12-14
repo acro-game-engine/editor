@@ -54,7 +54,7 @@ private func call(_ session: EditorSession, _ command: CommandID, _ arguments: [
         let car = MeshBuildExamples.sportsCar.build.expansion()
         #expect(!car.copies.contains { $0.hasPrefix("Body") || $0.hasPrefix("Canopy") })
         #expect(car.copies.filter { $0.hasPrefix("Wheel") }.count == 3)
-        #expect(EditorMeshBuildCommands.formatDoc.contains("shape `cage`") && EditorMeshBuildCommands.formatDoc.contains("|cage,"))
+        #expect(EditorMeshBuildCommands.formatDoc.contains("shape `cage`") && EditorMeshBuildCommands.formatDoc.contains("|cage|"))
     }
 
     @Test func toolsWriteOutFromStarts() throws {

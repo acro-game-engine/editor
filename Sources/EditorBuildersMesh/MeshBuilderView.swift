@@ -45,7 +45,7 @@ public final class MeshBuilderView {
     static let shapeButtons: [(MeshBuildShape, String)] = [
         (.box, "Box"), (.sphere, "Sphere"), (.hemisphere, "Dome"), (.cylinder, "Cylinder"), (.cone, "Cone"),
         (.capsule, "Capsule"), (.torus, "Torus"), (.tube, "Tube"), (.plane, "Plane"), (.wedge, "Wedge"),
-        (.pyramid, "Pyramid"), (.lathe, "Lathe"), (.extrude, "Extrude"), (.sweep, "Sweep"), (.loft, "Loft"), (.cage, "Cage"), (.foliage, "Foliage"), (.sculpt, "Sculpt"), (.group, "Group"),
+        (.pyramid, "Pyramid"), (.lathe, "Lathe"), (.extrude, "Extrude"), (.sweep, "Sweep"), (.loft, "Loft"), (.text, "Text"), (.cage, "Cage"), (.foliage, "Foliage"), (.sculpt, "Sculpt"), (.group, "Group"),
     ]
 
     /// The profile a new lathe starts with: a vase with a flared lip (radius, height in meters).
@@ -134,6 +134,7 @@ public final class MeshBuilderView {
             case .cage: "Add a subdivision cage: drag its points and it smooths into soft shapes (car bodies, shells, heads; starts as a rounded box)"
             case .foliage: "Add leaves: cut-out leaf cards filling a volume or growing on branches (starts as a broadleaf crown)"
             case .sculpt: "Add a sculpt: its child shapes melt together and cut into each other as one smooth surface (starts as a carved stone)"
+            case .text: "Add letters: a label, raised lettering, or, set to Subtract under a part, engraved text (starts as TEXT)"
             default: "Add a \(label.lowercased()) on top of the selected part"
             }
             shapes.addChild(button)
@@ -169,6 +170,7 @@ public final class MeshBuilderView {
         addCurveSection(for: part)  // sweep path / loft sections (MeshBuilderCurves.swift)
         addCageSection(for: part)  // levels, weld, creases, corners (MeshBuilderView+Cage.swift)
         addShapeOptionsSection(for: part)  // up, twist, loft spine, holes, extrude bevel, lathe angle/wall (MeshBuilderView+ShapeOptions.swift)
+        addHardSurfaceSection(for: part)  // text, decals and cuts (MeshBuilderView+HardSurface.swift)
         addFoliageSection(for: part)  // foliage, ribbons, leaf looks (MeshBuilderView+Foliage.swift)
         addDeformSection(for: part)
         addSculptSection(for: part)
@@ -589,6 +591,7 @@ public final class MeshBuilderView {
         if shape == .torus { part.size = Vec3(1, 0.25, 1) }
         if shape == .lathe { part.profile = Self.starterLathe }
         if shape == .extrude { part.profile = Self.starterExtrude; part.size = Vec3(1, 1, 0.15) }
+        if shape == .text { part.text = Self.starterText }  // MeshBuilderView+HardSurface.swift
         Self.applyCurveStarter(to: &part)  // sweep path, loft sections
         Self.applyFoliageStarter(to: &part)  // a crown
         Self.applyCageStarter(to: &part)  // a rounded box cage (MeshBuilderView+Cage.swift)
@@ -712,7 +715,8 @@ public final class MeshBuilderView {
             if !warnings.isEmpty { view.addChild(note("⚠ " + warnings.joined(separator: " "))) }
             return
         }
-        guard let sculpt = build.gatheringSculpts().sculptOf[name] else { return }
+        let gathered = build.gatheringSculpts()
+        guard gathered.cutOf[name] == nil, let sculpt = gathered.sculptOf[name] else { return }  // cutters: MeshBuilderView+HardSurface.swift
         view.addChild(Separator())
         view.addChild(Label("In sculpt \(sculpt)", role: .secondary))
         let blends = MeshBuildBlend.allCases
