@@ -31,17 +31,19 @@ final class MeshBuildHandleTool: ViewportTool {
         case sectionSize(Int, Int)
         /// A cage's point.
         case cagePoint(Int)
+        /// One of the part's anchors (by its place in `MeshBuildRelationEdits.anchorNames`).
+        case anchor(Int)
 
         var index: Int {
             switch self {
-            case .pathPoint(let i), .section(let i), .sectionSize(let i, _), .cagePoint(let i): i
+            case .pathPoint(let i), .section(let i), .sectionSize(let i, _), .cagePoint(let i), .anchor(let i): i
             }
         }
 
         /// A point moved freely (camera plane or the Move gizmo).
         var isPoint: Bool {
             switch self {
-            case .pathPoint, .cagePoint: true
+            case .pathPoint, .cagePoint, .anchor: true
             default: false
             }
         }
@@ -88,6 +90,9 @@ final class MeshBuildHandleTool: ViewportTool {
     }
 
     private var drag: Drag?
+    /// "Add anchor on surface": the next click on the selected part adds an anchor there
+    /// (MeshBuilderWorkspace+Relations.swift).
+    var addsAnchorOnClick = false
 
     init() {
         proxy = proxyWorld.spawn(Transform(), Name("Handle"))
@@ -112,7 +117,7 @@ final class MeshBuildHandleTool: ViewportTool {
         guard let workspace, !workspace.isPreviewingAnimation, let builder = workspace.builder, let name = builder.selectedPart,
               let part = builder.editingBuild.parts.first(where: { $0.name == name }),
               MeshBuildHandleEdits.pathPoints(of: part) != nil || MeshBuildHandleEdits.sections(of: part) != nil
-                || MeshBuildHandleEdits.cagePoints(of: part) != nil,
+                || MeshBuildHandleEdits.cagePoints(of: part) != nil || part.anchors?.isEmpty == false,
               let world = workspace.partMatrix(name) else { return nil }
         let s = part.size
         let size = Vec3(abs(s.x) > 1e-6 ? abs(s.x) : 1, abs(s.y) > 1e-6 ? abs(s.y) : 1, abs(s.z) > 1e-6 ? abs(s.z) : 1)
@@ -145,6 +150,10 @@ final class MeshBuildHandleTool: ViewportTool {
         }
         result += (MeshBuildHandleEdits.cagePoints(of: target.part) ?? []).enumerated().map {
             Handle(kind: .cagePoint($0.offset), position: transform(m, $0.element))
+        }
+        let scale = MeshBuildRelationEdits.handleScale(target.part.size)
+        result += MeshBuildRelationEdits.anchorNames(of: target.part).enumerated().compactMap { i, name in
+            target.part.anchors?[name].map { Handle(kind: .anchor(i), position: transform(m, $0.position / scale)) }
         }
         guard let sections = MeshBuildHandleEdits.sections(of: target.part) else { return result }
         let frames = MeshBuildHandleEdits.sectionFrames(of: target.part)
@@ -198,6 +207,10 @@ final class MeshBuildHandleTool: ViewportTool {
             return false
 
         case .pressed:
+            if addsAnchorOnClick, !event.modifiers.contains(.alt) {
+                addsAnchorOnClick = false
+                return workspace?.addAnchorOnSurface(at: event.position, view: view) ?? false
+            }
             guard !event.modifiers.contains(.alt), let target = target() else { return false }
             // The selected point's gizmo first, then the handles.
             if isPointSelected(target), let kind = selected?.kind, kind.isPoint {
@@ -264,13 +277,14 @@ final class MeshBuildHandleTool: ViewportTool {
         case .section: "Move Section"
         case .sectionSize: "Size Section"
         case .cagePoint: "Move Cage Point"
+        case .anchor: "Move Anchor"
         }
         workspace?.builder?.beginLiveEdit(label: label)
     }
 
     private func dragMode(for handle: Handle, target: Target, at point: Vec2, view: ViewportProjection) -> DragMode? {
         switch handle.kind {
-        case .pathPoint, .cagePoint:
+        case .pathPoint, .cagePoint, .anchor:
             let ray = view.ray(through: point)
             guard let hit = intersect(ray, planePoint: handle.position, normal: view.forward) else { return nil }
             return .cameraPlane(plane: handle.position, normal: view.forward, offset: handle.position - hit)
@@ -318,7 +332,7 @@ final class MeshBuildHandleTool: ViewportTool {
                 builder.liveEditPart(drag.part) { MeshBuildHandleEdits.moveSection(i, along: v, in: &$0) }
             case .sectionSize(let i, let k):
                 builder.liveEditPart(drag.part) { MeshBuildHandleEdits.resizeSection(i, component: k, to: max(v, 0), in: &$0) }
-            case .pathPoint, .cagePoint:
+            case .pathPoint, .cagePoint, .anchor:
                 break
             }
         }
@@ -329,6 +343,13 @@ final class MeshBuildHandleTool: ViewportTool {
         switch drag.kind {
         case .pathPoint(let i): builder.liveEditPart(drag.part) { MeshBuildHandleEdits.movePathPoint(i, to: raw, in: &$0) }
         case .cagePoint(let i): builder.liveEditPart(drag.part) { MeshBuildHandleEdits.moveCagePoint(i, to: raw, in: &$0) }
+        case .anchor(let i):
+            builder.liveEditPart(drag.part) { part in
+                let names = MeshBuildRelationEdits.anchorNames(of: part)
+                guard names.indices.contains(i), var anchor = part.anchors?[names[i]] else { return }
+                anchor.position = MeshBuildRelationEdits.anchorPosition(raw: raw, size: part.size)
+                part.anchors?[names[i]] = anchor
+            }
         default: break
         }
     }
@@ -342,6 +363,9 @@ final class MeshBuildHandleTool: ViewportTool {
         case .pathPoint(let i): return "Point \(i + 1) of \(MeshBuildHandleEdits.pathPoints(of: target.part)?.count ?? 0)"
         case .section(let i), .sectionSize(let i, _): return "Section \(i + 1) of \(MeshBuildHandleEdits.sections(of: target.part)?.count ?? 0)"
         case .cagePoint(let i): return "Cage point \(i) (of 0-\((MeshBuildHandleEdits.cagePoints(of: target.part)?.count ?? 1) - 1))"
+        case .anchor(let i):
+            let names = MeshBuildRelationEdits.anchorNames(of: target.part)
+            return names.indices.contains(i) ? "Anchor \(names[i])" : nil
         }
     }
 
@@ -349,6 +373,7 @@ final class MeshBuildHandleTool: ViewportTool {
     func canRemove() -> Bool {
         guard let selected, let target = target() else { return false }
         if case .cagePoint = selected.kind { return false }  // faces name points by index: no removing
+        if case .anchor = selected.kind { return true }
         if case .pathPoint = selected.kind { return (MeshBuildHandleEdits.pathPoints(of: target.part)?.count ?? 0) > MeshBuildHandleEdits.minimumPathPoints }
         return (MeshBuildHandleEdits.sections(of: target.part)?.count ?? 0) > MeshBuildHandleEdits.minimumSections
     }
@@ -372,12 +397,14 @@ final class MeshBuildHandleTool: ViewportTool {
     func canInsert() -> Bool {
         guard let selected else { return false }
         if case .cagePoint = selected.kind { return false }
+        if case .anchor = selected.kind { return false }
         return true
     }
 
     func canReorder(by step: Int) -> Bool {
         guard let selected, let target = target() else { return false }
         if case .cagePoint = selected.kind { return false }
+        if case .anchor = selected.kind { return false }
         let count = if case .pathPoint = selected.kind { MeshBuildHandleEdits.pathPoints(of: target.part)?.count ?? 0 } else {
             MeshBuildHandleEdits.sections(of: target.part)?.count ?? 0
         }
@@ -393,6 +420,14 @@ final class MeshBuildHandleTool: ViewportTool {
     }
 
     func removeSelection() {
+        if let selected, case .anchor(let i) = selected.kind, drag == nil, let builder = workspace?.builder, builder.selectedPart == selected.part {
+            builder.updatePart(selected.part, label: "Remove Anchor") { part in
+                let names = MeshBuildRelationEdits.anchorNames(of: part)
+                if names.indices.contains(i) { MeshBuildRelationEdits.removeAnchor(names[i], from: &part) }
+            }
+            self.selected = nil
+            return
+        }
         edit(label: { if case .pathPoint = $0 { "Remove Path Point" } else { "Remove Section" } }) { kind, part in
             if case .pathPoint(let i) = kind { return MeshBuildHandleEdits.removePathPoint(i, in: &part).map(Kind.pathPoint) }
             return MeshBuildHandleEdits.removeSection(kind.index, in: &part).map(Kind.section)
@@ -410,6 +445,7 @@ final class MeshBuildHandleTool: ViewportTool {
     private func edit(label: (Kind) -> String, _ change: (Kind, inout MeshBuildPart) -> Kind?) {
         guard drag == nil, let selected, let builder = workspace?.builder, builder.selectedPart == selected.part else { return }
         if case .cagePoint = selected.kind { return }
+        if case .anchor = selected.kind { return }
         var next: Kind?
         builder.updatePart(selected.part, label: label(selected.kind)) { part in next = change(selected.kind, &part) }
         if let next { self.selected = (selected.part, next) }
@@ -471,9 +507,16 @@ final class MeshBuildHandleTool: ViewportTool {
             let isSelected = selected?.part == target.name && selected?.kind == handle.kind
             let isHovered = hovered == handle.kind
             let color: Vec4 = isSelected ? Vec4(1, 0.85, 0.1, 1) : isHovered ? Vec4(1, 1, 1, 1)
-                : { if case .sectionSize = handle.kind { Vec4(1, 0.6, 0.2, 1) } else { Vec4(0.3, 0.85, 1, 1) } }()
+                : { switch handle.kind {
+                    case .sectionSize: Vec4(1, 0.6, 0.2, 1)
+                    case .anchor: Vec4(1, 0.4, 0.85, 1)
+                    default: Vec4(0.3, 0.85, 1, 1)
+                } }()
             let radius = upp(handle.position) * (isSelected || isHovered ? 6 : 5)
             let normal = normalize(view.eye - handle.position)
+            if case .anchor(let i) = handle.kind {
+                drawAnchorNormal(i, at: handle.position, target: target, length: upp(handle.position) * 18, into: overlay)
+            }
             if case .sectionSize = handle.kind {
                 // A square on the ring's edge.
                 let r = radius * 0.9
