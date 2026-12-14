@@ -88,9 +88,10 @@ private func call(_ session: EditorSession, _ command: CommandID, _ arguments: [
         }
         print("MeshBuildShapeOptionsToolsTests digest: \(String(h, radix: 16))")
         // The digest hashes exact float bits, and Linux's libm rounds sin/cos differently from
-        // Apple's, so the golden value is macOS's (taken before the shape options change).
+        // Apple's, so the golden value is macOS's (taken before the shape options change, and
+        // retaken when the potted fern's pot profile was fixed so its inner wall stays inside).
         #if os(macOS)
-        #expect(String(h, radix: 16) == "20dba3fe89257cd4")
+        #expect(String(h, radix: 16) == "a78c13d307bf7928")
         #endif
     }
 

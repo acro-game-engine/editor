@@ -20,7 +20,7 @@ public struct MeshBuildReferenceViews: Codable, Equatable, Sendable {
     public var top: String?
     public var back: String?
     public var left: String?
-    /// A 3/4 picture: shown beside the 3/4 render, not scored (no camera to match).
+    /// A 3/4 picture: scored against the preview's 3/4 view (fitted on the image).
     public var persp: String?
 
     public init(front: String? = nil, right: String? = nil, top: String? = nil, back: String? = nil, left: String? = nil,
@@ -97,7 +97,7 @@ public struct MeshBuildCompareView: Codable, Equatable, Sendable {
     public var view: String
     public var image: String
     /// Intersection over union of the model's and the reference's silhouettes (1 = the same);
-    /// nil for persp (not scored).
+    /// nil for a persp reference the 3/4 view can't score.
     public var iou: Float?
     /// How the reference was scaled ("fitted to the model's height", "real size: …").
     public var scale: String?
@@ -106,8 +106,10 @@ public struct MeshBuildCompareView: Codable, Equatable, Sendable {
     /// Sizes on the image [width, height] in meters.
     public var modelSize: [Float]?
     public var referenceSize: [Float]?
-    /// What differs, biggest first.
+    /// What differs, biggest first (shape, then colors).
     public var issues: [String]
+    /// With the rendered tiles: each part's color against the reference's under it, worst first.
+    public var colors: [MeshBuildCompareColor]?
     /// Both silhouettes' widths at six heights (bottom to top; the top view back to front):
     /// numbers for a lathe profile or loft sections.
     public var profile: String?
@@ -174,7 +176,7 @@ public enum MeshBuildCompareCommand: EditorDeferredCommand {
 
     public static let id: CommandID = "meshBuild.compare"
     public static let title = "Compare Mesh Build"
-    public static let doc = "Compares a .meshbuild model with reference images and says where they differ, so you can fix the shape and compare again. `reference`: one image (a path under the project, e.g. \"Assets/Refs/mug.png\") for the front view; `references`: {front, right, top, back, left, persp} paths. Images: PNG, JPEG or TGA of the subject seen straight on (orthographic-like: a side photo or drawing, not a 3/4 shot), on a transparent background (alpha) or a plain backdrop (`background` [r,g,b] 0-1; default: the color of the image's border; `tolerance` 0-1, default 0.15); a filled silhouette works best (outline drawings and subjects the color of the backdrop don't). Alignment: the reference's subject box is centered on the model's box horizontally and stands on the model's bottom (top view: centered); its scale comes from `referenceSize` {width (x), height (y), depth (z)} meters when given (so absolute size errors show), else it is fitted to the model's height (`fit`: \"width\" for its width). Scoring is on the model's exact silhouette (its triangles, rest pose, mirror/repeat copies included). Returns per view `iou` (1 = same silhouette), sizes, `issues` in words (bands where the model is wider / narrower / taller with which edge sticks out, extra and missing areas with their location and the part that draws or is nearest them; first, when the reference fits much better flipped, that the model is built mirrored and which parts to move), `profile` (both silhouettes' widths at six heights: numbers for a lathe profile or loft sections), `parts` (each part's box on the image and its world extent), the summary and `feedback` lines, plus bounds and warnings. Image: a row per view; `layout` \"overlay\" (default: the render with the reference's outline in cyan, and a difference map: gray both, orange model only, blue reference only) or \"sideBySide\" (the aligned reference first); part boxes and names on both (`partBoxes`: false hides them); persp references are shown beside the 3/4 render, not scored. `size`: tile pixels (default 320). The rendered tiles need the editor window; without it (headless) the image has the reference and difference tiles and every score. Read-only."
+    public static let doc = "Compares a .meshbuild model with reference images and says where they differ, so you can fix the shape and compare again. `reference`: one image (a path under the project, e.g. \"Assets/Refs/mug.png\") for the front view; `references`: {front, right, top, back, left, persp} paths. Images: PNG, JPEG or TGA of the subject seen straight on (orthographic-like: a side photo or drawing; a 3/4 shot only as persp), on a transparent background (alpha) or a plain backdrop (`background` [r,g,b] 0-1; default: the color of the image's border; `tolerance` 0-1, default 0.15); a filled silhouette works best (outline drawings and subjects the color of the backdrop don't). Alignment: the reference's subject box is centered on the model's box horizontally and stands on the model's bottom (top view: centered); its scale comes from `referenceSize` {width (x), height (y), depth (z)} meters when given (so absolute size errors show), else it is fitted to the model's height (`fit`: \"width\" for its width). Scoring is on the model's exact silhouette (its triangles, rest pose, mirror/repeat copies included). persp: scored against the preview's 3/4 view (yaw about 39°, pitch about 25°: from the front right, above): the reference is fitted on the image (centered, same bottom, the model's height there or `fit` width), with IoU, proportions (width for height) and extra / missing areas by place on the image and part; it counts in the mean. Returns per view `iou` (1 = same silhouette), sizes, `issues` in words (bands where the model is wider / narrower / taller with which edge sticks out, extra and missing areas with their location and the part that draws or is nearest them; first, when the reference fits much better flipped, that the model is built mirrored and which parts to move), `profile` (both silhouettes' widths at six heights: numbers for a lathe profile or loft sections), `parts` (each part's box on the image and its world extent), the summary and `feedback` lines, plus bounds and warnings. Colors (only with the rendered tiles): `colors` per view, each part's mean rendered color against the reference's under it (OKLab ΔE, #rrggbb both, a `suggestion` color to try: the part's color scaled toward the reference, lighting included), and an issue for each part off by ΔE 0.06 or more (darker / lighter, more / less saturated, redder / greener / yellower / bluer; the reference should be a photo or painting in true colors, lit evenly). Image: a row per view; `layout` \"overlay\" (default: the render with the reference's outline in cyan, and a difference map: gray both, orange model only, blue reference only) or \"sideBySide\" (the aligned reference first); part boxes and names on both (`partBoxes`: false hides them); a persp row is the 3/4 render with the reference's outline, its difference map and the reference picture. `size`: tile pixels (default 320). The rendered tiles need the editor window; without it (headless) the image has the reference and difference tiles and every shape score, but no colors. Read-only."
     public static let isReadOnly = true
     public static let isIdempotent = true
     public static func isAvailable(in session: EditorSession) -> Bool { hasProject(session) }
@@ -207,9 +209,11 @@ public enum MeshBuildCompareCommand: EditorDeferredCommand {
         let meshes: (MeshHandle) -> MeshGeometry? = { handle in handle.assetReference.flatMap { assets.mesh($0) } ?? MeshGeometry.builtin(handle) }
         let scene = try MeshBuildPreviewScene(build: build, prefab: prefab, views: wantsPersp ? [.threeQuarter] : [], tileSize: size,
                                               labels: false, highlight: [], animation: nil, time: nil, meshes: meshes)
+        var colors: [String: Vec3] = [:]
+        for part in build.expanded().parts where colors[part.name] == nil { colors[part.name] = part.color }
         let comparison = MeshBuildComparison(scene: scene, subjects: subjects, size: size, referenceSize: arguments.referenceSize,
                                              fit: arguments.fit ?? "height", layout: arguments.layout ?? .overlay,
-                                             partBoxes: arguments.partBoxes ?? true, meshes: meshes)
+                                             partBoxes: arguments.partBoxes ?? true, colors: colors, meshes: meshes)
         let check = MeshBuildResult(id, build, in: session)
         let finish: ([Image]) throws -> Result = { renders in
             let (image, views) = comparison.compose(renders: renders.isEmpty ? nil : renders)
@@ -263,23 +267,35 @@ struct MeshBuildComparison {
     let size: Int
     let layout: MeshBuildCompareLayout
     let partBoxes: Bool
+    /// Each part's color (sRGB 0-1), for color suggestions.
+    let colors: [String: Vec3]
+    let labeled: [(name: String, pieces: [(MeshGeometry, Mat4)])]
     private(set) var scored: [ScoredView] = []
-    /// persp references (shown, not scored).
+    /// persp references, scored on the 3/4 view (MeshBuildCompare+Views.swift).
+    private(set) var perspectives: [PerspectiveComparison] = []
+    /// persp references the 3/4 view couldn't score (the model draws nothing there): only shown.
     private(set) var pictures: [(path: String, subject: MeshBuildReferenceSubject)] = []
     /// The views the host renders, in order: each scored view's, then the 3/4 one if a persp reference was given.
     private(set) var captureViews: [WorldCaptureView] = []
 
     init(scene: MeshBuildPreviewScene, subjects: [(MeshBuildPreviewView, String, MeshBuildReferenceSubject)], size: Int,
          referenceSize: MeshBuildReferenceSize?, fit: String, layout: MeshBuildCompareLayout, partBoxes: Bool,
-         meshes: (MeshHandle) -> MeshGeometry?) {
+         colors: [String: Vec3] = [:], meshes: (MeshHandle) -> MeshGeometry?) {
         self.scene = scene
         self.size = size
         self.layout = layout
         self.partBoxes = partBoxes
+        self.colors = colors
         let labeled = scene.labeledMeshes(meshes: meshes)
+        self.labeled = labeled
         for (kind, path, subject) in subjects {
             guard let view = SilhouetteView(kind) else {
-                pictures.append((path, subject))
+                if let persp = scene.views.first,
+                   let p = PerspectiveComparison(path: path, subject: subject, view: persp, labeled: labeled, fit: fit) {
+                    perspectives.append(p)
+                } else {
+                    pictures.append((path, subject))
+                }
                 continue
             }
             guard let (lo, hi) = MeshBuildPreviewScene.planeBox(labeled, view: view) else { continue }
@@ -297,7 +313,10 @@ struct MeshBuildComparison {
                                      reference: reference, parts: parts, score: score))
             captureViews.append(renderView(view, frame: frame, iou: score.iou))
         }
-        if !pictures.isEmpty, let persp = scene.views.first { captureViews.append(persp) }
+        if !perspectives.isEmpty || !pictures.isEmpty, var persp = scene.views.first {
+            if let p = perspectives.first { persp.title += " · IoU \(String(format: "%.2f", p.iou)) · cyan: reference" }
+            captureViews.append(persp)
+        }
     }
 
     /// An orthographic camera showing exactly `frame` (so the render lines up with the masks).
@@ -333,6 +352,8 @@ struct MeshBuildComparison {
     /// views in `captureViews` order, or nil without a GPU.
     func compose(renders: [Image]?) -> (Image, [MeshBuildCompareView]) {
         var rows: [[MeshBuildCanvas]] = []
+        /// Per scored view then per 3/4 view: the colors (nil without a render).
+        var colorResults: [[MeshBuildCompareColor]?] = []
         var kinds: [[String]] = []
         for (index, s) in scored.enumerated() {
             var row: [MeshBuildCanvas] = [], names: [String] = []
@@ -343,27 +364,65 @@ struct MeshBuildComparison {
             if let renders, renders.indices.contains(index) {
                 var tile = MeshBuildCanvas(renders[index])
                 outline(s.reference, on: &tile, color: SIMD3(80, 225, 255))
-                if partBoxes { drawParts(s, on: &tile) }
+                if partBoxes { drawParts(s.parts, on: &tile) }
                 row.append(tile)
                 names.append("render")
+                // Colors: the nearest part per pixel, seen by the render's camera.
+                let labels = PreviewProjector.labels(labeled, view: captureViews[index].view, size: size, perspective: false)
+                colorResults.append(MeshBuildColorComparison.compare(
+                    render: renders[index], labels: labels, names: labeled.map(\.name), subject: s.subject,
+                    referencePixel: { i, j in
+                        let p = s.alignment.pixel(Vec2(s.frame.u(i), s.frame.v(j)))
+                        return (Int(p.x.rounded(.down)), Int(p.y.rounded(.down)))
+                    }, colors: colors))
+            } else {
+                colorResults.append(nil)
             }
             row.append(differenceTile(s))
             names.append("difference")
             rows.append(row)
             kinds.append(names)
         }
-        for (index, picture) in pictures.enumerated() {
+        let perspRender = renders.flatMap { $0.indices.contains(scored.count) ? $0[scored.count] : nil }
+        for p in perspectives {
+            var row: [MeshBuildCanvas] = [], names: [String] = []
+            if layout == .sideBySide {
+                row.append(perspReferenceTile(p))
+                names.append("reference")
+            }
+            if let perspRender {
+                var tile = MeshBuildCanvas(perspRender)
+                outline(p.reference, on: &tile, color: SIMD3(80, 225, 255))
+                if partBoxes { drawParts(p.parts, on: &tile) }
+                row.append(tile)
+                names.append("render")
+                let names = p.parts.map(\.name)
+                let labels = p.labels.map { l -> Int32 in l < 0 ? -1 : Int32(names.firstIndex(of: labeled[Int(l)].name) ?? -1) }
+                colorResults.append(MeshBuildColorComparison.compare(render: perspRender, labels: labels, names: names, subject: p.subject,
+                                                                     referencePixel: p.referencePixel, colors: colors))
+            } else {
+                colorResults.append(nil)
+            }
+            row.append(perspDifferenceTile(p))
+            names.append("difference")
+            if layout == .overlay {
+                row.append(pictureTile(p.subject, title: "Reference 3/4"))
+                names.append("picture")
+            }
+            rows.append(row)
+            kinds.append(names)
+        }
+        for picture in pictures {
             var row: [MeshBuildCanvas] = []
             var names: [String] = []
-            if let renders, renders.indices.contains(scored.count) {
-                row.append(MeshBuildCanvas(renders[scored.count]))
+            if let perspRender {
+                row.append(MeshBuildCanvas(perspRender))
                 names.append("render")
             }
-            row.append(pictureTile(picture.subject, title: "Reference 3/4 (not scored)"))
+            row.append(pictureTile(picture.subject, title: "Reference 3/4 (not scored: the model draws nothing in the 3/4 view)"))
             names.append("reference")
             rows.append(row)
             kinds.append(names)
-            _ = index
         }
         let gap = 2
         let columns = rows.map(\.count).max() ?? 1
@@ -391,17 +450,33 @@ struct MeshBuildComparison {
                 return MeshBuildComparePart(name: part.name, box: [origin[0] + b.x0, origin[1] + b.y0, b.x1 - b.x0 + 1, b.y1 - b.y0 + 1],
                                             extent: extent)
             }
+            let colors = colorResults[index]
             views.append(MeshBuildCompareView(
                 view: s.view.kind.rawValue, image: s.path, iou: (s.score.iou * 1000).rounded() / 1000, scale: s.alignment.how,
                 keyedBy: s.subject.keyedBy, modelSize: [s.score.modelSize.x, s.score.modelSize.y].map { ($0 * 1000).rounded() / 1000 },
                 referenceSize: [s.score.referenceSize.x, s.score.referenceSize.y].map { ($0 * 1000).rounded() / 1000 },
-                issues: s.score.issues, profile: s.score.profile, parts: parts,
+                issues: s.score.issues + MeshBuildColorComparison.issues(colors ?? [], view: s.view.kind.rawValue), colors: colors,
+                profile: s.score.profile, parts: parts,
                 tiles: MeshBuildCompareTiles(render: spots["render"], reference: spots["reference"], difference: spots["difference"])))
         }
-        for (index, picture) in pictures.enumerated() {
+        for (index, p) in perspectives.enumerated() {
             let spots = placed[scored.count + index]
+            let origin = spots["difference"] ?? [0, 0]
+            let parts = p.parts.compactMap { part -> MeshBuildComparePart? in
+                guard let b = part.mask.box else { return nil }
+                return MeshBuildComparePart(name: part.name, box: [origin[0] + b.x0, origin[1] + b.y0, b.x1 - b.x0 + 1, b.y1 - b.y0 + 1],
+                                            extent: "3/4 image x \(b.x0)–\(b.x1) px, y \(b.y0)–\(b.y1) px")
+            }
+            let colors = colorResults[scored.count + index]
+            views.append(MeshBuildCompareView(view: "persp", image: p.path, iou: (p.iou * 1000).rounded() / 1000, scale: p.how,
+                                              keyedBy: p.subject.keyedBy, issues: p.issues + MeshBuildColorComparison.issues(colors ?? [], view: "persp"),
+                                              colors: colors, parts: parts,
+                                              tiles: MeshBuildCompareTiles(render: spots["render"], reference: spots["reference"], difference: spots["difference"])))
+        }
+        for (index, picture) in pictures.enumerated() {
+            let spots = placed[scored.count + perspectives.count + index]
             views.append(MeshBuildCompareView(view: "persp", image: picture.path, keyedBy: picture.subject.keyedBy,
-                                              issues: ["persp: shown beside the 3/4 render for a look; not scored (use front/right/top references for scores)"],
+                                              issues: ["persp: not scored: the model draws nothing in the 3/4 view"],
                                               parts: [], tiles: MeshBuildCompareTiles(render: spots["render"], reference: spots["reference"])))
         }
         return (canvas.image, views)
@@ -409,31 +484,42 @@ struct MeshBuildComparison {
 
     func result(image: Image, views: [MeshBuildCompareView], rendered: Bool, path: String, bounds: MeshBuildBounds?,
                 warnings: [String]) -> MeshBuildCompareCommand.Result {
-        let ious = scored.map(\.score.iou)
+        // Scored views: the orthographic ones, then the 3/4 ones (`views` is in that order).
+        let headlines = scored.map(\.score.headline) + perspectives.map(\.headline)
+        let profiles = scored.map(\.score.profile) + perspectives.map { _ in "" }
+        let scoredViews = Array(views.prefix(headlines.count))
+        let ious = scoredViews.compactMap(\.iou)
         let score = ious.isEmpty ? nil : (ious.reduce(0, +) / Float(ious.count) * 1000).rounded() / 1000
         var summary = "\(path): "
         if let score {
             summary += "mean IoU \(String(format: "%.2f", score)) ("
-                + scored.map { "\($0.view.kind.rawValue) \(String(format: "%.2f", $0.score.iou))" }.joined(separator: ", ") + ")"
+                + scoredViews.map { "\($0.view) \(String(format: "%.2f", $0.iou ?? 0))" }.joined(separator: ", ") + ")"
             // The weakest view's biggest issue first.
-            if let worst = scored.min(by: { $0.score.iou < $1.score.iou }), let first = worst.score.issues.first {
+            if let worst = scoredViews.min(by: { ($0.iou ?? 0) < ($1.iou ?? 0) }), let first = worst.issues.first {
+                summary += ". Fix first: " + first
+            } else if let first = scoredViews.lazy.flatMap(\.issues).first {
                 summary += ". Fix first: " + first
             } else {
                 summary += ". No differences above the reporting thresholds"
             }
         } else {
-            summary += "no scored views (persp references are only shown)"
+            summary += "no scored views"
         }
-        if !rendered { summary += ". No render tiles (no editor window): the difference tiles show the silhouettes" }
-        let feedback = scored.flatMap { [$0.score.headline] + $0.score.issues + [$0.score.profile] }
+        if !rendered { summary += ". No render tiles (no editor window): the difference tiles show the silhouettes; colors aren't compared" }
+        var feedback: [String] = []
+        for (k, view) in scoredViews.enumerated() {
+            feedback.append(headlines[k])
+            feedback += view.issues
+            if !profiles[k].isEmpty { feedback.append(profiles[k]) }
+        }
         return MeshBuildCompareCommand.Result(image: CommandImage(png: image), summary: summary, score: score, feedback: feedback,
                                               views: views, rendered: rendered, bounds: bounds, warnings: warnings)
     }
 
     private func color(_ index: Int) -> SIMD3<Float> { Self.palette[index % Self.palette.count] }
 
-    private func drawParts(_ s: ScoredView, on canvas: inout MeshBuildCanvas) {
-        for (index, part) in s.parts.prefix(32).enumerated() {
+    private func drawParts(_ parts: [SilhouettePart], on canvas: inout MeshBuildCanvas) {
+        for (index, part) in parts.prefix(32).enumerated() {
             guard let b = part.mask.box else { continue }
             canvas.rectangle(x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, color: color(index), alpha: 0.85)
             canvas.text(part.name, x: b.x0 + 2, y: b.y0 + 1, size: 11, color: color(index))
@@ -465,9 +551,43 @@ struct MeshBuildComparison {
                 canvas.set(i, j, m && r ? SIMD3(150, 152, 160) : m ? SIMD3(240, 120, 50) : SIMD3(60, 140, 255))
             }
         }
-        if partBoxes { drawParts(s, on: &canvas) }
+        if partBoxes { drawParts(s.parts, on: &canvas) }
         canvas.text("\(s.view.kind.title) · IoU \(String(format: "%.2f", s.score.iou))", x: 6, y: 4, size: 13, color: SIMD3(235, 235, 240))
         canvas.text("orange: model only · blue: reference only", x: 6, y: size - 18, size: 11, color: SIMD3(200, 200, 205))
+        return canvas
+    }
+
+    /// The 3/4 view's difference map (no grid: a perspective has no single scale).
+    private func perspDifferenceTile(_ p: PerspectiveComparison) -> MeshBuildCanvas {
+        var canvas = MeshBuildCanvas(width: size, height: size, color: SIMD3(24, 26, 30))
+        for j in 0..<size {
+            for i in 0..<size {
+                let m = p.model[i, j], r = p.reference[i, j]
+                guard m || r else { continue }
+                canvas.set(i, j, m && r ? SIMD3(150, 152, 160) : m ? SIMD3(240, 120, 50) : SIMD3(60, 140, 255))
+            }
+        }
+        if partBoxes { drawParts(p.parts, on: &canvas) }
+        canvas.text("3/4 front right · IoU \(String(format: "%.2f", p.iou))", x: 6, y: 4, size: 13, color: SIMD3(235, 235, 240))
+        canvas.text("orange: model only · blue: reference only", x: 6, y: size - 18, size: 11, color: SIMD3(200, 200, 205))
+        return canvas
+    }
+
+    /// The 3/4 reference fitted onto the 3/4 view (aligned like its score).
+    private func perspReferenceTile(_ p: PerspectiveComparison) -> MeshBuildCanvas {
+        var canvas = MeshBuildCanvas(width: size, height: size, color: SIMD3(24, 26, 30))
+        let image = p.subject.image
+        for j in 0..<size {
+            for i in 0..<size {
+                let (x, y) = p.referencePixel(i, j)
+                guard x >= 0, y >= 0, x < image.width, y < image.height else { continue }
+                let k = (y * image.width + x) * 4
+                canvas.blend(i, j, SIMD3(Float(image.pixels[k]), Float(image.pixels[k + 1]), Float(image.pixels[k + 2])),
+                             alpha: Float(image.pixels[k + 3]) / 255)
+            }
+        }
+        outline(p.model, on: &canvas, color: SIMD3(240, 120, 50))
+        canvas.text("Reference 3/4 (fitted) · orange: model", x: 6, y: 4, size: 13, color: SIMD3(235, 235, 240))
         return canvas
     }
 

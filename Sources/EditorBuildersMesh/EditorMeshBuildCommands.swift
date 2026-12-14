@@ -15,6 +15,7 @@ public enum EditorMeshBuildCommands {
         MeshBuildViewCameraCommand.self,
         MeshBuildPreviewCommand.self,
         MeshBuildCompareCommand.self,
+        MeshBuildQueryCommand.self,
         MeshBuildExamplesCommand.self,
     ]
 
@@ -40,8 +41,9 @@ public enum EditorMeshBuildCommands {
         on an axle along Z [90,0,0]. Real sizes: person 1.8 m, door 2 x 0.9 m, table top 0.75 m high, chair seat 0.45 m, \
         car about 4.5 x 1.5 x 1.8 m (long, high, wide). \
         Results include `bounds` (size, min, max, base), `triangles` and warnings about floating, buried, hidden or \
-        out-of-scale parts and a model off the ground. Workflow: build, look at it with meshBuild.preview, fix the warnings, repeat; \
-        meshBuild.examples has correct builds to copy.
+        out-of-scale parts, a model off the ground, parts sunk halfway into others, meshes passing through themselves, walls too thin \
+        to see and cages with holes or edges of three faces. Workflow: build, look at it with meshBuild.preview, fix the warnings, repeat; \
+        meshBuild.query measures the real surface (raycasts, surface points, sections, gaps); meshBuild.examples has correct builds to copy.
         """ + " " + MeshBuildPart.shapesDoc + " " + MeshBuildPart.curvesDoc + " " + symmetryDoc + " " + MeshBuildPart.sculptDoc + " " + looksDoc + " " + MeshBuildPart.foliageDoc + " " + MeshBuildPart.cageDoc + " " + MeshBuildPart.paintDoc
 
     /// The look part keys and the file's `ao` (appended to `formatDoc`).

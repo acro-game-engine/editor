@@ -146,6 +146,8 @@ struct MeshBuildPreviewScene {
     /// The grid's spacing, meters.
     private(set) var gridSpacing: Float = 1
     private(set) var views: [WorldCaptureView] = []
+    /// Each view's kind, parallel to `views`.
+    private(set) var kinds: [MeshBuildPreviewView] = []
     /// The part each mesh node is labeled as: a sculpt's look pieces → the sculpt (others: their own name).
     private(set) var pieceLabels: [String: String] = [:]
 
@@ -249,6 +251,7 @@ struct MeshBuildPreviewScene {
                 let yaw = camera.yaw ?? MeshBuildPreviewCamera.threeQuarter.yaw, pitch = camera.pitch ?? MeshBuildPreviewCamera.threeQuarter.pitch
                 title = "Yaw \(Int(yaw.rounded()))° pitch \(Int(pitch.rounded()))°"
             }
+            kinds.append(kind)
             self.views.append(WorldCaptureView(view: view, width: size, height: size, draw: draw, outline: outlined,
                                                title: "\(title) · grid \(MeshBuildSpatial.meters(gridSpacing)) m"))
         }
@@ -437,11 +440,18 @@ public enum MeshBuildPreviewCommand: EditorDeferredCommand {
         public var focus: MeshBuildPreviewFocus?
         /// Show only these parts (and their children).
         public var parts: [String]?
+        /// What to draw: shaded (default), wireframe, normals, xray or density (MeshBuildPreviewModes.swift).
+        public var mode: MeshBuildPreviewMode?
+        /// Cut the model with a plane and show the cut.
+        public var section: MeshBuildPreviewSection?
 
         public init(asset: AssetReference? = nil, path: String? = nil, views: [MeshBuildPreviewView]? = nil, size: Int? = nil,
                     labels: Bool? = nil, highlight: [String]? = nil, animation: String? = nil, time: Float? = nil,
                     environment: MeshBuildPreviewEnvironment? = nil, yaw: Float? = nil, pitch: Float? = nil, distance: Float? = nil,
-                    zoom: Float? = nil, focus: MeshBuildPreviewFocus? = nil, parts: [String]? = nil) {
+                    zoom: Float? = nil, focus: MeshBuildPreviewFocus? = nil, parts: [String]? = nil, mode: MeshBuildPreviewMode? = nil,
+                    section: MeshBuildPreviewSection? = nil) {
+            self.mode = mode
+            self.section = section
             self.environment = environment
             self.yaw = yaw
             self.pitch = pitch
@@ -468,35 +478,37 @@ public enum MeshBuildPreviewCommand: EditorDeferredCommand {
         public var views: [MeshBuildPreviewView]
         public var bounds: MeshBuildBounds?
         public var warnings: [String]
+        public var mode: MeshBuildPreviewMode?
+        /// "gpu" (the editor's renderer) or "cpu" (diagnostic modes, sections, and any picture without a window).
+        public var renderer: String?
+        /// With `section`: each part's outline and size in the cutting plane (as meshBuild.query's section).
+        public var section: MeshBuildQueryCommand.SectionResult?
     }
 
     public static let id: CommandID = "meshBuild.preview"
     public static let title = "Preview Mesh Build"
-    public static let doc = "Returns one PNG of a .meshbuild model from fixed angles, tiled: by default front (camera at -Z, the model's front; +X is on the image's left), right (from +X), top (front up) and a 3/4 perspective; `views` picks and orders them (also back, left). Front / right / top are orthographic, each auto-framed with a ground grid (spacing in the caption; red line z=0, blue x=0) and a white ground line at y=0. `size`: tile pixels (default 384). `labels`: part names at their centers. `highlight`: part names to outline (a sculpt child outlines the surface it owns: its look's mesh). `animation` + `time`: pose that animation at `time` seconds. `environment`: what lights the model, \"studio\" (default: a neutral gray photo studio with a soft key light above front right, a fill and rims, and softboxes that metals reflect), \"outdoor\" (the procedural sky and sun) or \"flat\" (plain ambient light and the key, nothing to reflect). Close-ups: `focus` frames a part (its name; a sculpt child frames its sculpt's surface) or a point [x,y,z] (a 30 cm box around it) instead of the whole model; `zoom` magnifies every view (2 = half the size); `parts` draws only those parts and their children (the rest neither shows nor casts shadows); `yaw` (degrees around: 0 looks at the front from -Z, 90 from the right +X, 180 the back), `pitch` (degrees above; negative from below) and `distance` (m from the focus) place the perspective camera, and when any of them is given without `views` the picture is that one view. Face at 3/4: {focus: \"Head\", yaw: 35, pitch: 5}. Also returns a summary (size in m, part count), the bounds and the same warnings as meshBuild.get. Read-only: the model is shown in a world of its own, not the scene. Finishes after a few frames. Needs the editor window."
+    public static let doc = "Returns one PNG of a .meshbuild model from fixed angles, tiled: by default front (camera at -Z, the model's front; +X is on the image's left), right (from +X), top (front up) and a 3/4 perspective; `views` picks and orders them (also back, left). Front / right / top are orthographic, each auto-framed with a ground grid (spacing in the caption; red line z=0, blue x=0) and a white ground line at y=0. `size`: tile pixels (default 384). `labels`: part names at their centers. `highlight`: part names to outline (a sculpt child outlines the surface it owns: its look's mesh). `animation` + `time`: pose that animation at `time` seconds. `environment`: what lights the model, \"studio\" (default: a neutral gray photo studio with a soft key light above front right, a fill and rims, and softboxes that metals reflect), \"outdoor\" (the procedural sky and sun) or \"flat\" (plain ambient light and the key, nothing to reflect). Close-ups: `focus` frames a part (its name; a sculpt child frames its sculpt's surface) or a point [x,y,z] (a 30 cm box around it) instead of the whole model; `zoom` magnifies every view (2 = half the size); `parts` draws only those parts and their children (the rest neither shows nor casts shadows); `yaw` (degrees around: 0 looks at the front from -Z, 90 from the right +X, 180 the back), `pitch` (degrees above; negative from below) and `distance` (m from the focus) place the perspective camera, and when any of them is given without `views` the picture is that one view. Face at 3/4: {focus: \"Head\", yaw: 35, pitch: 5}. Diagnostics: `mode` \"shaded\" (default), \"wireframe\" (every triangle edge over the faces), \"normals\" (faces colored by world normal, x red, y green, z blue; back faces magenta: inside-out or open parts), \"xray\" (every part see-through in its own color: parts hidden inside others show) or \"density\" (triangles per m², log scale, blue sparse to red dense, range in the caption); `section` {axis: x|y|z, at (m), keep: \"below\"|\"above\" (default: the side away from the view facing the cut)} cuts the model and draws the inside seen through the cut hatched (a solid part's cut is filled, a hollow one shows its wall), defaults the views to the one facing the cut plus the 3/4, and returns each part's outline and size there (`section`, as meshBuild.query). Also returns a summary (size in m, part count), the bounds and the same warnings as meshBuild.get. Read-only: the model is shown in a world of its own, not the scene. Shaded pictures need the editor window (the GPU, after a few frames); the diagnostic modes and sections are drawn on the CPU (flat shading, no textures), and without a window (headless) so is the shaded picture (`renderer` says which)."
     public static let isReadOnly = true
     public static let isIdempotent = true
-    public static func isAvailable(in session: EditorSession) -> Bool { hasProject(session) && session.host?.canRender == true }
-    public static func unavailableReason(in session: EditorSession) -> String? {
-        session.project == nil ? noProjectReason : "previews need the editor window and GPU (the editor is running headless)"
-    }
+    public static func isAvailable(in session: EditorSession) -> Bool { hasProject(session) }
+    public static func unavailableReason(in session: EditorSession) -> String? { noProjectReason }
 
     public static func start(_ arguments: Arguments, in session: EditorSession) throws -> CommandFuture<Result> {
         let (id, build) = try session.resolveMeshBuild(arguments, title)
-        guard let host = session.host, let assets = session.assets else {
-            throw CommandError.failed(unavailableReason(in: session) ?? "No window")
-        }
+        guard let assets = session.assets else { throw CommandError.failed(noProjectReason) }
+        let mode = arguments.mode ?? .shaded
+        let gpu = mode == .shaded && arguments.section == nil ? session.host.flatMap { $0.canRender ? $0 : nil } : nil
         if let error = assets.record(id)?.importError { throw CommandError.failed("\(title): the model didn't import: \(error)") }
         guard let prefab = assets.prefab(AssetReference(id)) else { throw CommandError.failed("\(title): the model didn't import") }
         let camera = MeshBuildPreviewCamera(yaw: arguments.yaw, pitch: arguments.pitch, distance: arguments.distance, zoom: arguments.zoom,
                                             focus: arguments.focus, parts: arguments.parts)
         let views = arguments.views.flatMap { $0.isEmpty ? nil : $0 }
-            ?? (camera.isPlaced ? [.threeQuarter] : MeshBuildPreviewScene.defaultViews)
+            ?? (camera.isPlaced ? [.threeQuarter] : arguments.section.map { [$0.facingView, .threeQuarter] } ?? MeshBuildPreviewScene.defaultViews)
+        let meshes: (MeshHandle) -> MeshGeometry? = { handle in handle.assetReference.flatMap { assets.mesh($0) } ?? MeshGeometry.builtin(handle) }
         let scene = try MeshBuildPreviewScene(
             build: build, prefab: prefab, views: views, tileSize: arguments.size ?? MeshBuildPreviewScene.defaultTileSize,
             labels: arguments.labels ?? false, highlight: arguments.highlight ?? [], animation: arguments.animation,
-            time: arguments.time, environment: arguments.environment ?? .studio, camera: camera) { handle in
-                handle.assetReference.flatMap { assets.mesh($0) } ?? MeshGeometry.builtin(handle)
-            }
+            time: arguments.time, environment: arguments.environment ?? .studio, camera: camera, meshes: meshes)
         let check = MeshBuildResult(id, build, in: session)
         let size = scene.hi - scene.lo
         // Parts inside a sculpt are drawn as part of its mesh.
@@ -511,13 +523,30 @@ public enum MeshBuildPreviewCommand: EditorDeferredCommand {
         summary += ", lowest point at y=\(MeshBuildSpatial.meters(scene.lo.y)); grid \(MeshBuildSpatial.meters(scene.gridSpacing)) m"
         if let animation = arguments.animation { summary += "; posed: \(animation)" }
         summary += check.warnings.isEmpty ? "; no warnings" : "; \(check.warnings.count) warning\(check.warnings.count == 1 ? "" : "s")"
-        guard let future = host.capture(world: scene.world, views: scene.views) else {
-            throw CommandError.failed("This editor can't render previews")
+        var section: MeshBuildQueryCommand.SectionResult?
+        if let cut = arguments.section {
+            let query = MeshBuildQueryCommand.Section(axis: cut.axis, at: cut.at, parts: nil)
+            section = MeshBuildQueryCommand.sectionResult(query, surface: MeshBuildSurface(build), only: nil)
+            if let size = section?.size, let axes = section?.axes {
+                summary += "; cut at \(cut.axis.rawValue)=\(MeshBuildSpatial.meters(cut.at)): "
+                    + zip(axes, size).map { "\(MeshBuildSpatial.meters($0.1)) m along \($0.0)" }.joined(separator: ", ")
+            } else {
+                summary += "; the cut at \(cut.axis.rawValue)=\(MeshBuildSpatial.meters(cut.at)) misses the model"
+            }
+        }
+        guard let host = gpu, let future = host.capture(world: scene.world, views: scene.views) else {
+            // Diagnostic modes, sections, and any picture without a window: drawn on the CPU.
+            let raster = try MeshBuildPreviewRaster(scene: scene, build: build, mode: mode, section: arguments.section,
+                                                    highlight: arguments.highlight ?? [], meshes: meshes)
+            if mode == .shaded && arguments.section == nil { summary += "; drawn on the CPU (no editor window): flat shading, no textures" }
+            return CommandFuture(Result(image: CommandImage(png: MeshBuildPreviewScene.compose(raster.render())), summary: summary,
+                                        views: views, bounds: check.bounds, warnings: check.warnings, mode: mode, renderer: "cpu",
+                                        section: section))
         }
         return future.map { tiles in
             guard tiles.count == views.count else { throw CommandError.failed("\(title): a view didn't render") }
             return Result(image: CommandImage(png: MeshBuildPreviewScene.compose(tiles)), summary: summary, views: views,
-                          bounds: check.bounds, warnings: check.warnings)
+                          bounds: check.bounds, warnings: check.warnings, mode: mode, renderer: "gpu", section: section)
         }
     }
 }
