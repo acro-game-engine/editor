@@ -37,7 +37,7 @@ extension MeshBuildExamples {
     static let pottedFernJSON = #"""
         {"parts": [
           {"name":"Saucer","shape":"cylinder","position":[0,0.012,0],"size":[0.36,0.024,0.36],"bevel":0.008,"look":"ceramic","color":[0.6,0.33,0.22],"roughness":0.8},
-          {"name":"Pot","shape":"lathe","parent":"Saucer","position":[0,0.012,0],"segments":32,"look":"ceramic","color":[0.6,0.33,0.22],"roughness":0.8,"profile":[[0,0],[0.12,0],[0.135,0.015],[0.17,0.25],[0.19,0.26],[0.19,0.29],[0.17,0.29],[0.15,0.04],[0,0.04]]},
+          {"name":"Pot","shape":"lathe","parent":"Saucer","position":[0,0.012,0],"segments":32,"look":"ceramic","color":[0.6,0.33,0.22],"roughness":0.8,"profile":[[0,0],[0.12,0],[0.135,0.015],[0.17,0.25],[0.19,0.26],[0.19,0.29],[0.17,0.29],[0.13,0.04],[0,0.04]]},
           {"name":"Soil","shape":"cylinder","parent":"Pot","position":[0,0.25,0],"size":[0.31,0.02,0.31],"look":"dirt"},
           {"name":"Frond","shape":"sweep","parent":"Soil","look":"fern","ribbon":0.3,"path":[[0.02,0,0],[0.08,0.25,0],[0.26,0.45,0],[0.5,0.42,0]],"radii":[0.35,1,1,0.7],"repeat":{"count":7,"radial":{"axis":"y"}}},
           {"name":"Upright Frond","shape":"sweep","parent":"Soil","rotation":[0,26,0],"look":"fern","ribbon":0.26,"path":[[0.01,0,0],[0.04,0.3,0],[0.14,0.55,0],[0.3,0.62,0]],"radii":[0.35,1,1,0.7],"repeat":{"count":5,"radial":{"axis":"y"}}}

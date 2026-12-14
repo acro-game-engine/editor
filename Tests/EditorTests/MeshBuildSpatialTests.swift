@@ -264,8 +264,10 @@ private func box(_ name: String, _ position: Vec3, _ size: Vec3 = Vec3(1, 1, 1),
         #expect(MeshBuildPreviewScene.compose([tile]).width == 4)
         #expect(MeshBuildPreviewScene.gridSpacing(for: 3.8) == 0.5 && MeshBuildPreviewScene.gridSpacing(for: 0.3) == 0.05)
 
-        // Headless (no window): the tool says why it can't run.
-        #expect(!MeshBuildPreviewCommand.isAvailable(in: session))
-        #expect(throws: (any Error).self) { try call(session, "meshBuild.preview", ["asset": id.description]) }
+        // Headless (no window): the picture is drawn on the CPU (MeshBuildPreviewModes.swift).
+        #expect(MeshBuildPreviewCommand.isAvailable(in: session))
+        let cpu = try call(session, "meshBuild.preview", ["asset": id.description, "size": 128])
+        #expect(cpu["renderer"] as? String == "cpu" && (cpu["summary"] as? String)?.contains("drawn on the CPU") == true, "\(cpu["summary"] ?? "")")
+        #expect((cpu["image"] as? [String: Any])?["width"] as? Int == 2 * 128 + 2)
     }
 }

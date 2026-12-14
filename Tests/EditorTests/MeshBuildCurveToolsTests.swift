@@ -39,7 +39,7 @@ private func call(_ session: EditorSession, _ command: CommandID, _ arguments: [
                                                                   ["at": 0.4, "size": [0.08, 0.08]], ["at": 0.5, "size": [0.08, 0.08]]]],
                 ["name": "Handle", "shape": "sweep", "parent": "Bottle", "path": [[0.15, 0.08, 0], [0.26, 0.15, 0], [0.15, 0.25, 0]],
                  "radius": 0.015],
-                ["name": "Rock", "shape": "sphere", "position": [0.3, 0.25, 0], "size": [0.5, 0.4, 0.5], "deform": ["noise": ["amount": 0.03]]],
+                ["name": "Rock", "shape": "sphere", "position": [-0.35, 0.25, 0], "size": [0.5, 0.4, 0.5], "deform": ["noise": ["amount": 0.03]]],
                 ["name": "Cable", "shape": "sweep", "path": [[0, 0, 0]], "position": [-0.5, 0, 0]],
             ]],
         ])

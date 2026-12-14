@@ -8,8 +8,11 @@ import Foundation
 //
 // Everything is measured from each part's generated geometry (`MeshBuildPart.geometry()`) placed
 // through the parent chain in the rest pose, so new shapes are covered without a table here.
-// Boxes are world-space AABBs of the transformed vertices: a rotated part's box is a bit larger
-// than the part, which can hide a gap (no false "floating") but never invent one.
+// Boxes are world-space AABBs of the transformed vertices. Contacts are found on the boxes, then
+// confirmed on the triangles (a rotated part's box is larger than the part and can hide a gap);
+// the checks on the meshes themselves (parts sunk deep into others, meshes crossing themselves,
+// walls too thin to see, cages with holes or edges of three faces) are in
+// MeshBuildSpatial+Mesh.swift.
 
 /// A mesh build's extent in its own space (rest pose), meters, rounded to millimeters.
 public struct MeshBuildBounds: Codable, Equatable, Sendable {
@@ -65,41 +68,41 @@ struct MeshBuildSpatial {
     /// The `mirror` / `repeat` copies: the scale check counts each source part once, so many small
     /// copies (bolts, spokes) don't make the other parts look oversized.
     let copyNames: Set<String>
+    /// Each part's parent by name (the first part of a name).
+    let parents: [String: String]
+    /// The placed parts' triangles under hierarchies, for the checks on the meshes themselves
+    /// (MeshBuildSpatial+Mesh.swift); `surfaceIndex[i]` is `placed[i]`'s part there (nil: no triangle with an area).
+    let surface: MeshBuildSurface
+    let surfaceIndex: [Int?]
 
     init(_ build: MeshBuild) {
-        let parts = MeshBuildCheck.parts(of: build)
-        self.parts = parts
+        let all = build.placedParts()  // EngineMeshBuild's MeshBuildSurface.swift: the importer's parts and matrices
+        parts = all.map(\.part)
+        var parents: [String: String] = [:]
+        for p in all where parents[p.part.name] == nil { parents[p.part.name] = p.part.parent }
+        self.parents = parents
         copyNames = build.hasCopies ? Set(build.expansion().copies) : []
-        var firstIndex: [String: Int] = [:]
-        for (i, part) in parts.enumerated() where firstIndex[part.name] == nil { firstIndex[part.name] = i }
-        // World matrices through the parent chain; a missing parent or a loop hangs from the root (as in the importer).
-        var matrices: [Int: Mat4] = [:]
-        func world(_ i: Int, _ visiting: Set<Int>) -> Mat4 {
-            if let m = matrices[i] { return m }
-            let local = parts[i].transform.matrix
-            var m = local
-            if let p = firstIndex[parts[i].parent], p != i, !visiting.contains(p) {
-                m = world(p, visiting.union([i])) * local
-            }
-            matrices[i] = m
-            return m
-        }
         var placed: [Placed] = []
+        var placedParts: [MeshBuildPlacedPart] = []
         var byName: [String: Mat4] = [:]
-        for (i, part) in parts.enumerated() {
-            let m = world(i, [i])
-            if byName[part.name] == nil { byName[part.name] = m }
-            guard let g = part.geometry(), !g.indices.isEmpty, !g.vertices.isEmpty else { continue }
+        for p in all {
+            if byName[p.part.name] == nil { byName[p.part.name] = p.matrix }
+            guard let g = p.geometry else { continue }
             var lo = Vec3(repeating: .infinity), hi = Vec3(repeating: -.infinity)
             for v in g.vertices {
-                let p = Self.point(m, v.position)
-                lo = pointwiseMin(lo, p)
-                hi = pointwiseMax(hi, p)
+                let q = Self.point(p.matrix, v.position)
+                lo = pointwiseMin(lo, q)
+                hi = pointwiseMax(hi, q)
             }
-            placed.append(Placed(part: part, world: m, geometry: g, lo: lo, hi: hi))
+            placed.append(Placed(part: p.part, world: p.matrix, geometry: g, lo: lo, hi: hi))
+            placedParts.append(p)
         }
         self.placed = placed
         worldMatrices = byName
+        surface = MeshBuildSurface(placed: placedParts)
+        var index = [Int?](repeating: nil, count: placed.count)
+        for (k, part) in surface.parts.enumerated() { index[part.index] = k }
+        surfaceIndex = index
     }
 
     static func point(_ m: Mat4, _ p: Vec3) -> Vec3 {
@@ -144,7 +147,10 @@ struct MeshBuildSpatial {
         guard !placed.isEmpty else { return warnings }
         warnings += groundWarnings()
         warnings += floatingWarnings()
-        warnings += hiddenWarnings()
+        let hidden = hiddenWarnings()
+        warnings += hidden.warnings
+        warnings += overlapWarnings(hidden: hidden.parts)
+        warnings += meshWarnings()
         warnings += scaleWarnings()
         return warnings
     }
@@ -211,9 +217,13 @@ struct MeshBuildSpatial {
             while root[i] != i { root[i] = root[root[i]]; i = root[i] }
             return i
         }
+        var budget = MeshChecks.contactPairBudget
         for i in placed.indices {
             for j in placed.indices where j > i && Self.gap(placed[i], placed[j]) <= Self.contactTolerance {
-                root[find(i)] = find(j)
+                guard find(i) != find(j) else { continue }
+                // Boxes meet: do the triangles? (Past the budget the boxes decide, which never invents a gap.)
+                budget -= 1
+                if budget < 0 || touches(i, j) { root[find(i)] = find(j) }
             }
         }
         var groups: [Int: [Int]] = [:]
@@ -223,25 +233,31 @@ struct MeshBuildSpatial {
         for members in groups.values.sorted(by: { $0[0] < $1[0] }) {
             guard !members.contains(where: { placed[$0].lo.y <= base + Self.contactTolerance }) else { continue }
             let inGroup = Set(members)
-            var nearest: (name: String, gap: Float)?
+            // The nearest part by box, then the few nearest boxes measured on their triangles.
+            var candidates: [(i: Int, j: Int, gap: Float)] = []
             for i in members {
-                for j in placed.indices where !inGroup.contains(j) {
-                    let d = Self.gap(placed[i], placed[j])
-                    if nearest == nil || d < nearest!.gap { nearest = (placed[j].part.name, d) }
-                }
+                for j in placed.indices where !inGroup.contains(j) { candidates.append((i, j, Self.gap(placed[i], placed[j]))) }
+            }
+            var nearest: (name: String, gap: Float)?
+            for c in candidates.sorted(by: { $0.gap < $1.gap }).prefix(4) {
+                let d = meshGap(c.i, c.j, within: .infinity) ?? c.gap
+                if nearest == nil || d < nearest!.gap { nearest = (placed[c.j].part.name, d) }
             }
             let names = members.map { "'\(placed[$0].part.name)'" }
             let subject = names.count == 1 ? "part \(names[0]) floats: it touches" : "parts \(names.joined(separator: ", ")) float: they touch"
             let hint = nearest.map { " (nearest: '\($0.name)', \(Self.meters($0.gap)) m away)" } ?? ""
             warnings.append("\(subject) no other part and not the ground\(hint); move \(names.count == 1 ? "it" : "them") "
-                            + "until the boxes meet, or check the parent and position (positions are part centers in the parent's space)")
+                            + "until the surfaces meet (meshBuild.query measure gives the gap and the closest points), or check the parent "
+                            + "and position (positions are part centers in the parent's space)")
         }
         return warnings
     }
 
-    /// Parts wholly inside another opaque, closed part: they can't be seen.
-    private func hiddenWarnings() -> [String] {
+    /// Parts wholly inside another opaque, closed part: they can't be seen. Also returns the
+    /// (inner, outer) pairs reported.
+    private func hiddenWarnings() -> (warnings: [String], parts: Set<SIMD2<Int>>) {
         var warnings: [String] = []
+        var pairs: Set<SIMD2<Int>> = []
         var closed: [Int: Bool] = [:]
         for (i, inner) in placed.enumerated() {
             for (j, outer) in placed.enumerated() where i != j {
@@ -256,11 +272,12 @@ struct MeshBuildSpatial {
                 if samples.allSatisfy({ Self.contains(outerGeometry, $0) }) {
                     warnings.append("part '\(inner.part.name)' is hidden inside '\(outer.part.name)', which is opaque: it can't be seen; "
                                     + "move it out, make it bigger, lower '\(outer.part.name)' opacity, or remove it")
+                    pairs.insert(SIMD2(i, j))
                     break
                 }
             }
         }
-        return warnings
+        return (warnings, pairs)
     }
 
     private func all(_ a: Vec3, greaterThan b: Vec3) -> Bool { a.x > b.x && a.y > b.y && a.z > b.z }
