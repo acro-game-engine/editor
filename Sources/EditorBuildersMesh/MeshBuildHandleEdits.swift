@@ -191,6 +191,37 @@ enum MeshBuildHandleEdits {
         part.points = points
     }
 
+    /// Extrudes the cage faces around point `i` along their average normal by half its average
+    /// edge length (MeshBuildCageOps.swift); the point moves out with them. False when it can't.
+    @discardableResult
+    static func extrudeAroundCagePoint(_ i: Int, in part: inout MeshBuildPart) -> Bool {
+        guard var cage = MeshBuildCageEdit(part: part), cage.points.indices.contains(i) else { return false }
+        let around = cage.faces.filter { $0.contains(i) }.flatMap { f in f.indices.compactMap { k in
+            f[k] == i ? length(cage.points[f[(k + 1) % f.count]] - cage.points[i]) : nil } }
+        guard !around.isEmpty else { return false }
+        var op = MeshBuildCageOp(.extrude, select: MeshBuildCageSelection(points: [i], grow: 1))
+        op.distance = MeshBuildCageNumbers([around.reduce(0, +) / Float(around.count) * 0.5])
+        guard (try? cage.apply(op)) != nil else { return false }
+        part = cage.applied(to: part)
+        return true
+    }
+
+    /// Cuts an edge loop across the ring of quads through point `i`'s longest edge, halfway along it.
+    @discardableResult
+    static func insertLoopAtCagePoint(_ i: Int, in part: inout MeshBuildPart) -> Bool {
+        guard var cage = MeshBuildCageEdit(part: part), cage.points.indices.contains(i) else { return false }
+        let neighbours = Set(cage.faces.filter { $0.contains(i) }.flatMap { f in f.indices.compactMap { k -> Int? in
+            f[k] == i ? f[(k + 1) % f.count] : f[(k + 1) % f.count] == i ? f[k] : nil } })
+        guard let j = neighbours.max(by: { length(cage.points[$0] - cage.points[i]) < length(cage.points[$1] - cage.points[i]) }) else {
+            return false
+        }
+        var op = MeshBuildCageOp(.insertLoop)
+        op.edge = [i, j]
+        guard (try? cage.apply(op)) != nil else { return false }
+        part = cage.applied(to: part)
+        return true
+    }
+
     /// Point `i`'s crease state: whether it is a corner point.
     static func isCornerPoint(_ i: Int, of part: MeshBuildPart) -> Bool { part.cornerPoints?.contains(i) ?? false }
 

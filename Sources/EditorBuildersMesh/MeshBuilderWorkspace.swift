@@ -206,6 +206,11 @@ public final class MeshBuilderWorkspace {
              { [unowned self] in handleTool.reorderSelection(by: -1) }),
             ("Down", "meshBuilderHandleDown", "Move the selected point later along the path (a section: its shape one place up the axis)",
              { [unowned self] in handleTool.reorderSelection(by: 1) }),
+            // Cage points (MeshBuildCageOps.swift via MeshBuildHandleEdits).
+            ("Extrude", "meshBuilderHandleCageExtrude", "Extrude the cage faces around the selected point outward (meshBuild.cage does more)",
+             { [unowned self] in handleTool.cageOperation(extrude: true) }),
+            ("Loop", "meshBuilderHandleCageLoop", "Cut an edge loop across the ring of quads through the selected point's longest edge",
+             { [unowned self] in handleTool.cageOperation(extrude: false) }),
         ]
         for (title, name, tooltip, action) in handleActions {
             let button = Button(title, name: name, action: action)
@@ -543,6 +548,10 @@ public final class MeshBuilderWorkspace {
         handleButtons["meshBuilderHandleDelete"]?.isEnabled = handleTool.canRemove()
         handleButtons["meshBuilderHandleUp"]?.isEnabled = handleTool.canReorder(by: -1)
         handleButtons["meshBuilderHandleDown"]?.isEnabled = handleTool.canReorder(by: 1)
+        let cagePoint = handleTool.selectedCagePoint != nil
+        for name in ["meshBuilderHandleCageExtrude", "meshBuilderHandleCageLoop"] where handleButtons[name]?.isHidden != !cagePoint {
+            handleButtons[name]?.isHidden = !cagePoint
+        }
     }
 
     private func updateProfilePanel() {

@@ -11,6 +11,7 @@ public enum EditorMeshBuildCommands {
         MeshBuildGetCommand.self,
         MeshBuildSetCommand.self,
         MeshBuildEditCommand.self,
+        MeshBuildCageCommand.self,  // EditorMeshBuildCageCommand.swift
         MeshBuildOpenCommand.self,
         MeshBuildViewCameraCommand.self,
         MeshBuildPreviewCommand.self,
