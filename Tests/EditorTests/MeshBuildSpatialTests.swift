@@ -176,7 +176,7 @@ private func box(_ name: String, _ position: Vec3, _ size: Vec3 = Vec3(1, 1, 1),
         defer { try? FileManager.default.removeItem(at: folder) }
         let session = makeSession()
         try call(session, "project.new", ["path": folder.appendingPathComponent("Game").path])
-        let listed = try call(session, "meshBuild.examples")
+        let listed = try call(session, "meshBuild.examples", ["builds": true])
         let examples = try #require(listed["examples"] as? [[String: Any]])
         #expect(examples.count == MeshBuildExamples.all.count && examples.count == 23)
         // Each example takes seconds in a debug build: yield the main actor between them, so the

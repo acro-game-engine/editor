@@ -118,8 +118,8 @@ private func call(_ session: EditorSession, _ command: CommandID, _ arguments: [
         let json = try String(decoding: JSONEncoder().encode(MeshBuildExamples.shapeOptionExamples.map(\.build)), as: UTF8.self)
         for key in ["\"wall\"", "\"angle\"", "\"holes\"", "\"chamfer\"", "\"twist\"", "\"rotate\""] { #expect(json.contains(key), "\(key)") }
         #expect(MeshBuildExamples.fruitBowl.build.parts.contains { $0.shape == .loft && $0.path != nil })
-        // The tool docs describe them.
-        let doc = EditorMeshBuildCommands.formatDoc
+        // The shapes and curves topics of meshBuild.docs describe them.
+        let doc = ["shapes", "curves"].compactMap { MeshBuildDocs.topic($0)?.text }.joined(separator: " ")
         for phrase in ["`holes`", "`wall`", "`angle`", "loft with a `path`", "`rotate`", "`up`", "`twist`", "`chamfer`"] {
             #expect(doc.contains(phrase), "\(phrase)")
         }

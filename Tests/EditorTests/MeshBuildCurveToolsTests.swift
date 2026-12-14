@@ -63,8 +63,9 @@ private func call(_ session: EditorSession, _ command: CommandID, _ arguments: [
         #expect(build.parts.first { $0.name == "Bottle" }?.sections?.count == 4)
         #expect(build.parts.allSatisfy { $0.geometry() != nil })
 
-        let doc = MeshBuildNewCommand.doc
-        #expect(doc.contains("sweep|loft") && doc.contains("radii") && doc.contains("roundness") && doc.contains("deform"))
+        #expect(MeshBuildNewCommand.doc.contains("sweep|loft") && MeshBuildNewCommand.doc.contains("curves ("))
+        let doc = try #require(MeshBuildDocs.topic("curves")?.text)
+        #expect(doc.contains("radii") && doc.contains("roundness") && doc.contains("deform"))
         #expect(doc.contains(MeshBuildPart.curvesDoc))
     }
 

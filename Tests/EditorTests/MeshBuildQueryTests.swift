@@ -147,6 +147,25 @@ private let table = MeshBuild(parts: [
         }
     }
 
+    /// `surfacePoint.at` from a side is [u, v] as seen, the order `attach.at` uses: [z, y] from the left or right.
+    @Test func surfacePointFromASideUsesTheAsSeenOrderOfAttach() throws {
+        let session = makeSession()
+        let root = try newProject(session)
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        var parts = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(table.parts)) as? [Any])
+        parts.append(["name": "Knob", "shape": "sphere", "parent": "Top", "size": [0.02, 0.02, 0.02],
+                      "attach": ["to": "Top", "from": "right", "at": [0.9, 0.2]]])
+        let created = try call(session, "meshBuild.new", ["name": "Table", "build": ["parts": parts]])
+        let attached = try #require((created["attached"] as? [[String: Any]])?.first?["point"] as? [Double])
+        // The top spans z -0.3…0.3 and y 0.8…0.9: 90% along z, 20% up, on its right face x = 0.5.
+        #expect(attached == [0.5, 0.82, 0.24], "\(attached)")
+        let answer = try call(session, "meshBuild.query", ["path": "Table.meshbuild", "surfacePoint": ["part": "Top", "from": "right", "at": [0.9, 0.2]]])
+        let point = try #require(((answer["surfacePoints"] as? [[String: Any]])?.first?["hit"] as? [String: Any])?["point"] as? [Double])
+        #expect(point == attached, "query and attach agree: \(point) vs \(attached)")
+        let left = try call(session, "meshBuild.query", ["path": "Table.meshbuild", "surfacePoint": ["part": "Top", "from": "left", "at": [0.9, 0.2]]])
+        #expect(((left["surfacePoints"] as? [[String: Any]])?.first?["hit"] as? [String: Any])?["point"] as? [Double] == [-0.5, 0.82, 0.24])
+    }
+
     @Test func querySculptChildrenNameTheirSculpt() throws {
         let build = MeshBuild(parts: [
             MeshBuildPart(name: "Blob", shape: .sculpt, position: Vec3(0, 0.5, 0)),

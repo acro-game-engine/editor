@@ -93,7 +93,7 @@ public enum MeshBuildQueryCommand: EditorCommand {
         /// Look at the part from this side: the first point of the part along the line of sight (other parts don't block it).
         public var from: MeshBuildQuerySide?
         /// With `from`: where on the part's box the line of sight passes, as fractions 0-1 along the two world axes
-        /// across the view in x, y, z order (front/back: [x, y], left/right: [z, y], top/bottom: [x, z]); default [0.5, 0.5].
+        /// across the view as seen, as `attach.at` (front/back: [x, y], left/right: [z, y], top/bottom: [x, z]); default [0.5, 0.5].
         public var at: [Float]?
         public init(part: String, near: Vec3? = nil, from: MeshBuildQuerySide? = nil, at: [Float]? = nil) {
             self.part = part
@@ -238,7 +238,7 @@ public enum MeshBuildQueryCommand: EditorCommand {
 
     public static let id: CommandID = "meshBuild.query"
     public static let title = "Query Mesh Build"
-    public static let doc = "Answers questions about a .meshbuild model's actual geometry (each part's mesh placed through the parent chain, rest pose, mirror/repeat copies included, a sculpt as one mesh; meters, rounded to mm), so you can place things on its real surface and check proportions without guessing from boxes. Any of: `raycast` {origin, direction, parts?}: where the ray crosses the parts, nearest first (point, outward normal, `local`: the point in the part's own space, part, distance, entering). `surfacePoint` {part, near: [x,y,z]}: the closest point of that part's surface (a cage's surface lies inside its points: use this to put paint spots or attached parts on it); or {part, from: \"front\"|\"back\"|\"left\"|\"right\"|\"top\"|\"bottom\" or a direction [x,y,z] toward the eye, at: [u,v] (0-1 across the part's box on the two world axes across the view, in x,y,z order; default the middle) or near (the line of sight passes through it)}: the first point of the part seen from there (other parts don't block it); each gives the point, its normal and `local` (in the part's own space: use it as a paint spot's center); `surfacePoints`: a list of those. `section` {axis: x|y|z, at, parts?}: each part's outline in that plane (simplified polylines on the plane's two axes, with areas) and its size there: numbers for proportions, a lathe profile, a loft section. `measure` {a, b}: the gap between two parts' surfaces and the closest points, or, where they cross, how deep one sinks into the other and the share of each inside the other. Parts are named as in meshBuild.get (a sculpt child names its sculpt). Also returns a one-line summary per answer. Read-only; works without the editor window."
+    public static let doc = "Answers questions about a .meshbuild model's actual geometry (each part's mesh placed through the parent chain, rest pose, mirror/repeat copies included, a sculpt as one mesh; meters, rounded to mm), so you can place things on its real surface and check proportions without guessing from boxes. Any of: `raycast` {origin, direction, parts?}: where the ray crosses the parts, nearest first (point, outward normal, `local`: the point in the part's own space, part, distance, entering). `surfacePoint` {part, near: [x,y,z]}: the closest point of that part's surface (a cage's surface lies inside its points: use this to put paint spots or attached parts on it); or {part, from: \"front\"|\"back\"|\"left\"|\"right\"|\"top\"|\"bottom\" or a direction [x,y,z] toward the eye, at: [u,v] (0-1 across the part's box on the two world axes across the view as seen, as attach's `at`: [x,y] from front/back, [z,y] from a side, [x,z] from top/bottom; default the middle) or near (the line of sight passes through it)}: the first point of the part seen from there (other parts don't block it); each gives the point, its normal and `local` (in the part's own space: use it as a paint spot's center); `surfacePoints`: a list of those. `section` {axis: x|y|z, at, parts?}: each part's outline in that plane (simplified polylines on the plane's two axes, with areas) and its size there: numbers for proportions, a lathe profile, a loft section. `measure` {a, b}: the gap between two parts' surfaces and the closest points, or, where they cross, how deep one sinks into the other and the share of each inside the other. Parts are named as in meshBuild.get (a sculpt child names its sculpt). Also returns a one-line summary per answer. Read-only; works without the editor window."
     public static let isReadOnly = true
     public static let isIdempotent = true
     public static func isAvailable(in session: EditorSession) -> Bool { hasProject(session) }
@@ -360,11 +360,13 @@ public enum MeshBuildQueryCommand: EditorCommand {
         return SurfacePointResult(part: q.part, hit: hit(h), note: "seen from \(describe(from)) through \(MeshBuildSpatial.point(mm(through)))")
     }
 
-    /// The two world axes across a view along `d` (the other two than its main axis), in x, y, z order.
+    /// The two world axes across a view along `d`, as seen (`attach.at` uses the same order,
+    /// EngineMeshBuild/MeshBuildAttach.swift): [x, y] from the front or back, [z, y] from a side
+    /// (across, then up), [x, z] from above or below.
     static func acrossAxes(_ d: Vec3) -> [Int] {
         let a = Vec3(abs(d.x), abs(d.y), abs(d.z))
         let main = a.x >= a.y && a.x >= a.z ? 0 : a.y >= a.z ? 1 : 2
-        return [0, 1, 2].filter { $0 != main }
+        return main == 0 ? [2, 1] : main == 1 ? [0, 2] : [0, 1]
     }
 
     static func describe(_ side: MeshBuildQuerySide) -> String {
