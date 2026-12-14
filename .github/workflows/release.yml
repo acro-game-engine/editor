@@ -156,9 +156,23 @@ jobs:
 
   windows:
     needs: prepare
-    # The self-hosted Windows runner (VS 2022 build tools; see the probe step for the rest).
-    # Tools already on the machine are reused; missing ones are installed once into
-    # C:\acro-tools, so later runs skip the downloads.
+    # The self-hosted Windows runner. The workflow installs nothing on it: the machine's owner
+    # installs the build tools once (machine-wide, so the runner's service account sees them), and
+    # this job only finds them, then builds the project. What it needs:
+    #   - Swift 6.4.2 for Windows, installed for all users (swift.exe on the machine PATH, or under
+    #     C:\Program Files\Swift), with its runtime (swiftCore.dll) and SDK (SDKROOT).
+    #   - Visual Studio 2022 Build Tools with the C++ workload and a Windows SDK.
+    #   - PowerShell 7 and Git (both on PATH).
+    #   - The Vulkan SDK (VULKAN_SDK, or under C:\VulkanSDK).
+    #   - GLFW 3.4 prebuilt binaries (GLFW_DIR, or C:\acro-tools\glfw-3.4.bin.WIN64) with
+    #     lib\glfw3.lib (copy lib-vc2022 to lib).
+    #   - zlib for x64 (ZLIB_DIR, or C:\acro-tools\vcpkg\installed\x64-windows) with lib\zlib.lib and
+    #     bin\z*.dll (`vcpkg install zlib:x64-windows`; copy z.lib or libz.lib to zlib.lib).
+    #   - WiX 5.0.2 (wix.exe on PATH, or C:\acro-tools\wix: `dotnet tool install --tool-path
+    #     C:\acro-tools\wix wix --version 5.0.2`) and the .NET 8 runtime it runs on (dotnet on PATH,
+    #     or C:\acro-tools\dotnet).
+    # Environment variables set for the runner service (or machine-wide, then restart the service)
+    # take precedence over the default places.
     runs-on: [self-hosted, Windows, X64]
     env:
       TOOLS: C:\acro-tools
@@ -172,151 +186,114 @@ jobs:
           ref: ${{ env.ENGINE_REF }}
           path: engine
 
-      # A fresh Windows Server has none of the build's prerequisites. Windows PowerShell (always
-      # there) installs whatever is missing, once; installs need the runner to run as an admin.
-      - name: Bootstrap prerequisites
+      # Windows PowerShell (always there), so a missing PowerShell 7 is reported like the rest.
+      - name: Find the build tools
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          $ProgressPreference = 'SilentlyContinue'
-          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-          New-Item -ItemType Directory -Force $env:TOOLS | Out-Null
+          $missing = [System.Collections.Generic.List[string]]::new()
+          $paths = [System.Collections.Generic.List[string]]::new()
+          $envs = [ordered]@{}
           $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-          $admin = ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-          Write-Host "Runner account: $($identity.Name) (admin: $admin)"
-          $tmp = $env:RUNNER_TEMP
-          function Need($what) { if (-not $admin) { throw "$what is missing and the runner isn't an administrator: install it on the machine, or run the runner service as an admin account." } }
-          function Fetch($url, $file) { $out = Join-Path $tmp $file; Invoke-WebRequest $url -OutFile $out -UseBasicParsing; $out }
-          function Run($exe, $arguments) {
-            $p = Start-Process $exe -ArgumentList $arguments -Wait -PassThru
-            if ($p.ExitCode -notin 0, 3010) { throw "$exe exited with $($p.ExitCode)" }
+          Write-Host "Runner account: $($identity.Name)"
+          function Newest($pattern) {
+            Get-ChildItem $pattern -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
           }
+          function Found($what, $where) { Write-Host ("{0,-22} {1}" -f $what, $where) }
 
-          $pwshDir = 'C:\Program Files\PowerShell\7'
-          if (-not (Get-Command pwsh -ErrorAction SilentlyContinue) -and -not (Test-Path "$pwshDir\pwsh.exe")) {
-            Need 'PowerShell 7'
-            Write-Host 'Installing PowerShell 7'
-            $msi = Fetch 'https://github.com/PowerShell/PowerShell/releases/download/v7.4.6/PowerShell-7.4.6-win-x64.msi' 'pwsh.msi'
-            Run msiexec.exe "/i `"$msi`" /qn /norestart ADD_PATH=1"
+          # PowerShell 7 and Git.
+          $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
+          if (-not $pwsh -and (Test-Path 'C:\Program Files\PowerShell\7\pwsh.exe')) {
+            $pwsh = 'C:\Program Files\PowerShell\7\pwsh.exe'; $paths.Add('C:\Program Files\PowerShell\7')
           }
-          $pwshDir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          if ($pwsh) { Found 'PowerShell 7' $pwsh } else { $missing.Add('PowerShell 7 (pwsh.exe on PATH or in C:\Program Files\PowerShell\7)') }
+          if (Get-Command git -ErrorAction SilentlyContinue) { Found 'Git' (Get-Command git).Source }
+          elseif (Test-Path 'C:\Program Files\Git\cmd\git.exe') { Found 'Git' 'C:\Program Files\Git\cmd'; $paths.Add('C:\Program Files\Git\cmd') }
+          else { $missing.Add('Git (git.exe on PATH or in C:\Program Files\Git\cmd)') }
 
-          $gitDir = 'C:\Program Files\Git\cmd'
-          if (-not (Get-Command git -ErrorAction SilentlyContinue) -and -not (Test-Path "$gitDir\git.exe")) {
-            Need 'Git'
-            Write-Host 'Installing Git'
-            $exe = Fetch 'https://github.com/git-for-windows/git/releases/download/v2.47.1.windows.1/Git-2.47.1-64-bit.exe' 'git-setup.exe'
-            Run $exe '/VERYSILENT /NORESTART /NOCANCEL /SP- /SUPPRESSMSGBOXES'
-          }
-          $gitDir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-
+          # Visual Studio 2022 Build Tools with the C++ tools.
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vs = if (Test-Path $vswhere) { & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath }
-          if (-not $vs) {
-            Need 'Visual Studio 2022 Build Tools (C++)'
-            Write-Host 'Installing Visual Studio 2022 Build Tools (C++ tools and Windows SDK; takes a while)'
-            $exe = Fetch 'https://aka.ms/vs/17/release/vs_buildtools.exe' 'vs_buildtools.exe'
-            Run $exe '--quiet --wait --norestart --nocache --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended'
-          }
+          if ($vs) { Found 'Visual Studio' $vs; $envs['ACRO_VS'] = $vs }
+          else { $missing.Add('Visual Studio 2022 Build Tools with the "Desktop development with C++" workload (MSVC x64 tools and a Windows SDK)') }
 
-          $dotnetDir = Join-Path $env:TOOLS 'dotnet'
-          if (-not (Get-Command dotnet -ErrorAction SilentlyContinue) -and -not (Test-Path "$dotnetDir\dotnet.exe")) {
-            Write-Host 'Installing the .NET 8 SDK (for WiX)'
-            $script = Fetch 'https://dot.net/v1/dotnet-install.ps1' 'dotnet-install.ps1'
-            & $script -Channel 8.0 -InstallDir $dotnetDir
+          # Swift: on PATH, else the all-users install under C:\Program Files\Swift.
+          $swift = (Get-Command swift -ErrorAction SilentlyContinue).Source
+          if (-not $swift) {
+            $toolchain = Newest 'C:\Program Files\Swift\Toolchains\*\usr\bin\swift.exe'
+            if ($toolchain) { $swift = $toolchain.FullName; $paths.Add($toolchain.DirectoryName) }
           }
-          if (Test-Path "$dotnetDir\dotnet.exe") {
-            $dotnetDir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-            "DOTNET_ROOT=$dotnetDir" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-          }
-
-      - name: Probe the machine
-        id: probe
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force $env:TOOLS | Out-Null
-          $swift = Get-Command swift -ErrorAction SilentlyContinue
-          "swift=$([bool]$swift)" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
-          if ($swift) { swift --version }
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath 2>$null
-          Write-Host "Visual Studio: $vs"
-          if (-not $vs) { Write-Warning "No Visual Studio / Build Tools found: the Swift build needs the MSVC toolchain and Windows SDK." }
-          if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { Write-Warning "No dotnet: the MSI step needs the .NET SDK for WiX." }
-
-      - uses: compnerd/gha-setup-swift@main
-        if: steps.probe.outputs.swift != 'True'
-        with:
-          swift-version: swift-6.4.2-release
-          swift-build: 6.4.2-RELEASE
-
-      - name: Vulkan SDK
-        shell: pwsh
-        run: |
-          $sdk = $env:VULKAN_SDK
-          if (-not $sdk -or -not (Test-Path $sdk)) {
-            $sdk = (Get-ChildItem C:\VulkanSDK -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1).FullName
-          }
-          if (-not $sdk) {
-            Invoke-WebRequest https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-sdk.exe -OutFile "$env:RUNNER_TEMP\vulkan-sdk.exe"
-            & "$env:RUNNER_TEMP\vulkan-sdk.exe" --accept-licenses --default-answer --confirm-command install
-            $sdk = (Get-ChildItem C:\VulkanSDK | Sort-Object Name -Descending | Select-Object -First 1).FullName
-          }
-          Write-Host "Vulkan SDK: $sdk"
-          "VULKAN_SDK=$sdk" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-          "$sdk\Bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-
-      - name: GLFW (prebuilt)
-        shell: pwsh
-        run: |
-          $dir = Join-Path $env:TOOLS 'glfw-3.4.bin.WIN64'
-          if (-not (Test-Path "$dir\lib\glfw3.lib")) {
-            Invoke-WebRequest https://github.com/glfw/glfw/releases/download/3.4/glfw-3.4.bin.WIN64.zip -OutFile "$env:RUNNER_TEMP\glfw.zip"
-            Expand-Archive "$env:RUNNER_TEMP\glfw.zip" -DestinationPath $env:TOOLS -Force
-            Copy-Item "$dir\lib-vc2022" "$dir\lib" -Recurse -Force
-          }
-          "GLFW_DIR=$dir" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-
-      - name: zlib (vcpkg)
-        shell: pwsh
-        run: |
-          $vcpkg = $env:VCPKG_INSTALLATION_ROOT
-          if (-not $vcpkg -or -not (Test-Path "$vcpkg\vcpkg.exe")) { $vcpkg = $env:VCPKG_ROOT }
-          if (-not $vcpkg -or -not (Test-Path "$vcpkg\vcpkg.exe")) {
-            $vcpkg = Join-Path $env:TOOLS 'vcpkg'
-            if (-not (Test-Path "$vcpkg\vcpkg.exe")) {
-              git clone --depth 1 https://github.com/microsoft/vcpkg.git $vcpkg
-              & "$vcpkg\bootstrap-vcpkg.bat" -disableMetrics
-              if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap failed" }
+          if ($swift) {
+            $version = (& $swift --version 2>&1 | Out-String).Trim()
+            Found 'Swift' "$swift ($(($version -split "`n")[0]))"
+            if ($version -notmatch 'Swift version 6\.4') { $missing.Add("Swift 6.4 (found: $(($version -split "`n")[0]))") }
+            $core = Get-Command swiftCore.dll -ErrorAction SilentlyContinue
+            if (-not $core) {
+              $runtime = Newest 'C:\Program Files\Swift\Runtimes\*\usr\bin\swiftCore.dll'
+              if ($runtime) { $paths.Add($runtime.DirectoryName); $core = $runtime.FullName }
+            } else { $core = $core.Source }
+            if ($core) { Found 'Swift runtime' $core } else { $missing.Add('the Swift runtime (swiftCore.dll, in C:\Program Files\Swift\Runtimes\<version>\usr\bin)') }
+            $sdk = $env:SDKROOT
+            if (-not $sdk -or -not (Test-Path $sdk)) {
+              $sdk = (Newest 'C:\Program Files\Swift\Platforms\*\Windows.platform\Developer\SDKs\Windows.sdk').FullName
+              if ($sdk) { $envs['SDKROOT'] = $sdk }
             }
+            if ($sdk) { Found 'Swift Windows SDK' $sdk } else { $missing.Add('the Swift Windows SDK (SDKROOT, or C:\Program Files\Swift\Platforms\<version>\Windows.platform\Developer\SDKs\Windows.sdk)') }
+          } else {
+            $missing.Add('Swift 6.4.2 for Windows, installed for all users (swift.exe on PATH or under C:\Program Files\Swift\Toolchains): a per-user install is invisible to the runner''s service account')
           }
-          & "$vcpkg\vcpkg.exe" install zlib:x64-windows
-          if ($LASTEXITCODE -ne 0) { throw "vcpkg install zlib failed" }
-          $dir = Join-Path $vcpkg 'installed\x64-windows'
-          # The engine links zlib.lib; vcpkg names it z.lib (zlib 1.3.2-1.3.x) or libz.lib (1.4+).
-          foreach ($name in 'z.lib', 'libz.lib') {
-            if (-not (Test-Path "$dir\lib\zlib.lib") -and (Test-Path "$dir\lib\$name")) {
-              Copy-Item "$dir\lib\$name" "$dir\lib\zlib.lib"
-            }
-          }
-          if (-not (Test-Path "$dir\lib\zlib.lib")) { throw "vcpkg installed no zlib import library in $dir\lib" }
-          "ZLIB_DIR=$dir" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-          "$dir\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
-      - name: WiX
-        shell: pwsh
-        run: |
-          $dir = Join-Path $env:TOOLS 'wix'
-          if (-not (Test-Path "$dir\wix.exe") -or -not ((& "$dir\wix.exe" --version) -like '5.0.2*')) {
-            dotnet tool uninstall --tool-path $dir wix 2>$null
-            dotnet tool install --tool-path $dir wix --version 5.0.2
-            if ($LASTEXITCODE -ne 0) { throw "WiX install failed" }
+          # Vulkan SDK.
+          $vulkan = $env:VULKAN_SDK
+          if (-not $vulkan -or -not (Test-Path $vulkan)) { $vulkan = (Newest 'C:\VulkanSDK\*').FullName }
+          if ($vulkan -and (Test-Path "$vulkan\Include\vulkan\vulkan.h")) {
+            Found 'Vulkan SDK' $vulkan; $envs['VULKAN_SDK'] = $vulkan; $paths.Add("$vulkan\Bin")
+          } else { $missing.Add('the Vulkan SDK (VULKAN_SDK, or installed under C:\VulkanSDK)') }
+
+          # GLFW 3.4 prebuilt.
+          $glfw = if ($env:GLFW_DIR) { $env:GLFW_DIR } else { Join-Path $env:TOOLS 'glfw-3.4.bin.WIN64' }
+          if (Test-Path "$glfw\lib\glfw3.lib") { Found 'GLFW' $glfw; $envs['GLFW_DIR'] = $glfw }
+          else { $missing.Add("GLFW 3.4 prebuilt binaries with lib\glfw3.lib (GLFW_DIR, or $env:TOOLS\glfw-3.4.bin.WIN64 from glfw-3.4.bin.WIN64.zip with lib-vc2022 copied to lib)") }
+
+          # zlib.
+          $zlib = if ($env:ZLIB_DIR) { $env:ZLIB_DIR } else { Join-Path $env:TOOLS 'vcpkg\installed\x64-windows' }
+          if ((Test-Path "$zlib\lib\zlib.lib") -and (Get-ChildItem "$zlib\bin" -Filter 'z*.dll' -ErrorAction SilentlyContinue)) {
+            Found 'zlib' $zlib; $envs['ZLIB_DIR'] = $zlib; $paths.Add("$zlib\bin")
+          } else { $missing.Add("zlib for x64 with lib\zlib.lib and bin\z*.dll (ZLIB_DIR, or $env:TOOLS\vcpkg\installed\x64-windows from ``vcpkg install zlib:x64-windows`` with z.lib copied to zlib.lib)") }
+
+          # WiX 5.0.2 and the .NET runtime it runs on.
+          $dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
+          if (-not $dotnet -and (Test-Path "$env:TOOLS\dotnet\dotnet.exe")) {
+            $dotnet = "$env:TOOLS\dotnet\dotnet.exe"; $paths.Add("$env:TOOLS\dotnet"); $envs['DOTNET_ROOT'] = "$env:TOOLS\dotnet"
           }
-          $dir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          if ($dotnet) { Found '.NET' $dotnet } else { $missing.Add("the .NET 8 runtime for WiX (dotnet on PATH, or in $env:TOOLS\dotnet)") }
+          $wix = (Get-Command wix -ErrorAction SilentlyContinue).Source
+          if (-not $wix -and (Test-Path "$env:TOOLS\wix\wix.exe")) { $wix = "$env:TOOLS\wix\wix.exe"; $paths.Add("$env:TOOLS\wix") }
+          if ($wix -and $dotnet) {
+            if ($envs['DOTNET_ROOT']) { $env:DOTNET_ROOT = $envs['DOTNET_ROOT'] }
+            $wixVersion = (& $wix --version 2>&1 | Out-String).Trim()
+            if ($wixVersion -like '5.0.2*') { Found 'WiX' "$wix ($wixVersion)" } else { $missing.Add("WiX 5.0.2 (found $wixVersion at $wix)") }
+          } elseif (-not $wix) {
+            $missing.Add("WiX 5.0.2 (wix.exe on PATH, or ``dotnet tool install --tool-path $env:TOOLS\wix wix --version 5.0.2``)")
+          }
+
+          if ($missing.Count -gt 0) {
+            # Also in the log as plain lines; the annotation encodes its line breaks as %0A.
+            Write-Host 'Missing:'; $missing | ForEach-Object { Write-Host "  - $_" }
+            $list = ($missing | ForEach-Object { "- $_" }) -join '%0A'
+            Write-Host "::error::The Windows runner is missing build tools. Install them on the machine (for all users), then re-run:%0A$list"
+            exit 1
+          }
+          foreach ($p in $paths) { $p | Out-File -Append -Encoding utf8 $env:GITHUB_PATH }
+          foreach ($k in $envs.Keys) { "$k=$($envs[$k])" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV }
 
       - name: Package
         shell: pwsh
         working-directory: editor
         run: |
+          # The MSVC tools and Windows SDK paths for the Swift build.
+          Import-Module (Join-Path $env:ACRO_VS 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $env:ACRO_VS -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64' | Out-Null
           Remove-Item -Recurse -Force "$env:GITHUB_WORKSPACE\dist" -ErrorAction SilentlyContinue
           Scripts\package-release.ps1 -OutDir "$env:GITHUB_WORKSPACE\dist" -Msi
 
