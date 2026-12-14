@@ -23,7 +23,7 @@ public enum EditorMeshBuildCommands {
     /// What the tool docs say about the file format, shared by the tools.
     static let formatDoc = """
         A mesh build is a model made of shapes: `parts` (each: name, shape \
-        group|box|sphere|hemisphere|cylinder|cone|capsule|torus|tube|plane|wedge|pyramid|lathe|extrude|sculpt|sweep|loft|foliage|include|cage, parent (another part's name; \
+        group|box|sphere|hemisphere|cylinder|cone|capsule|torus|tube|plane|wedge|pyramid|lathe|extrude|sculpt|sweep|loft|foliage|include|cage|text|decal, parent (another part's name; \
         children move with it), position [x,y,z] m: the part's center in the parent's space, rotation [x,y,z] degrees \
         (about X, then Y, then Z, fixed axes; children inherit it), size [x,y,z] m (the box the shape fills; lathe/extrude/sweep/loft: a multiplier, see below), segments, \
         thickness (tube wall), color [r,g,b] 0-1 sRGB, opacity, texture (path under Assets/ such as "Textures/brick.png" \
@@ -46,6 +46,7 @@ public enum EditorMeshBuildCommands {
         to see and cages with holes or edges of three faces. Workflow: build, look at it with meshBuild.preview, fix the warnings, repeat; \
         meshBuild.query measures the real surface (raycasts, surface points, sections, gaps); meshBuild.examples has correct builds to copy.
         """ + " " + MeshBuildPart.shapesDoc + " " + MeshBuildPart.curvesDoc + " " + symmetryDoc + " " + relationsDoc + " " + MeshBuildPart.sculptDoc + " " + looksDoc + " " + MeshBuildPart.foliageDoc + " " + MeshBuildPart.cageDoc + " " + MeshBuildPart.paintDoc
+        + " " + MeshBuildPart.hardSurfaceDoc  // cuts, text and decals
 
     /// The look part keys and the file's `ao` (appended to `formatDoc`).
     static let looksDoc = """

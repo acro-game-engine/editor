@@ -87,7 +87,8 @@ struct MeshBuildSpatial {
         var byName: [String: Mat4] = [:]
         for p in all {
             if byName[p.part.name] == nil { byName[p.part.name] = p.matrix }
-            guard let g = p.geometry else { continue }
+            // Decals are surface detail drawn on other parts: never floating, buried, hidden or sunk (MeshBuildDecals.swift).
+            guard let g = p.geometry, p.part.shape != .decal else { continue }
             var lo = Vec3(repeating: .infinity), hi = Vec3(repeating: -.infinity)
             for v in g.vertices {
                 let q = Self.point(p.matrix, v.position)
@@ -160,8 +161,9 @@ struct MeshBuildSpatial {
         var warnings: [String] = []
         // Deformers never decide whether a part has a mesh or which axes it spans, so they are
         // skipped here (they are the slow part of building a mesh).
-        for var part in parts {
+        for var part in parts where part.shape != .decal {
             part.deform = nil
+            part.cutChildren = []  // cuts never decide the axes either, and are slow too
             guard part.geometry() != nil else { continue }
             let axes = ["x", "y", "z"]
             let negative = (0..<3).filter { part.size[$0] < 0 }

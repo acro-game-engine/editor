@@ -232,4 +232,40 @@ private let rocksOBJ = """
         try session.commands.run(ProjectOpenCommand.self, .init(path: root.path))
         #expect(try Project.open(at: root).settings.engineVersion == EngineVersion.current)
     }
+
+    /// Two projects can carry equal game settings (`package: "."`, the same target name); the
+    /// Files panel must list the open one's scripts, not the previous one's. A project without a
+    /// game must not keep the previous project's.
+    @Test func openingAnotherProjectSwitchesItsScriptFolders() throws {
+        let folder = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let session = makeSession()
+        func makeProject(_ parent: String, game: GameModuleSettings?) throws -> URL {
+            let root = folder.appendingPathComponent(parent).appendingPathComponent("Game")
+            #expect(session.newProject(path: root.path))
+            var project = try Project.open(at: root)
+            project.settings.game = game
+            try project.saveSettings()
+            let sources = root.appendingPathComponent("Sources/Game")
+            try FileManager.default.createDirectory(at: sources, withIntermediateDirectories: true)
+            try Data("// \(parent)\n".utf8).write(to: sources.appendingPathComponent("\(parent).swift"))
+            return root.standardizedFileURL
+        }
+        let game = GameModuleSettings(target: "Game", package: ".")
+        let first = try makeProject("First", game: game)
+        let second = try makeProject("Second", game: game)
+        let plain = try makeProject("Plain", game: nil)
+        func scripts() -> [String] { session.projectFiles().filter { $0.kind == .script }.map { ($0.path as NSString).lastPathComponent } }
+
+        #expect(session.openProject(path: first.path))
+        #expect(scripts().contains("First.swift") && !scripts().contains("Second.swift"))
+        #expect(session.openProject(path: second.path))
+        #expect(scripts().contains("Second.swift") && !scripts().contains("First.swift"))
+        // "." is the project folder, not its parent.
+        #expect(session.scriptDestination.standardizedFileURL.path == second.appendingPathComponent("Sources/Game").path)
+        #expect(session.openProject(path: plain.path))
+        #expect(session.gameModule.settings == nil)
+        #expect(scripts().contains("Plain.swift") && !scripts().contains("Second.swift"))
+    }
 }
+

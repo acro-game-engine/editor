@@ -184,7 +184,8 @@ public final class EditorGameModule {
     /// Sets where the module comes from (relative paths against `base`), without loading it.
     public func configure(_ settings: GameModuleSettings?, base: URL) {
         self.settings = settings
-        baseURL = base
+        // As a directory: `package: "."` relative to a URL without a trailing slash is its parent.
+        baseURL = URL(fileURLWithPath: base.standardizedFileURL.path, isDirectory: true)
         for watcher in watchers { watcher.stop() }
         watchers = []
         watchedFolders = []
@@ -226,8 +227,21 @@ public final class EditorGameModule {
 
     /// A project was opened: load its game, unless `--game` named one.
     func projectOpened(_ project: Project) {
-        guard commandLineSettings == nil, let game = project.settings.game, game != settings else { return }
-        configure(game, base: project.root)
+        guard commandLineSettings == nil else { return }
+        let base = project.root.standardizedFileURL
+        guard let game = project.settings.game else {
+            // No game in this project: don't keep the previous project's (its scripts would show
+            // in the Files panel and New Script would write into its folder).
+            guard settings != nil else { return }
+            // While a build runs, forget the settings now; `poll` discards the build and unloads.
+            if job != nil { configure(nil, base: base) } else { try? unload() }
+            return
+        }
+        // Same settings and same folder: already configured. Two projects can have equal settings
+        // (`package: "."` and the same target name) yet be different games, so compare the folder too.
+        guard game != settings || base.path != baseURL.standardizedFileURL.path else { return }
+        // A build for the previous project is discarded when it finishes (`poll`), then this one's starts.
+        configure(game, base: base)
         // Not built with SwiftPM (a new project, or one only ever compiled directly): compile it
         // directly against the editor's modules in the background, which takes seconds; when
         // that isn't possible stay configured (Reload Game Code builds it with SwiftPM).
@@ -354,7 +368,15 @@ public final class EditorGameModule {
     func poll() {
         if let job, job.isDone {
             self.job = nil
-            finish(job.future, outcome: job.outcome, start: job.start)
+            if job.settings != settings || job.base.path != baseURL.path {
+                // Built for the project that was open when it started: don't load it into this one.
+                session.log.info("Game: discarded a build for the previously open project")
+                job.future.fail(CommandError.failed("Another project was opened while the game was building"))
+                if settings == nil, loaded != nil { try? unload() }
+                else if settings != nil { _ = try? reload(build: true, allowFullBuild: false) }
+            } else {
+                finish(job.future, outcome: job.outcome, start: job.start)
+            }
             onChange?()
         }
         syncWatchers()
@@ -369,7 +391,8 @@ public final class EditorGameModule {
 
     private func startJob(future: CommandFuture<GameReloadReport>, start: Date, output: URL, copy: Bool = false,
                           _ work: @escaping @Sendable (ReloadJob.Outcome) -> Void) {
-        let job = ReloadJob(future: future, start: start, outcome: ReloadJob.Outcome(output: output, copy: copy))
+        let job = ReloadJob(future: future, start: start, outcome: ReloadJob.Outcome(output: output, copy: copy),
+                            settings: settings, base: baseURL)
         self.job = job
         onChange?()
         let outcome = job.outcome
@@ -676,13 +699,18 @@ private final class ReloadJob: @unchecked Sendable {
     let future: CommandFuture<GameReloadReport>
     let start: Date
     let outcome: Outcome
+    /// The game and folder it was started for (another project may be open when it finishes).
+    let settings: GameModuleSettings?
+    let base: URL
     private let lock = NSLock()
     private var done = false
 
-    init(future: CommandFuture<GameReloadReport>, start: Date, outcome: Outcome) {
+    init(future: CommandFuture<GameReloadReport>, start: Date, outcome: Outcome, settings: GameModuleSettings?, base: URL) {
         self.future = future
         self.start = start
         self.outcome = outcome
+        self.settings = settings
+        self.base = base
     }
 
     var isDone: Bool { lock.withLock { done } }

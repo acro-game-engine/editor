@@ -22,6 +22,7 @@ public enum MeshBuildExamples {
             + shapeOptionExamples  // MeshBuildExamples+ShapeOptions.swift
             + cageExamples  // MeshBuildExamples+Cage.swift
             + relationExamples  // MeshBuildExamples+Relations.swift
+            + hardSurfaceExamples  // MeshBuildExamples+HardSurface.swift
         return examples.map { example in
             var example = example
             if example.build.ao == nil { example.build.ao = true }

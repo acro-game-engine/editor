@@ -30,6 +30,8 @@ public final class FilesPanel {
     private var collapsed = Set<String>()
     private var nodes: [String: TreeNode] = [:]
     private var lastScan: Date = .distantPast
+    /// The project folder the tree was last scanned for.
+    private var shownBase: String?
     private var shownSelection: String?
     /// Set while the tree's selection follows the open file, so it doesn't open it again.
     private var isSyncingSelection = false
@@ -91,6 +93,10 @@ public final class FilesPanel {
     }
 
     public func refresh(force: Bool) {
+        // Another project (or none): rescan now rather than up to two seconds later.
+        let base = session.filesBase.path
+        let force = force || base != shownBase
+        shownBase = base
         guard force || Date().timeIntervalSince(lastScan) > 2 else { return }
         lastScan = Date()
         let found = session.projectFiles()
