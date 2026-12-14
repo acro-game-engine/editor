@@ -405,7 +405,8 @@ public final class MeshBuilderWorkspace {
         // Picking selects by entity id: without one, a click on a part that was never selected
         // from the form selected nothing (the selection was cleared instead).
         world.ensureIDs(inSubtreeOf: newRoot)
-        let expansion = assets.meshBuild(of: asset)?.expansion()
+        // Included parts too (read from the project; the model reimports when an included file changes).
+        let expansion = assets.meshBuild(of: asset).map { file in session.withMeshBuildIncludes(root: assets.path(of: asset)) { file.expansion() } }
         copySources = [:]
         for (part, source) in zip(expansion?.build.parts ?? [], expansion?.sources ?? []) where part.name != source {
             copySources[part.name] = source

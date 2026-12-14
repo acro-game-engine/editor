@@ -191,7 +191,8 @@ enum CharacterCheck {
             }
             if session.assets?.record(id)?.importer != MeshBuildImporter().name {
                 problems.append("attachment '\(a.name)': '\(a.asset)' isn't a .meshbuild")
-            } else if let build = session.assets?.meshBuild(of: id)?.expanded() {
+            } else if let file = session.assets?.meshBuild(of: id) {
+                let build = session.withMeshBuildIncludes(root: session.assets?.path(of: id)) { file.expanded() }  // included parts too
                 let parts = Set(build.parts.map(\.name))
                 for part in a.partColors.keys.sorted() where !parts.contains(part) {
                     problems.append("attachment '\(a.name)': partColors names no part '\(part)' (parts: \(build.parts.map(\.name).joined(separator: ", ")))")

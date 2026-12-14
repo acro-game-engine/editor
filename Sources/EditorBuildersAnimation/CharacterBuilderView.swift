@@ -698,8 +698,9 @@ public final class CharacterBuilderView {
     /// it gets now), with Reset where one is set.
     private func addPartColors(_ attachment: CharacterAttachment) {
         guard let id = EditorBuilderSupport.resolve(attachment.asset.trimmingCharacters(in: .whitespaces), session: session),
-              let expansion = session.assets?.meshBuild(of: id)?.expansion() else { return }
-        let build = expansion.build  // mirror / repeat copies included
+              let file = session.assets?.meshBuild(of: id) else { return }
+        let expansion = session.withMeshBuildIncludes(root: session.assets?.path(of: id)) { file.expansion() }
+        let build = expansion.build  // mirror / repeat copies and included parts
         var names: [String] = []
         for part in build.parts where !names.contains(part.name) && part.shape != .group { names.append(part.name) }
         guard !names.isEmpty else { return }
