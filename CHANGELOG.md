@@ -4,6 +4,11 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.25.3] - 2026-12-15
+
+- Windows: Reload Game Code links the newest build of the game (engine 1.25.3). It could pick up
+  stale objects from an old `.build\release` folder and fail with unresolved `Engine` symbols.
+
 ## [1.25.2] - 2026-12-14
 
 - Windows: Reload Game Code finds the game's objects when `.build/release` is missing or stale
