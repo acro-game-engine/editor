@@ -9,7 +9,7 @@
 # <OutDir>\Acro-<version>-windows-x64.zip containing Editor.exe, Engine.dll and the engine module
 # DLLs, their import libraries Engine.lib, EngineCore.lib ... (game modules link against them), the
 # engine's and the editor's resource folders, and the Swift runtime DLLs and
-# zlib1.dll it needs next to it. vulkan-1.dll comes with the GPU driver; GLFW is linked statically.
+# zlib DLL (zlib1.dll, z.dll or libz.dll) it needs next to it. vulkan-1.dll comes with the GPU driver; GLFW is linked statically.
 # -Msi also writes <OutDir>\Acro-<version>-windows-x64.msi, an installer of the same files with
 # Start Menu and desktop shortcuts (Windows\Installer\Acro.wxs; needs the WiX v5 `wix` tool:
 # `dotnet tool install --global wix --version 5.0.2`).
@@ -80,7 +80,8 @@ if (-not $swiftCore) { throw "swiftCore.dll is not on PATH; can't bundle the Swi
 Get-ChildItem (Split-Path $swiftCore.Source) -Filter *.dll | ForEach-Object { Copy-Item $_.FullName $Stage }
 
 if ($env:ZLIB_DIR) {
-    Get-ChildItem (Join-Path $env:ZLIB_DIR 'bin') -Filter 'z*.dll' | ForEach-Object { Copy-Item $_.FullName $Stage }
+    # vcpkg's zlib DLL is zlib1.dll or z.dll (1.3.x) or libz.dll (1.4 and later): the one zlib.lib imports.
+    Get-ChildItem (Join-Path $env:ZLIB_DIR 'bin') -Filter *.dll | Where-Object Name -match '^(lib)?z' | ForEach-Object { Copy-Item $_.FullName $Stage }
 }
 
 $Zip = Join-Path $OutDir "$Name.zip"

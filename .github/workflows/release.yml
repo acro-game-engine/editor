@@ -167,7 +167,7 @@ jobs:
     #   - GLFW 3.4 prebuilt binaries (GLFW_DIR, or C:\acro-tools\glfw-3.4.bin.WIN64) with
     #     lib\glfw3.lib (copy lib-vc2022 to lib).
     #   - zlib for x64 (ZLIB_DIR, or C:\acro-tools\vcpkg\installed\x64-windows) with lib\zlib.lib and
-    #     bin\z*.dll (`vcpkg install zlib:x64-windows`; copy z.lib or libz.lib to zlib.lib).
+    #     its DLL in bin (`vcpkg install zlib:x64-windows`; copy z.lib or libz.lib to zlib.lib).
     #   - WiX 5.0.2 (wix.exe on PATH, or C:\acro-tools\wix: `dotnet tool install --tool-path
     #     C:\acro-tools\wix wix --version 5.0.2`) and the .NET 8 runtime it runs on (dotnet on PATH,
     #     or C:\acro-tools\dotnet).
@@ -259,14 +259,14 @@ jobs:
           $zlib = if ($env:ZLIB_DIR) { $env:ZLIB_DIR } else { Join-Path $env:TOOLS 'vcpkg\installed\x64-windows' }
           $zlibLib = Test-Path "$zlib\lib\zlib.lib"
           $zlibDll = $null; $zlibError = $null
-          try { $zlibDll = Get-ChildItem "$zlib\bin" -Filter 'z*.dll' -ErrorAction Stop | Select-Object -First 1 } catch { $zlibError = $_.Exception.Message }
+          try { $zlibDll = Get-ChildItem "$zlib\bin" -Filter *.dll -ErrorAction Stop | Where-Object Name -match '^(lib)?z' | Select-Object -First 1 } catch { $zlibError = $_.Exception.Message }
           if ($zlibLib -and $zlibDll) {
             Found 'zlib' "$zlib ($($zlibDll.Name))"; $envs['ZLIB_DIR'] = $zlib; $paths.Add("$zlib\bin")
           } else {
             # Say what was seen, so a missing file and an unreadable folder read differently.
             $seen = @("ZLIB_DIR=$(if ($env:ZLIB_DIR) { $env:ZLIB_DIR } else { '(unset)' })", "lib\zlib.lib: $(if ($zlibLib) { 'found' } else { 'not found' })")
-            $seen += if ($zlibError) { "bin: $zlibError" } elseif ($zlibDll) { "bin: $($zlibDll.Name)" } else { "bin: no z*.dll (has: $((Get-ChildItem "$zlib\bin" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ', '))" }
-            $missing.Add("zlib for x64 with lib\zlib.lib and bin\z*.dll in $zlib [$($seen -join '; ')] (set ZLIB_DIR, or ``vcpkg install zlib:x64-windows`` into $env:TOOLS\vcpkg with z.lib copied to zlib.lib)")
+            $seen += if ($zlibError) { "bin: $zlibError" } elseif ($zlibDll) { "bin: $($zlibDll.Name)" } else { "bin: no zlib DLL (has: $((Get-ChildItem "$zlib\bin" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ', '))" }
+            $missing.Add("zlib for x64 with lib\zlib.lib and its DLL in bin (zlib1.dll, z.dll or libz.dll) in $zlib [$($seen -join '; ')] (set ZLIB_DIR, or ``vcpkg install zlib:x64-windows`` into $env:TOOLS\vcpkg with z.lib or libz.lib copied to zlib.lib)")
           }
 
           # WiX 5.0.2 and the .NET runtime it runs on.
