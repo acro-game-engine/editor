@@ -4,6 +4,12 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.25.1] - 2026-12-14
+
+- Windows build fix: built against engine 1.25.1, where EngineSteam is a DLL of its own; the
+  Windows packages now include EngineSteam.dll and EngineSteam.lib. (1.25.0 was never released:
+  its Windows build failed to link.)
+
 ## [1.25.0] - 2026-12-14
 
 - Mesh build `include` parts work everywhere a build is made (docs/Builders.md "Relative placement and sub-builds"): every editor command now runs with the project's include loader (not only `meshBuild.*`), so `character.*` part checks, appearance tools and previews see included parts; the live Mesh Builder view picks included parts (a click selects the include part) and rebuilds when an included file is saved; the Character Builder's part colors list included parts. `EditorSession.meshBuildIncludeLoader` now comes from the engine's `AssetDatabase.meshBuildIncludeLoader()`; new `EditorSession.withMeshBuildIncludes(root:_:)`. Tests: `MeshBuildIncludeViewTests`.

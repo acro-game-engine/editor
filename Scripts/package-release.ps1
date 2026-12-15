@@ -47,7 +47,7 @@ foreach ($product in $Products) {
 # beside it) and one per module.
 $EngineModules = @('Engine', 'EngineCore', 'EngineScene', 'EngineGameplay', 'EngineGraphics', 'EngineBackends', 'EngineText', 'EnginePhysics',
                    'EngineAudio', 'EngineAssets', 'EngineMeshBuild', 'EngineNet', 'EngineUI', 'EngineRendering', 'EngineViewport',
-                   'EngineKit', 'EngineGameUI')
+                   'EngineKit', 'EngineGameUI', 'EngineSteam')
 foreach ($module in $EngineModules) {
     foreach ($ext in 'dll', 'lib') {
         $file = Join-Path $Bin "$module.$ext"
