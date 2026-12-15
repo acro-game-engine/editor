@@ -21,6 +21,10 @@ on:
       engine_ref:
         description: The engine branch or tag to build against
         default: main
+      clean_build:
+        description: Windows only - delete the kept build folder first and build from scratch
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -173,6 +177,11 @@ jobs:
     #     or C:\acro-tools\dotnet).
     # Environment variables set for the runner service (or machine-wide, then restart the service)
     # take precedence over the default places.
+    #
+    # The build folder is kept between runs: BUILD_CACHE, a swift-build folder beside the
+    # checkouts (actions/checkout cleans those), so a run recompiles only what changed since the
+    # last one. Run the workflow by hand with clean_build (or delete that folder on the machine)
+    # to build from scratch.
     runs-on: [self-hosted, Windows, X64]
     env:
       TOOLS: C:\acro-tools
@@ -298,12 +307,19 @@ jobs:
       - name: Package
         shell: pwsh
         working-directory: editor
+        env:
+          BUILD_CACHE: ${{ runner.workspace }}\swift-build
         run: |
           # The MSVC tools and Windows SDK paths for the Swift build.
           Import-Module (Join-Path $env:ACRO_VS 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
           Enter-VsDevShell -VsInstallPath $env:ACRO_VS -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64' | Out-Null
           Remove-Item -Recurse -Force "$env:GITHUB_WORKSPACE\dist" -ErrorAction SilentlyContinue
-          Scripts\package-release.ps1 -OutDir "$env:GITHUB_WORKSPACE\dist" -Msi
+          if ('${{ inputs.clean_build }}' -eq 'true' -and (Test-Path $env:BUILD_CACHE)) {
+            Write-Host "Deleting the kept build folder $env:BUILD_CACHE"
+            Remove-Item -Recurse -Force $env:BUILD_CACHE
+          }
+          Write-Host "Build folder: $env:BUILD_CACHE ($(if (Test-Path $env:BUILD_CACHE) { 'kept from an earlier run' } else { 'new' }))"
+          Scripts\package-release.ps1 -OutDir "$env:GITHUB_WORKSPACE\dist" -Msi -ScratchPath $env:BUILD_CACHE
 
       - uses: actions/upload-artifact@v4
         with:

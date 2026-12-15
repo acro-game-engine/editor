@@ -1,7 +1,10 @@
 # Builds the release binaries and packages them for distribution on Windows (macOS and Linux:
 # Scripts/package-release.sh). Untested since the editor became its own package.
 #
-#   Scripts\package-release.ps1 [-OutDir Build\release] [-Msi]
+#   Scripts\package-release.ps1 [-OutDir Build\release] [-Msi] [-ScratchPath <folder>]
+#
+# -ScratchPath builds in that folder instead of .build (swift build --scratch-path): the release
+# workflow keeps it between runs, so a build only recompiles what changed.
 #
 # Needs VULKAN_SDK, GLFW_DIR and ZLIB_DIR set as for any Windows build (see README), and the engine
 # checked out beside this package (..\engine) or at $env:ACRO_ENGINE: on Windows the engine's
@@ -13,7 +16,7 @@
 # -Msi also writes <OutDir>\Acro-<version>-windows-x64.msi, an installer of the same files with
 # Start Menu and desktop shortcuts (Windows\Installer\Acro.wxs; needs the WiX v5 `wix` tool:
 # `dotnet tool install --global wix --version 5.0.2`).
-param([string]$OutDir = "Build\release", [switch]$Msi)
+param([string]$OutDir = "Build\release", [switch]$Msi, [string]$ScratchPath)
 $ErrorActionPreference = 'Stop'
 
 $Root = Split-Path -Parent $PSScriptRoot
@@ -30,11 +33,12 @@ $Name = "Acro-$Version-windows-x64"
 $Stage = Join-Path $OutDir $Name
 $Products = @('Editor')
 
+$Scratch = if ($ScratchPath) { @('--scratch-path', $ScratchPath) } else { @() }
 foreach ($product in $Products) {
-    swift build -c release --product $product
+    swift build -c release @Scratch --product $product
     if ($LASTEXITCODE -ne 0) { throw "swift build failed for $product" }
 }
-$Bin = (swift build -c release --show-bin-path).Trim()
+$Bin = (swift build -c release @Scratch --show-bin-path).Trim()
 
 if (Test-Path $Stage) { Remove-Item -Recurse -Force $Stage }
 New-Item -ItemType Directory -Path $Stage | Out-Null
