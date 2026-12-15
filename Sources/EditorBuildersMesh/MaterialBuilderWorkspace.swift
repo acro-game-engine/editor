@@ -857,7 +857,7 @@ public final class MaterialBuilderWorkspace {
         let across = max(half.x, half.z, 0.01), up = max(half.y, across * 0.4)
         viewport.camera.pivot = .zero
         viewport.camera.distance = max(up / t, across / (t * aspect)) * 1.15 + across * 0.5
-        viewport.camera.far = max(1000, viewport.camera.distance + radius * 4)
+        viewport.camera.far = max(EditorCamera().far, viewport.camera.distance + radius * 4)
     }
 
     private func meshBounds(_ handle: MeshHandle) -> Bounds? {

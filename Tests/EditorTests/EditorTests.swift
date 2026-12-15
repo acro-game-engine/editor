@@ -658,6 +658,19 @@ private func temporaryDirectory() -> URL {
         #expect(length(cross(ray.origin - camera.eye, camera.forward)) < 1e-2)
     }
 
+    @Test func viewportDepthSeparatesCentimetersAKilometerAway() {
+        // A runway's markings sit a few centimeters above it; standard depth z-fights them past ~100 m.
+        let view = EditorCamera().sceneView(aspect: 16 / 9, clearColor: .zero)
+        #expect(view.reversedZ)
+        func depth(_ distance: Float) -> Float {
+            let clip = view.projection * Vec4(0, 0, -distance, 1)
+            return clip.z / clip.w
+        }
+        #expect(depth(EditorCamera().near) > 0.999 && depth(EditorCamera().far) < 0.001, "near → 1, far → 0")
+        let a = depth(1000), b = depth(1000.03)
+        #expect(a > b && a.nextDown > b, "3 cm apart at 1 km land on different float depths")
+    }
+
     private func context(_ session: EditorSession, _ view: SceneView, rect: UIRect) -> ViewportToolContext {
         ViewportToolContext(world: session.world, selection: session.selection, undo: session.undo, view: view, viewportRect: rect,
                             pixelScale: 1, toolMode: session.tool, isPlaying: false, meshBounds: builtinMeshBounds)

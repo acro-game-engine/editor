@@ -12,7 +12,8 @@ public struct EditorCamera: Equatable, Sendable {
     public var distance: Float
     public var fovY: Float = .pi / 3.4
     public var near: Float = 0.05
-    public var far: Float = 1000
+    /// Reversed-Z keeps depth precise out to here, so a large far plane costs nothing.
+    public var far: Float = 20000
 
     public static let pitchLimit: Float = 1.54
     public static let distanceRange: ClosedRange<Float> = 0.2...2000
@@ -50,12 +51,14 @@ public struct EditorCamera: Equatable, Sendable {
 
     public var viewMatrix: Mat4 { Mat4.lookAt(eye: eye, target: pivot) }
 
+    /// Reversed-Z (near → 1, far → 0): with a float depth buffer this keeps surfaces a few
+    /// centimeters apart distinct kilometers away; standard depth z-fights them past ~100 m.
     public func projection(aspect: Float) -> Mat4 {
-        Mat4.perspective(fovY: fovY, aspect: aspect, near: near, far: far)
+        Mat4.perspective(fovY: fovY, aspect: aspect, near: far, far: near)
     }
 
     public func sceneView(aspect: Float, clearColor: Vec4) -> SceneView {
-        SceneView(view: viewMatrix, projection: projection(aspect: aspect), clearColor: clearColor)
+        SceneView(view: viewMatrix, projection: projection(aspect: aspect), reversedZ: true, clearColor: clearColor)
     }
 
     /// Orbits around the pivot by a pointer movement in points.

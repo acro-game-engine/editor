@@ -4,6 +4,14 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.25.2] - 2026-12-14
+
+- Windows: Reload Game Code finds the game's objects when `.build/release` is missing or stale
+  (engine 1.25.2), which failed with "Link failed: No objects for target …" after the build succeeded.
+- The Scene view's camera uses reversed-Z depth and a 20 km far plane (was 1 km), so surfaces a few
+  centimeters apart no longer z-fight far from the camera (they did past ~100 m). The Material
+  Builder's preview uses the same far plane.
+
 ## [1.25.1] - 2026-12-14
 
 - Windows build fix: built against engine 1.25.1, where EngineSteam is a DLL of its own; the
