@@ -12,12 +12,14 @@ import Foundation
 //                       [--platform ios [--target simulator|device] [--bundle-id <id>] [--team <id>] [--identity <name>]
 //                        [--profile <file>] [--no-sign] [--run [--simulator <name>] [--device <name>] [--seconds <n>]
 //                        [--screenshot <png>] [--shutdown]]]
+//                       [--platform android [--format apk|aab|both] [--bundle-id <id>] [--keystore <file>] [--key-alias <alias>]
+//                        [--run [--device <serial> | --avd <name>] [--log <spec>] [--seconds <n>] [--screenshot <png>] [--shutdown]]]
 //   Editor --build-server <project> [--arch x86_64|arm64|all] [--platform linux|macos] [--config release|debug]
 //                         [--scenes …] [--game <target>] [--out <dir>] [--image]
 
 public enum EditorPackagingCLI {
     public static let usage = """
-        Editor --cook <project> [--scenes a.scene,b.scene] [--platform macos|linux|windows|web|ios] [--gpu bc|astc]
+        Editor --cook <project> [--scenes a.scene,b.scene] [--platform macos|linux|windows|web|ios|android] [--gpu bc|astc]
                       [--textures compress|asImported] [--quality fast|normal|high] [--include <asset path or id>]...
                       [--uncompressed] [--out <dir>]
         Editor --build-game <project> [--scenes ...] [--config release|debug] [--arch x86_64|arm64] [--docker]
@@ -26,6 +28,10 @@ public enum EditorPackagingCLI {
         Editor --build-game <project> --platform ios [--target simulator|device] [--config release|debug]
                             [--bundle-id <id>] [--team <id>] [--identity <name or SHA-1>] [--profile <file.mobileprovision>]
                             [--no-sign] [--run [--simulator <name or UDID>] [--device <name>] [--seconds <n>]
+                            [--screenshot <file.png>] [--shutdown]] [--scenes ...] [--game <target>] [--out <dir>]
+        Editor --build-game <project> --platform android [--format apk|aab|both] [--config release|debug]
+                            [--bundle-id <id>] [--keystore <file.jks>] [--key-alias <alias>]
+                            [--run [--device <adb serial> | --avd <emulator>] [--log <ENGINE_LOG spec>] [--seconds <n>]
                             [--screenshot <file.png>] [--shutdown]] [--scenes ...] [--game <target>] [--out <dir>]
         Editor --build-server <project> [--arch x86_64|arm64|all] [--platform linux|macos] [--config release|debug]
                               [--scenes ...] [--game <target>] [--out <dir>] [--image]
@@ -51,6 +57,16 @@ public enum EditorPackagingCLI {
         output: in the Simulator (--simulator, default an iPhone of the newest runtime; booted if needed) or on the
         connected device (--device). It runs until it exits, or --seconds; then --screenshot saves the Simulator's screen,
         the app is stopped and --shutdown shuts down a Simulator this run booted.
+        --platform android (macOS or Linux with the Android SDK, NDK, a JDK and the Swift SDK for Android; the error says
+        how to install what is missing) builds <out>/<name>.apk (default out <project>/Build/android, android-debug for
+        --config debug; arm64-v8a, ASTC textures), signed with the debug keystore, or for release builds with
+        build.android.keystore / --keystore (passwords from ACRO_ANDROID_KEYSTORE_PASSWORD and ACRO_ANDROID_KEY_PASSWORD,
+        or the macOS keychain). --format aab or both also writes <name>.aab for Google Play (needs bundletool). --run
+        installs and launches it with adb and prints its log (logcat for its process): on --device, else the running
+        emulator of --avd, else the only connected device, else it starts an emulator (--avd, default the first; no
+        window). --log sets the app's ENGINE_LOG (debug.acro.log; input=debug logs each touch). It runs until the app
+        exits, or --seconds; then --screenshot saves the screen, the app is stopped and --shutdown shuts down an
+        emulator this run started.
         --build-server exports the dedicated server (docs/Server.md): Engine built headless (no window, GPU or audio)
         with the game module and the cooked scenes, for Linux (default; in Docker unless this is a Linux machine of that
         architecture) or macos, one folder per architecture: <out>/linux-<arch>[-debug]-server/<Name>Server/ (default out
@@ -93,6 +109,8 @@ public enum EditorPackagingCLI {
             var simulator: String?, device: String?, screenshot: String?
             var seconds: Double?
             var shutdown = false
+            var format: AndroidPackageFormat?
+            var avd: String?, keystore: String?, keyAlias: String?, logSpec: String?
             func value(_ flag: String) throws -> String {
                 guard let next = rest.popFirst() else { throw CLIError("\(flag) needs a value") }
                 return next
@@ -138,6 +156,11 @@ public enum EditorPackagingCLI {
                 case "--device": device = try value(flag)
                 case "--screenshot": screenshot = try value(flag)
                 case "--shutdown": shutdown = true
+                case "--format": format = try parse(flag, AndroidPackageFormat.self)
+                case "--avd": avd = try value(flag)
+                case "--keystore": keystore = try value(flag)
+                case "--key-alias": keyAlias = try value(flag)
+                case "--log": logSpec = try value(flag)
                 case "--seconds":
                     let raw = try value(flag)
                     guard let number = Double(raw), number > 0 else { throw CLIError("--seconds: '\(raw)' isn't a positive number") }
@@ -147,11 +170,20 @@ public enum EditorPackagingCLI {
             }
             let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
             let projectURL = URL(fileURLWithPath: projectPath, relativeTo: cwd).standardizedFileURL
-            if platform != .ios, runApp || bundleID != nil || team != nil || identity != nil || profile != nil || !sign {
-                throw CLIError("--run, --bundle-id, --team, --identity, --profile and --no-sign are for --platform ios")
+            if !platform.isMobile, runApp || bundleID != nil {
+                throw CLIError("--run and --bundle-id are for --platform ios or android")
+            }
+            if platform != .ios, team != nil || identity != nil || profile != nil || !sign || simulator != nil {
+                throw CLIError("--team, --identity, --profile, --no-sign and --simulator are for --platform ios")
+            }
+            if platform != .android, format != nil || avd != nil || keystore != nil || keyAlias != nil || logSpec != nil {
+                throw CLIError("--format, --avd, --keystore, --key-alias and --log are for --platform android")
             }
             if platform == .ios, runApp, iosTarget == .device, !sign { throw CLIError("--run on a device needs a signed app (drop --no-sign)") }
-            if screenshot != nil, iosTarget != .simulator || !runApp { throw CLIError("--screenshot needs --run in the Simulator") }
+            if platform == .ios, screenshot != nil, iosTarget != .simulator || !runApp { throw CLIError("--screenshot needs --run in the Simulator") }
+            if platform == .android, screenshot != nil || seconds != nil || shutdown || logSpec != nil || device != nil, !runApp {
+                throw CLIError("--device, --log, --seconds, --screenshot and --shutdown need --run")
+            }
             let project = try Project.open(at: projectURL)
             let database = AssetDatabase(project: project)
             database.scan()
@@ -176,7 +208,7 @@ public enum EditorPackagingCLI {
             } else {
                 var options = try GameExporter.options(for: project, game: game.map { GameModuleSettings(target: $0) }, gameBase: cwd,
                                                        scenes: scenes, output: outURL, target: target,
-                                                       configuration: configuration, architecture: platform == .ios ? .arm64 : architecture,
+                                                       configuration: configuration, architecture: platform.isMobile ? .arm64 : architecture,
                                                        iosTarget: iosTarget)
                 if platform == .ios {
                     options.ios?.signs = sign
@@ -190,6 +222,21 @@ public enum EditorPackagingCLI {
                     if let simulator { options.ios?.signing.simulator = simulator }
                     if let device { options.ios?.signing.device = device }
                 }
+                if platform == .android {
+                    if let bundleID {
+                        if let problem = AndroidManifest.packageNameProblem(bundleID) { throw CLIError("--bundle-id: \(problem)") }
+                        options.mobileApp?.identifier = bundleID
+                    }
+                    if let format { options.android?.format = format }
+                    if runApp, options.android?.format == .aab {
+                        print("Note: --run installs an APK, so this export writes both the APK and the AAB")
+                        options.android?.format = .both
+                    }
+                    if let keystore { options.android?.settings.keystore = URL(fileURLWithPath: NSString(string: keystore).expandingTildeInPath, relativeTo: cwd).standardizedFileURL.path }
+                    if let keyAlias { options.android?.settings.keyAlias = keyAlias }
+                    if let device { options.android?.settings.device = device }
+                    if let avd { options.android?.settings.avd = avd }
+                }
                 if let textures { options.cook.textures = textures }
                 options.useDocker = useDocker
                 options.webRenderer = renderer
@@ -198,6 +245,10 @@ public enum EditorPackagingCLI {
                 options.cook.include += include
                 let report = try GameExporter.prepare(database: database, options: options).run(progress: progress)
                 print(report.outputPath)
+                if runApp, let android = options.android, let apk = report.apkPath, let package = report.bundleIdentifier {
+                    try runAndroid(apk: URL(fileURLWithPath: apk), package: package, options: android, logSpec: logSpec, seconds: seconds,
+                                   screenshot: screenshot.map { URL(fileURLWithPath: $0, relativeTo: cwd).standardizedFileURL }, shutdown: shutdown)
+                }
                 if runApp, let ios = options.ios, let bundleID = report.bundleIdentifier {
                     try runIOS(app: URL(fileURLWithPath: report.outputPath), bundleID: bundleID, options: ios, seconds: seconds,
                                screenshot: screenshot.map { URL(fileURLWithPath: $0, relativeTo: cwd).standardizedFileURL }, shutdown: shutdown)
@@ -255,6 +306,63 @@ public enum EditorPackagingCLI {
         console.stop()
         console.waitUntilExit()
         guard running else { throw CLIError("The app exited before \(Int(seconds)) s") }
+    }
+
+    /// `--build-game --platform android --run`: picks the device (or starts an emulator, without a
+    /// window), installs and launches the app, prints its log until it exits or `seconds` have
+    /// passed, then takes the screenshot and stops it (and with `shutdown` an emulator it started).
+    static func runAndroid(apk: URL, package: String, options: AndroidExportOptions, logSpec: String?, seconds: Double?,
+                           screenshot: URL?, shutdown: Bool) throws {
+        let toolchain = AndroidToolchain.find()
+        var started: AndroidDevice?
+        let device: AndroidDevice
+        if let found = try AndroidDevices.choose(try AndroidDevices.devices(toolchain: toolchain), wanted: options.settings.device,
+                                                 avd: options.settings.avd) {
+            device = found
+        } else {
+            let avd = try AndroidDevices.chooseAVD(AndroidDevices.avds(toolchain: toolchain), wanted: options.settings.avd)
+            device = try AndroidDevices.boot(avd: avd, headless: true, toolchain: toolchain, progress: { print($0) })
+            started = device
+        }
+        defer {
+            if shutdown, let started {
+                print("Shutting down \(started.title)")
+                AndroidDevices.shutdown(started, toolchain: toolchain)
+            }
+        }
+        print("Device: \(device.title)")
+        AndroidDevices.prepare(device, toolchain: toolchain)
+        try AndroidDevices.install(apk: apk, on: device, package: package, toolchain: toolchain, progress: { print($0) })
+        if let logSpec { AndroidDevices.setLogSpecification(logSpec, on: device, toolchain: toolchain) }
+        defer { if logSpec != nil { AndroidDevices.setLogSpecification("", on: device, toolchain: toolchain) } }
+        print("Launching \(package)")
+        let pid = try AndroidDevices.launch(package: package, on: device, toolchain: toolchain)
+        print("Running as pid \(pid)")
+        let console = try IOSAppConsole(command: AndroidDevices.logcatCommand(pid: pid, on: device, toolchain: toolchain), onLine: { print($0) })
+        defer {
+            console.stop()
+            console.waitUntilExit()
+        }
+        let deadline = seconds.map { Date().addingTimeInterval($0) } ?? .distantFuture
+        var running = true
+        var nextCheck = Date()
+        while Date() < deadline {
+            if Date() >= nextCheck {
+                running = AndroidDevices.pid(of: package, on: device, toolchain: toolchain) == pid
+                if !running { break }
+                nextCheck = Date().addingTimeInterval(1)
+            }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        if let screenshot, running {
+            try AndroidDevices.screenshot(device, to: screenshot, toolchain: toolchain)
+            print("Screenshot: \(screenshot.path)")
+        }
+        if running { AndroidDevices.stop(package: package, on: device, toolchain: toolchain) }
+        if !running {
+            guard seconds == nil else { throw CLIError("The app exited before \(Int(seconds!)) s") }
+            print("The app exited")
+        }
     }
 
     /// `--build-server <project> ...`; returns the exit status.
