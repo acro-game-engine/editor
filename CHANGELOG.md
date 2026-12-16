@@ -4,6 +4,17 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- iOS export (engine Unreleased; docs/iOS.md "Exporting"). The Export Game dialog has **iOS**: Run on
+  (Simulator or Device), the Simulator device, Run after export, Bundle ID, Version and build, Orientation,
+  and for devices Team ID, Signing identity, Profile and Sign; they are saved to Project.json's
+  `build.mobile` / `build.ios`. Without Xcode's iOS SDK it says how to install it. `game.build` takes
+  `platform: ios` with `iosTarget`, `run`, `simulator`, `device` and `sign`, and returns `bundleIdentifier`,
+  `signing`, `ipaPath` and `runningOn`; with `run` the app is installed and launched in the Simulator
+  (booted and shown) or on the connected device, its output in the console (`iOS:` lines).
+  `Editor --build-game --platform ios [--target simulator|device] [--bundle-id] [--team] [--identity]
+  [--profile] [--no-sign] [--run [--simulator] [--device] [--seconds] [--screenshot] [--shutdown]]`.
+  Tests: `IOSExportDialogTests`.
+
 - Touch input (Roadmap 14C, engine Unreleased). **Touch simulation**: a Touch toggle in the toolbar
   and `play.touchSimulation {enabled?}` make the left mouse button a finger in the Game view while
   playing; Option / Alt held while dragging adds a second finger mirrored around the view's center

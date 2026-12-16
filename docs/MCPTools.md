@@ -3194,18 +3194,23 @@ Result:
 
 **Build Game** · _deferred_
 
-Exports the project as a standalone game: cooks every asset reachable from the scenes into one pack (textures block-compressed for the target GPU family, no source files; a Web build has a pack per family, BC and ASTC, and the page downloads the one the browser's GPU samples, unless `textureFamily` names one), builds the game module (a generated one that only plays the scenes when the project has no game code) and Engine in release and links them into one executable, and lays out a runnable app (macOS: <output>/<Name>.app; Linux: <output>/<Name>/ with run.sh; Web: <output>/<Name>/, a static folder with index.html, the .wasm and the pack, to host on any web server and play in a browser: WebGPU, or WebGL 2 where WebGPU is missing; `renderer` (auto, webgpu or webgl2) picks the one it starts with). Runs in the background (the first build compiles Engine in release, minutes; later ones seconds); progress and errors go to the console. Returns the output path, the pack's contents and sizes, and timings. `platform`, `architecture` (x86_64 or arm64) and `configuration` (release or debug) pick what is built; only this machine's platform can be built (macOS builds either architecture, other platforms only their own), except with `docker: true`, which builds a Linux game in a container from any machine for either architecture (Docker must be installed and running; the first build takes many minutes). `platform: web` builds from any machine with the open-source Swift toolchain and its WebAssembly SDK (the error says how to install them); the result reports the .wasm's gzip and brotli sizes. `output` may be any folder. `cookOnly` writes just the pack (for any platform). The output folder is replaced. Projects with runtime.steam on get steam_appid.txt beside the executable (development runs); `steam: true` then lays out Steam depots from this build and the other platforms' exported ones (as steam.depots, which says what it writes).
+Exports the project as a standalone game: cooks every asset reachable from the scenes into one pack (textures block-compressed for the target GPU family, no source files; a Web build has a pack per family, BC and ASTC, and the page downloads the one the browser's GPU samples, unless `textureFamily` names one), builds the game module (a generated one that only plays the scenes when the project has no game code) and Engine in release and links them into one executable, and lays out a runnable app (macOS: <output>/<Name>.app; Linux: <output>/<Name>/ with run.sh; Web: <output>/<Name>/, a static folder with index.html, the .wasm and the pack, to host on any web server and play in a browser: WebGPU, or WebGL 2 where WebGPU is missing; `renderer` (auto, webgpu or webgl2) picks the one it starts with). Runs in the background (the first build compiles Engine in release, minutes; later ones seconds); progress and errors go to the console. Returns the output path, the pack's contents and sizes, and timings. `platform`, `architecture` (x86_64 or arm64) and `configuration` (release or debug) pick what is built; only this machine's platform can be built (macOS builds either architecture, other platforms only their own), except with `docker: true`, which builds a Linux game in a container from any machine for either architecture (Docker must be installed and running; the first build takes many minutes). `platform: web` builds from any machine with the open-source Swift toolchain and its WebAssembly SDK (the error says how to install them); the result reports the .wasm's gzip and brotli sizes. `output` may be any folder. `cookOnly` writes just the pack (for any platform). The output folder is replaced. Projects with runtime.steam on get steam_appid.txt beside the executable (development runs); `steam: true` then lays out Steam depots from this build and the other platforms' exported ones (as steam.depots, which says what it writes). `platform: ios` (a Mac with Xcode) builds <output>/<Name>.app for iPhone and iPad (default output Build/ios-simulator or Build/ios-device): `iosTarget` simulator (the default, signed ad hoc) or device (signed with build.ios's identity and a provisioning profile for build.mobile.identifier, found among Xcode's when not set, plus <Name>.ipa; `sign: false` leaves it unsigned). Project.json's build.mobile sets the identifier, display name, version, build number, orientation, icon and status bar; build.ios the team ID, signing identity, profile, Simulator and device. `run: true` then installs and launches it: in the Simulator (`simulator`, booted and shown if needed) or on the connected `device`; its output goes to the console.
 
 Arguments:
 
 - `architecture?`: "x86_64" \| "arm64"
 - `configuration?`: "release" \| "debug"
 - `cookOnly?`: boolean
+- `device?`: string
 - `docker?`: boolean
+- `iosTarget?`: "simulator" \| "device"
 - `output?`: string
-- `platform?`: "macos" \| "linux" \| "windows" \| "web"
+- `platform?`: "macos" \| "linux" \| "windows" \| "web" \| "ios"
 - `renderer?`: "auto" \| "webgpu" \| "webgl2"
+- `run?`: boolean
 - `scenes?`: [string]
+- `sign?`: boolean
+- `simulator?`: string
 - `steam?`: boolean
 - `textureFamily?`: "bc" \| "astc"
 - `textures?`: "compress" \| "asImported"
@@ -3213,11 +3218,15 @@ Arguments:
 Result:
 
 - `buildSeconds?`: number
+- `bundleIdentifier?`: string
 - `cook`: {assetCount: integer, fileBytes: integer, files: integer, fromCookCache: integer, fromLibrary: integer, imported: [string], manifestPath?: string, meshBytes: integer, packBytes: integer, packPath: string, regionPacks?: [object], scenes: [string], seconds: number, storedFileBytes: integer, storedMeshBytes: integer, storedTextureBytes: integer, textureBytes: integer, warnings: [string]}
 - `executablePath?`: string
+- `ipaPath?`: string
 - `outputPath`: string
 - `packPath`: string
+- `runningOn?`: string
 - `servers?`: [{architecture: "x86_64" \| "arm64", executableBytes: integer, executablePath: string, image?: string, outputPath: string}]
+- `signing?`: string
 - `steam?`: {appBuildScript: string, command: string, contentFolders: object, depotScripts: object, fileCounts: object, output: string, steamLibraries: [string], warnings: [string]}
 - `summary`: string
 - `totalSeconds`: number
@@ -3235,17 +3244,21 @@ Arguments:
 - `configuration?`: "release" \| "debug"
 - `image?`: boolean
 - `output?`: string
-- `platform?`: "macos" \| "linux" \| "windows" \| "web"
+- `platform?`: "macos" \| "linux" \| "windows" \| "web" \| "ios"
 - `scenes?`: [string]
 
 Result:
 
 - `buildSeconds?`: number
+- `bundleIdentifier?`: string
 - `cook`: {assetCount: integer, fileBytes: integer, files: integer, fromCookCache: integer, fromLibrary: integer, imported: [string], manifestPath?: string, meshBytes: integer, packBytes: integer, packPath: string, regionPacks?: [object], scenes: [string], seconds: number, storedFileBytes: integer, storedMeshBytes: integer, storedTextureBytes: integer, textureBytes: integer, warnings: [string]}
 - `executablePath?`: string
+- `ipaPath?`: string
 - `outputPath`: string
 - `packPath`: string
+- `runningOn?`: string
 - `servers?`: [{architecture: "x86_64" \| "arm64", executableBytes: integer, executablePath: string, image?: string, outputPath: string}]
+- `signing?`: string
 - `steam?`: {appBuildScript: string, command: string, contentFolders: object, depotScripts: object, fileCounts: object, output: string, steamLibraries: [string], warnings: [string]}
 - `summary`: string
 - `totalSeconds`: number
@@ -8033,7 +8046,7 @@ Result:
 - `appearance?`: {effectiveUIScale: number, theme: string, themes: [string], uiScale: number}
 - `editor`: {cameraFieldOfView?: number, cameraFlySpeed?: number, checkForUpdates?: boolean, codeEditor?: string (7 cases), codeEditorCommand?: string, reloadGameOnSave?: boolean, snapRotateDegrees?: number, snapScale?: number, snapTranslate?: number}
 - `gameTargets?`: [string]
-- `project?`: {build?: {enginePackage?: string, include?: [string], name?: string, output?: string, scenes?: [string], steam?: object, textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {achievements?: object, network?: object, physics?: object, steam?: object, ui?: object, window?: object}, version?: integer}
+- `project?`: {build?: {enginePackage?: string, include?: [string], ios?: object, mobile?: object, name?: string, output?: string, scenes?: [string], steam?: object, textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {achievements?: object, network?: object, physics?: object, steam?: object, ui?: object, window?: object}, version?: integer}
 - `projectPath?`: string
 - `scenes?`: [string]
 
@@ -8076,7 +8089,7 @@ Changes the open project's settings (the Settings window's Project tab) and writ
 
 Arguments:
 
-- `build?`: {enginePackage?: string, include?: [string], name?: string, output?: string, scenes?: [string], steam?: {appID?: integer, branch?: string, depots?: object, description?: string, output?: string}, textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}
+- `build?`: {enginePackage?: string, include?: [string], ios?: {device?: string, provisioningProfile?: string, signingIdentity?: string, simulator?: string, teamID?: string}, mobile?: {buildNumber?: string, displayName?: string, icon?: string, identifier?: string, orientation?: "landscape" \| "portrait" \| "both", showsStatusBar?: boolean, version?: string}, name?: string, output?: string, scenes?: [string], steam?: {appID?: integer, branch?: string, depots?: object, description?: string, output?: string}, textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}
 - `clear?`: [string]
 - `game?`: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}
 - `name?`: string
@@ -8085,7 +8098,7 @@ Arguments:
 Result:
 
 - `path`: string
-- `project`: {build?: {enginePackage?: string, include?: [string], name?: string, output?: string, scenes?: [string], steam?: object, textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {achievements?: object, network?: object, physics?: object, steam?: object, ui?: object, window?: object}, version?: integer}
+- `project`: {build?: {enginePackage?: string, include?: [string], ios?: object, mobile?: object, name?: string, output?: string, scenes?: [string], steam?: object, textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported"}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {achievements?: object, network?: object, physics?: object, steam?: object, ui?: object, window?: object}, version?: integer}
 
 ## sfx
 

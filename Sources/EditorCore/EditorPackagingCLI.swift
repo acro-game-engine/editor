@@ -3,23 +3,30 @@ import Foundation
 
 // `Editor --cook` and `Editor --build-game`: cooking and exporting without a window.
 //
-//   Editor --cook <project> [--scenes a.scene,b.scene] [--platform macos|linux|windows|web] [--gpu bc|astc]
+//   Editor --cook <project> [--scenes a.scene,b.scene] [--platform macos|linux|windows|web|ios] [--gpu bc|astc]
 //                 [--textures compress|asImported] [--quality fast|normal|high] [--include <path or id>]… [--uncompressed]
 //                 [--out <dir>]
 //   Editor --build-game <project> [--scenes …] [--config release|debug] [--arch x86_64|arm64] [--docker] [--platform web]
 //                       [--gpu bc|astc|all] [--textures …]
 //                       [--game <target>] [--out <dir>]
+//                       [--platform ios [--target simulator|device] [--bundle-id <id>] [--team <id>] [--identity <name>]
+//                        [--profile <file>] [--no-sign] [--run [--simulator <name>] [--device <name>] [--seconds <n>]
+//                        [--screenshot <png>] [--shutdown]]]
 //   Editor --build-server <project> [--arch x86_64|arm64|all] [--platform linux|macos] [--config release|debug]
 //                         [--scenes …] [--game <target>] [--out <dir>] [--image]
 
 public enum EditorPackagingCLI {
     public static let usage = """
-        Editor --cook <project> [--scenes a.scene,b.scene] [--platform macos|linux|windows|web] [--gpu bc|astc]
+        Editor --cook <project> [--scenes a.scene,b.scene] [--platform macos|linux|windows|web|ios] [--gpu bc|astc]
                       [--textures compress|asImported] [--quality fast|normal|high] [--include <asset path or id>]...
                       [--uncompressed] [--out <dir>]
         Editor --build-game <project> [--scenes ...] [--config release|debug] [--arch x86_64|arm64] [--docker]
                             [--platform linux|web] [--renderer auto|webgpu|webgl2] [--gpu bc|astc|all] [--textures ...]
                             [--game <target>] [--out <dir>]
+        Editor --build-game <project> --platform ios [--target simulator|device] [--config release|debug]
+                            [--bundle-id <id>] [--team <id>] [--identity <name or SHA-1>] [--profile <file.mobileprovision>]
+                            [--no-sign] [--run [--simulator <name or UDID>] [--device <name>] [--seconds <n>]
+                            [--screenshot <file.png>] [--shutdown]] [--scenes ...] [--game <target>] [--out <dir>]
         Editor --build-server <project> [--arch x86_64|arm64|all] [--platform linux|macos] [--config release|debug]
                               [--scenes ...] [--game <target>] [--out <dir>] [--image]
 
@@ -35,6 +42,15 @@ public enum EditorPackagingCLI {
         page starts with: auto (default: WebGPU, else WebGL 2), webgpu or webgl2. A web build ships a pack per texture
         family by default (--gpu all: game.bc.pack and game.astc.pack; the page downloads the one the browser's GPU
         samples); --gpu bc or astc ships that family's alone (game.pack). Other platforms ship one family.
+        --platform ios (a Mac with Xcode) builds <out>/<name>.app for iPhone and iPad (default out
+        <project>/Build/ios-simulator or ios-device; ASTC textures): --target simulator (the default, signed ad hoc) or
+        device (signed with the keychain's Apple Development identity, or --identity, and the provisioning profile for
+        the bundle ID found among Xcode's, or --profile; also <name>.ipa; --no-sign leaves it unsigned). Project.json's
+        build.mobile has the bundle ID, display name, version, orientation and icon, build.ios the team and signing;
+        --bundle-id, --team, --identity and --profile override them. --run installs and launches the app, printing its
+        output: in the Simulator (--simulator, default an iPhone of the newest runtime; booted if needed) or on the
+        connected device (--device). It runs until it exits, or --seconds; then --screenshot saves the Simulator's screen,
+        the app is stopped and --shutdown shuts down a Simulator this run booted.
         --build-server exports the dedicated server (docs/Server.md): Engine built headless (no window, GPU or audio)
         with the game module and the cooked scenes, for Linux (default; in Docker unless this is a Linux machine of that
         architecture) or macos, one folder per architecture: <out>/linux-<arch>[-debug]-server/<Name>Server/ (default out
@@ -70,6 +86,13 @@ public enum EditorPackagingCLI {
             var useDocker = false
             var uncompressed = false
             var renderer: WebRenderer?
+            var iosTarget = IOSExportTarget.simulator
+            var bundleID: String?, team: String?, identity: String?, profile: String?
+            var sign = true
+            var runApp = false
+            var simulator: String?, device: String?, screenshot: String?
+            var seconds: Double?
+            var shutdown = false
             func value(_ flag: String) throws -> String {
                 guard let next = rest.popFirst() else { throw CLIError("\(flag) needs a value") }
                 return next
@@ -104,11 +127,31 @@ public enum EditorPackagingCLI {
                 case "--uncompressed": uncompressed = true
                 case "--game": game = try value(flag)
                 case "--renderer": renderer = try parse(flag, WebRenderer.self)
+                case "--target": iosTarget = try parse(flag, IOSExportTarget.self)
+                case "--bundle-id": bundleID = try value(flag)
+                case "--team": team = try value(flag)
+                case "--identity": identity = try value(flag)
+                case "--profile": profile = try value(flag)
+                case "--no-sign": sign = false
+                case "--run": runApp = true
+                case "--simulator": simulator = try value(flag)
+                case "--device": device = try value(flag)
+                case "--screenshot": screenshot = try value(flag)
+                case "--shutdown": shutdown = true
+                case "--seconds":
+                    let raw = try value(flag)
+                    guard let number = Double(raw), number > 0 else { throw CLIError("--seconds: '\(raw)' isn't a positive number") }
+                    seconds = number
                 default: throw CLIError("Unknown option '\(flag)'\n\n\(usage)")
                 }
             }
             let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
             let projectURL = URL(fileURLWithPath: projectPath, relativeTo: cwd).standardizedFileURL
+            if platform != .ios, runApp || bundleID != nil || team != nil || identity != nil || profile != nil || !sign {
+                throw CLIError("--run, --bundle-id, --team, --identity, --profile and --no-sign are for --platform ios")
+            }
+            if platform == .ios, runApp, iosTarget == .device, !sign { throw CLIError("--run on a device needs a signed app (drop --no-sign)") }
+            if screenshot != nil, iosTarget != .simulator || !runApp { throw CLIError("--screenshot needs --run in the Simulator") }
             let project = try Project.open(at: projectURL)
             let database = AssetDatabase(project: project)
             database.scan()
@@ -133,7 +176,20 @@ public enum EditorPackagingCLI {
             } else {
                 var options = try GameExporter.options(for: project, game: game.map { GameModuleSettings(target: $0) }, gameBase: cwd,
                                                        scenes: scenes, output: outURL, target: target,
-                                                       configuration: configuration, architecture: architecture)
+                                                       configuration: configuration, architecture: platform == .ios ? .arm64 : architecture,
+                                                       iosTarget: iosTarget)
+                if platform == .ios {
+                    options.ios?.signs = sign
+                    if let bundleID {
+                        if let problem = MobileAppMetadata.identifierProblem(bundleID) { throw CLIError("--bundle-id: \(problem)") }
+                        options.mobileApp?.identifier = bundleID
+                    }
+                    if let team { options.ios?.signing.teamID = team }
+                    if let identity { options.ios?.signing.signingIdentity = identity }
+                    if let profile { options.ios?.signing.provisioningProfile = URL(fileURLWithPath: profile, relativeTo: cwd).standardizedFileURL.path }
+                    if let simulator { options.ios?.signing.simulator = simulator }
+                    if let device { options.ios?.signing.device = device }
+                }
                 if let textures { options.cook.textures = textures }
                 options.useDocker = useDocker
                 options.webRenderer = renderer
@@ -142,12 +198,63 @@ public enum EditorPackagingCLI {
                 options.cook.include += include
                 let report = try GameExporter.prepare(database: database, options: options).run(progress: progress)
                 print(report.outputPath)
+                if runApp, let ios = options.ios, let bundleID = report.bundleIdentifier {
+                    try runIOS(app: URL(fileURLWithPath: report.outputPath), bundleID: bundleID, options: ios, seconds: seconds,
+                               screenshot: screenshot.map { URL(fileURLWithPath: $0, relativeTo: cwd).standardizedFileURL }, shutdown: shutdown)
+                }
             }
             return 0
         } catch {
             FileHandle.standardError.write(Data("\(error)\n".utf8))
             return 1
         }
+    }
+
+    /// `--build-game --platform ios --run`: installs and launches the app, prints its output until
+    /// it exits or `seconds` have passed, then takes the screenshot and stops it.
+    static func runIOS(app: URL, bundleID: String, options: IOSExportOptions, seconds: Double?, screenshot: URL?, shutdown: Bool) throws {
+        var simulator: IOSSimulatorDevice?
+        var bootedHere = false
+        let command: [String]
+        switch options.target {
+        case .simulator:
+            guard let device = IOSSimulator.choose(try IOSSimulator.devices(), wanted: options.signing.simulator) else {
+                throw CLIError("No iOS Simulator device\(options.signing.simulator.map { " \"\($0)\"" } ?? "") (xcrun simctl list devices)")
+            }
+            print("Simulator: \(device.title) \(device.udid)")
+            bootedHere = try IOSSimulator.boot(device)
+            try IOSSimulator.install(app: app, on: device)
+            simulator = device
+            command = IOSSimulator.launchCommand(bundleID: bundleID, on: device)
+        case .device:
+            let device = try IOSDevices.choose(try IOSDevices.devices(), wanted: options.signing.device)
+            print("Device: \(device.name) \(device.identifier)")
+            try IOSDevices.install(app: app, on: device)
+            command = IOSDevices.launchCommand(bundleID: bundleID, on: device)
+        }
+        defer {
+            if shutdown, bootedHere, let simulator {
+                print("Shutting down \(simulator.title)")
+                IOSSimulator.shutdown(simulator)
+            }
+        }
+        print("Launching \(bundleID)")
+        let console = try IOSAppConsole(command: command, onLine: { print($0) })
+        guard let seconds else {
+            console.waitUntilExit()
+            return
+        }
+        let deadline = Date().addingTimeInterval(seconds)
+        while Date() < deadline, console.isRunning { Thread.sleep(forTimeInterval: 0.1) }
+        let running = console.isRunning
+        if let screenshot, let simulator {
+            try IOSSimulator.screenshot(simulator, to: screenshot)
+            print("Screenshot: \(screenshot.path)")
+        }
+        if let simulator { IOSSimulator.terminate(bundleID: bundleID, on: simulator) }
+        console.stop()
+        console.waitUntilExit()
+        guard running else { throw CLIError("The app exited before \(Int(seconds)) s") }
     }
 
     /// `--build-server <project> ...`; returns the exit status.
