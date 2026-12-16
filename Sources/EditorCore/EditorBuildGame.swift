@@ -4,7 +4,7 @@ import Foundation
 // Build Game (`game.build`, the toolbar's Build Game button with a project open): cooks the
 // project's scenes into a pack and exports a standalone game (GameExporter: the game module
 // and Engine linked into one release executable, a .app on macOS, a folder with a launcher on
-// Linux, a static web folder for Web). The cook plan is taken from the open project's database on the main actor; cooking
+// Linux, a static web folder for Web, an iOS app for the Simulator or devices, an Android APK or App Bundle). The cook plan is taken from the open project's database on the main actor; cooking
 // and the release build run on a background thread, their progress lines go to the console
 // as they come (drained each frame by `poll`), and the command finishes with the output path.
 
@@ -30,6 +30,20 @@ public struct GameBuildResult: Codable, Equatable, Sendable {
     public var warnings: [String]?
     /// `game.build {steam: true}`: the Steam depot layout made after the export (Roadmap 7C).
     public var steam: SteamDepotReport?
+    /// iOS and Android: the app's bundle identifier / package name.
+    public var bundleIdentifier: String?
+    /// iOS: how the app was signed ("ad hoc (Simulator)", the identity and profile, "unsigned");
+    /// Android: the key ("debug keystore", "release.jks (upload)").
+    public var signing: String?
+    /// iOS device builds: the .ipa.
+    public var ipaPath: String?
+    /// Android: the APK, when one was written.
+    public var apkPath: String?
+    /// Android: the App Bundle, when one was written.
+    public var aabPath: String?
+    /// `run: true`: where the app was launched ("iPhone 17 (iOS 27.0)", a device's name,
+    /// "acro_phone (emulator-5554)"); its output goes to the console.
+    public var runningOn: String?
 }
 
 /// One architecture of a `game.buildServer` export.
@@ -106,9 +120,10 @@ public enum GameBuildCommand: EditorDeferredCommand {
         /// `Build`, plus the platform, architecture and configuration ("Build/macos-arm64",
         /// "Build/linux-x86_64-debug").
         public var output: String?
-        /// `macos`, `linux`, `windows` or `web`. Default: this machine's. A game can only be built for
-        /// this machine's platform (no cross-compiling), or for the web (WebAssembly, from any
-        /// machine with the Swift SDK for WebAssembly); `cookOnly` cooks for any.
+        /// `macos`, `linux`, `windows`, `web`, `ios` or `android`. Default: this machine's. A game can only be built for
+        /// this machine's platform (no cross-compiling), for the web (WebAssembly, from any
+        /// machine with the Swift SDK for WebAssembly), for iOS (on a Mac with Xcode) or for Android (macOS
+        /// or Linux with the Android SDK, NDK and the Swift SDK for Android); `cookOnly` cooks for any.
         public var platform: CookPlatform?
         /// `release` (optimized, the default) or `debug` (unoptimized, with assertions and debug info).
         public var configuration: BuildConfiguration?
@@ -130,11 +145,41 @@ public enum GameBuildCommand: EditorDeferredCommand {
         public var renderer: WebRenderer?
         /// Then lay out Steam depots (as steam.depots) from this build and the other platforms' exported ones.
         public var steam: Bool?
+        /// iOS: `simulator` (the default) or `device`.
+        public var iosTarget: IOSExportTarget?
+        /// iOS and Android: after exporting, install and launch the app (iOS Simulator: boots
+        /// `simulator`; iOS device: the connected `device`; Android: `device`, else the running
+        /// emulator of `avd`, else the only connected device, else boots `avd`) with its output in the console.
+        public var run: Bool?
+        /// iOS: the Simulator device to run in (name or UDID). Default: build.ios.simulator, else
+        /// an iPhone of the newest runtime.
+        public var simulator: String?
+        /// iOS: the connected device to run on (name, UDID or devicectl identifier). Default:
+        /// build.ios.device, else the only connected one. Android: an `adb devices` serial; default
+        /// build.android.device.
+        public var device: String?
+        /// iOS devices: false leaves the app unsigned (to sign elsewhere). Default true.
+        public var sign: Bool?
+        /// Android: `apk` (the default: build.android.format, else apk), `aab` (an App Bundle, for
+        /// Google Play) or `both`.
+        public var format: AndroidPackageFormat?
+        /// Android: the emulator (AVD) `run` starts when no device is connected. Default:
+        /// build.android.avd, else the first installed.
+        public var avd: String?
 
         public init(scenes: [String]? = nil, output: String? = nil, platform: CookPlatform? = nil,
                     configuration: BuildConfiguration? = nil, architecture: BuildArchitecture? = nil, docker: Bool? = nil,
                     textureFamily: TextureFamily? = nil, textures: TextureCookMode? = nil, cookOnly: Bool? = nil,
-                    renderer: WebRenderer? = nil, steam: Bool? = nil) {
+                    renderer: WebRenderer? = nil, steam: Bool? = nil, iosTarget: IOSExportTarget? = nil, run: Bool? = nil,
+                    simulator: String? = nil, device: String? = nil, sign: Bool? = nil, format: AndroidPackageFormat? = nil,
+                    avd: String? = nil) {
+            self.format = format
+            self.avd = avd
+            self.iosTarget = iosTarget
+            self.run = run
+            self.simulator = simulator
+            self.device = device
+            self.sign = sign
             self.renderer = renderer
             self.steam = steam
             self.scenes = scenes
@@ -169,7 +214,23 @@ public enum GameBuildCommand: EditorDeferredCommand {
         reports the .wasm's gzip and brotli sizes. `output` may be any folder. \
         `cookOnly` writes just the pack (for any platform). The output folder is replaced. Projects with runtime.steam on \
         get steam_appid.txt beside the executable (development runs); `steam: true` then lays out Steam depots from \
-        this build and the other platforms' exported ones (as steam.depots, which says what it writes).
+        this build and the other platforms' exported ones (as steam.depots, which says what it writes). \
+        `platform: ios` (a Mac with Xcode) builds <output>/<Name>.app for iPhone and iPad (default output Build/ios-simulator or \
+        Build/ios-device): `iosTarget` simulator (the default, signed ad hoc) or device (signed with build.ios's identity and \
+        a provisioning profile for build.mobile.identifier, found among Xcode's when not set, plus <Name>.ipa; `sign: false` \
+        leaves it unsigned). Project.json's build.mobile sets the identifier, display name, version, build number, \
+        orientation, icon and status bar; build.ios the team ID, signing identity, profile, Simulator and device. `run: true` \
+        then installs and launches it: in the Simulator (`simulator`, booted and shown if needed) or on the connected \
+        `device`; its output goes to the console. \
+        `platform: android` (macOS or Linux with the Android SDK, NDK, a JDK and the Swift SDK for Android; the error says \
+        how to install what is missing) builds <output>/<Name>.apk (default output Build/android, Build/android-debug), \
+        arm64-v8a, ASTC textures, libraries stored and 16 KB-aligned, signed: debug builds with the SDK's debug keystore, \
+        release builds with build.android.keystore (passwords from ACRO_ANDROID_KEYSTORE_PASSWORD / ACRO_ANDROID_KEY_PASSWORD \
+        or the macOS keychain, never Project.json; without a keystore, the debug one). `format` aab or both also writes \
+        <Name>.aab for Google Play (needs bundletool). build.android sets minSdk, targetSdk, versionCode, format, device \
+        and avd. `run: true` then installs it with adb and launches it on `device` (an adb serial), else the only connected \
+        device, else an emulator (`avd`, started with a window if none runs); its log lines (logcat for its process) go to \
+        the console.
         """
     public static func isAvailable(in session: EditorSession) -> Bool {
         unavailableReason(in: session) == nil
@@ -245,10 +306,29 @@ public final class EditorGameExport {
             if let reason = Self.unbuildableReason(platform: platform, architecture: architecture, docker: docker) {
                 throw CommandError.failed(reason)
             }
+            let iosTarget = arguments.iosTarget ?? .simulator
             var options = try GameExporter.options(for: project, game: game, gameBase: game != nil ? session.gameModule.baseURL : nil,
                                                    scenes: scenes, output: output, target: target,
-                                                   configuration: configuration, architecture: architecture)
+                                                   configuration: configuration, architecture: architecture, iosTarget: iosTarget)
             if let textures = arguments.textures { options.cook.textures = textures }
+            if platform == .ios {
+                options.ios?.signs = arguments.sign ?? true
+                if let simulator = arguments.simulator { options.ios?.signing.simulator = simulator }
+                if let device = arguments.device { options.ios?.signing.device = device }
+            } else if platform == .android {
+                if let format = arguments.format { options.android?.format = format }
+                if let device = arguments.device { options.android?.settings.device = device }
+                if let avd = arguments.avd { options.android?.settings.avd = avd }
+                // Running needs an APK.
+                if arguments.run == true, options.android?.format == .aab { options.android?.format = .both }
+            } else if arguments.run == true {
+                throw CommandError.failed("\(GameBuildCommand.title): `run` is for iOS and Android builds (platform: ios or android)")
+            }
+            let runAndroid = platform == .android && arguments.run == true ? options.android : nil
+            let runIOS = platform == .ios && arguments.run == true ? options.ios : nil
+            if runIOS?.target == .device, arguments.sign == false {
+                throw CommandError.failed("\(GameBuildCommand.title): an unsigned app can't run on a device (drop sign: false)")
+            }
             options.useDocker = docker
             if platform == .web {
                 options.webRenderer = arguments.renderer
@@ -271,11 +351,25 @@ public final class EditorGameExport {
             }
             session.log.info("Build: exporting \(options.name) (\(options.gameTarget), \(platform.rawValue) \(architecture.rawValue) "
                              + "\(configuration.rawValue)\(docker ? ", in Docker" : "")) to \(options.output.path)")
+            let appOutput = self.appOutput
             run(job, future: future) { [steamPlan] progress in
                 let report = try exporter.run(progress: progress)
                 var result = GameBuildResult(outputPath: report.outputPath, packPath: report.packPath, cook: report.cook,
                                              executablePath: report.executablePath, buildSeconds: report.buildSeconds,
                                              totalSeconds: report.totalSeconds, summary: report.summary)
+                result.bundleIdentifier = report.bundleIdentifier
+                result.signing = report.signing
+                result.ipaPath = report.ipaPath
+                result.apkPath = report.apkPath
+                result.aabPath = report.aabPath
+                if let runAndroid, let apk = report.apkPath, let package = report.bundleIdentifier {
+                    result.runningOn = try Self.launchAndroid(apk: URL(fileURLWithPath: apk), package: package, options: runAndroid,
+                                                              output: appOutput, progress: progress)
+                }
+                if let runIOS, let bundleID = report.bundleIdentifier {
+                    result.runningOn = try Self.launchIOS(app: URL(fileURLWithPath: report.outputPath), bundleID: bundleID, options: runIOS,
+                                                          output: appOutput, progress: progress)
+                }
                 if let steamPlan {
                     let depots = try steamPlan.run()
                     progress("Steam depots: \(depots.appBuildScript) (\(depots.depotScripts.keys.sorted().joined(separator: ", ")))")
@@ -352,6 +446,63 @@ public final class EditorGameExport {
         return future
     }
 
+    /// The running iOS app's output, drained into the console by `poll`.
+    let appOutput = IOSAppOutput()
+
+    /// Installs and launches an exported iOS app (in the Simulator, which it boots and shows, or on
+    /// a connected device), following its output into `output`. Returns where it runs. Blocks
+    /// until the app has launched.
+    nonisolated static func launchIOS(app: URL, bundleID: String, options: IOSExportOptions, output: IOSAppOutput,
+                                      progress: @escaping @Sendable (String) -> Void) throws -> String {
+        let command: [String]
+        let place: String
+        switch options.target {
+        case .simulator:
+            guard let device = IOSSimulator.choose(try IOSSimulator.devices(), wanted: options.signing.simulator) else {
+                throw CommandError.failed("No iOS Simulator device\(options.signing.simulator.map { " \"\($0)\"" } ?? "") "
+                                          + "(Xcode › Settings › Components installs an iOS runtime; xcrun simctl list devices)")
+            }
+            progress("Booting \(device.title)")
+            try IOSSimulator.boot(device, showWindow: true)
+            progress("Installing \(app.lastPathComponent) in \(device.title)")
+            try IOSSimulator.install(app: app, on: device)
+            command = IOSSimulator.launchCommand(bundleID: bundleID, on: device)
+            place = device.title
+        case .device:
+            let device = try IOSDevices.choose(try IOSDevices.devices(), wanted: options.signing.device)
+            progress("Installing \(app.lastPathComponent) on \(device.name)")
+            try IOSDevices.install(app: app, on: device)
+            command = IOSDevices.launchCommand(bundleID: bundleID, on: device)
+            place = device.name
+        }
+        progress("Launching \(bundleID) on \(place); its output follows in the console")
+        try output.start(command: command, place: place, label: "iOS")
+        return place
+    }
+
+    /// Installs and launches an exported Android app on the chosen device, or an emulator (started
+    /// with a window when none runs), following its logcat lines into `output`. Returns where it
+    /// runs. Blocks until the app has launched.
+    nonisolated static func launchAndroid(apk: URL, package: String, options: AndroidExportOptions, output: IOSAppOutput,
+                                          progress: @escaping @Sendable (String) -> Void) throws -> String {
+        let toolchain = AndroidToolchain.find()
+        let device: AndroidDevice
+        if let found = try AndroidDevices.choose(try AndroidDevices.devices(toolchain: toolchain), wanted: options.settings.device,
+                                                 avd: options.settings.avd) {
+            device = found
+        } else {
+            let avd = try AndroidDevices.chooseAVD(AndroidDevices.avds(toolchain: toolchain), wanted: options.settings.avd)
+            device = try AndroidDevices.boot(avd: avd, headless: false, toolchain: toolchain, progress: { progress($0) })
+        }
+        AndroidDevices.prepare(device, toolchain: toolchain)
+        progress("Installing \(apk.lastPathComponent) on \(device.title)")
+        try AndroidDevices.install(apk: apk, on: device, package: package, toolchain: toolchain, progress: { progress($0) })
+        let pid = try AndroidDevices.launch(package: package, on: device, toolchain: toolchain)
+        progress("Launched \(package) on \(device.title) (pid \(pid)); its log follows in the console")
+        try output.start(command: AndroidDevices.logcatCommand(pid: pid, on: device, toolchain: toolchain), place: device.title, label: "Android")
+        return device.title
+    }
+
     /// Why this machine can't build a game for `platform` / `architecture` (in Docker with `docker`), or nil when it can.
     public static func unbuildableReason(platform: CookPlatform, architecture: BuildArchitecture, docker: Bool = false) -> String? {
         GameExporter.unbuildableReason(platform: platform, architecture: architecture, useDocker: docker)
@@ -371,6 +522,8 @@ public final class EditorGameExport {
 
     /// Called every frame (`EditorSession.tick`): progress lines to the console, and the result.
     func poll() {
+        let label = appOutput.label
+        for line in appOutput.take() { session.log.info("\(label): \(line)") }
         guard let job else { return }
         let (lines, outcome) = job.take()
         for line in lines { session.log.info("Build: \(line)") }
@@ -391,6 +544,44 @@ public final class EditorGameExport {
             job.future?.fail(CommandError.failed("Build Game failed: \(lastError ?? message)"))
         }
         onChange?()
+    }
+}
+
+/// The output of the iOS or Android app the last `run` launched (one at a time: launching another
+/// stops following the previous one), collected on a background thread, taken by `poll`.
+final class IOSAppOutput: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lines: [String] = []
+    private var console: IOSAppConsole?
+    private var currentLabel = "iOS"
+
+    /// What the console lines start with ("iOS", "Android").
+    var label: String { lock.withLock { currentLabel } }
+
+    /// Follows the app `command` launches (stopping the previous one).
+    func start(command: [String], place: String, label: String) throws {
+        lock.withLock { currentLabel = label }
+        lock.withLock { console }?.stop()
+        let console = try IOSAppConsole(command: command, onLine: { [weak self] line in
+            self?.post(line)
+        }, onExit: { [weak self] status in
+            self?.post("The app on \(place) exited (\(status))")
+        })
+        lock.withLock { self.console = console }
+    }
+
+    /// Stops following the app (the Simulator's console also quits it).
+    func stop() { lock.withLock { console }?.stop() }
+
+    var isRunning: Bool { lock.withLock { console }?.isRunning ?? false }
+
+    func post(_ line: String) { lock.withLock { lines.append(line) } }
+
+    func take() -> [String] {
+        lock.withLock {
+            defer { lines.removeAll() }
+            return lines
+        }
     }
 }
 

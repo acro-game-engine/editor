@@ -16,7 +16,7 @@ public enum BuiltinCommands {
         SceneNewCommand.self, SceneOpenCommand.self, SceneSaveCommand.self, SceneSaveAsCommand.self,
         EditUndoCommand.self, EditRedoCommand.self, EditBatchCommand.self, EditBeginBatchCommand.self, EditEndBatchCommand.self,
         PlayStartCommand.self, PlayStopCommand.self, PlayToggleCommand.self, PlayPauseCommand.self, PlayStepCommand.self,
-        PlaySetTimeScaleCommand.self, PlayStateCommand.self, ViewGameCameraCommand.self,
+        PlaySetTimeScaleCommand.self, PlayStateCommand.self, ViewGameCameraCommand.self, PlayTouchSimulationCommand.self,
         InputInjectCommand.self, InputClearCommand.self, InputStateCommand.self,
         InputActionCommand.self, InputGamepadCommand.self, InputActionsCommand.self,
         PlaytestStartCommand.self, PlaytestAssertCommand.self, PlaytestResultCommand.self, PlaytestSaveCommand.self,

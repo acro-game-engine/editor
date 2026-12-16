@@ -142,6 +142,54 @@ import Testing
         #expect(throws: InputScriptError.self) { try session.inputPlayer.enqueue([InputStep(key: .a, duration: -1)]) }
     }
 
+    @Test func touchStepsAndTouchSimulationReachTheGame() throws {
+        let client = Client()
+        let session = client.session
+        session.play(paused: true)
+        session.gameInput.screenSize = Vec2(800, 600)
+        // A tap, then a swipe made of down, move and up steps.
+        try session.inputPlayer.enqueue([
+            InputStep(wait: 0.1, touch: Vec2(100, 100)),
+            InputStep(down: true, wait: 0.05, touch: Vec2(400, 500)),
+            InputStep(wait: 0.05, touchTo: Vec2(400, 400)),
+            InputStep(down: false, touch: Vec2(400, 300)),
+        ])
+        session.step()
+        #expect(session.gameInput.touch(id: 0)?.phase == .began)
+        session.step()
+        #expect(session.gameInput.gestures.events.map(\.kind) == [.tap])
+        var swiped = false
+        for _ in 0..<12 {
+            session.step()
+            swiped = swiped || session.gameInput.gestures.contains(.swipe, direction: .up)
+        }
+        #expect(swiped && session.gameInput.touches.isEmpty)
+        // input.state lists fingers; input.clear lifts the ones injection holds down.
+        try session.inputPlayer.enqueue([InputStep(down: true, touch: Vec2(50, 60), finger: 1)])
+        session.step()
+        let state = client.tool("input.state")
+        #expect(state["touches"]?.arrayValue?.first?["id"] == 1)
+        client.tool("input.clear")
+        session.step()
+        #expect(session.gameInput.touches.isEmpty)
+
+        // The toggle, and the mouse-to-finger mapping the Game view uses.
+        #expect(client.tool("play.touchSimulation")["enabled"] == true && session.simulatesTouch)
+        #expect(client.tool("play.touchSimulation", ["enabled": false])["enabled"] == false && !session.simulatesTouch)
+        var fingers: [Int: Vec2] = [:]
+        let size = Vec2(800, 600)
+        var events = EditorApp.simulatedTouchEvents(from: &fingers, fingerDown: true, at: Vec2(300, 200), secondFinger: false, viewSize: size)
+        #expect(events == [.touch(id: 0, phase: .began, position: Vec2(300, 200))])
+        events = EditorApp.simulatedTouchEvents(from: &fingers, fingerDown: true, at: Vec2(300, 200), secondFinger: true, viewSize: size)
+        #expect(events == [.touch(id: 1, phase: .began, position: Vec2(500, 400))], "mirrored around the center")
+        events = EditorApp.simulatedTouchEvents(from: &fingers, fingerDown: true, at: Vec2(250, 200), secondFinger: true, viewSize: size)
+        #expect(events == [.touch(id: 0, phase: .moved, position: Vec2(250, 200)), .touch(id: 1, phase: .moved, position: Vec2(550, 400))])
+        events = EditorApp.simulatedTouchEvents(from: &fingers, fingerDown: false, at: Vec2(250, 200), secondFinger: true, viewSize: size)
+        #expect(events == [.touch(id: 0, phase: .ended, position: Vec2(250, 200)), .touch(id: 1, phase: .ended, position: Vec2(550, 400))])
+        #expect(fingers.isEmpty)
+        session.stop()
+    }
+
     @Test func physicsRunsInPlayAndStopRestoresTheSceneByteForByte() throws {
         let session = makeSession()
         let id = try #require(session.create(.cube, at: Vec3(0, 5, 0), name: "Crate"))

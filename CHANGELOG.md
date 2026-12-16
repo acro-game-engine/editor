@@ -4,6 +4,42 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.26.0] - 2026-12-16
+
+- Touch input (Roadmap 14C, engine 1.26.0). **Touch simulation**: a Touch toggle in the toolbar
+  and `play.touchSimulation {enabled?}` make the left mouse button a finger in the Game view while
+  playing; Option / Alt held while dragging adds a second finger mirrored around the view's center
+  (pinch, twist). The game sees `Input.touches` and gestures instead of the button, and the game UI
+  layer's virtual sticks and buttons take the touches. `input.inject` steps take `touch` / `touchTo`
+  / `finger` (taps, drags, swipes, pinches), `input.state` lists `touches` and `gestures`, and
+  `input.clear` lifts injected fingers. The UI tab has a **Touch** group: Virtual Stick, Virtual
+  Button and Touch Look Area, with a form for the name, mode, emulated gamepad stick or button,
+  travel and deadzone (docs/Builders.md "Touch controls"). Keymap bindings accept `touch.*` and
+  `virtual.*` sources. Tests: `PlayControlTests.touchStepsAndTouchSimulationReachTheGame`.
+- iOS export (engine 1.26.0; docs/iOS.md "Exporting"). The Export Game dialog has **iOS**: Run on
+  (Simulator or Device), the Simulator device, Run after export, Bundle ID, Version and build, Orientation,
+  and for devices Team ID, Signing identity, Profile and Sign; they are saved to Project.json's
+  `build.mobile` / `build.ios`. Without Xcode's iOS SDK it says how to install it. `game.build` takes
+  `platform: ios` with `iosTarget`, `run`, `simulator`, `device` and `sign`, and returns `bundleIdentifier`,
+  `signing`, `ipaPath` and `runningOn`; with `run` the app is installed and launched in the Simulator
+  (booted and shown) or on the connected device, its output in the console (`iOS:` lines).
+  `Editor --build-game --platform ios [--target simulator|device] [--bundle-id] [--team] [--identity]
+  [--profile] [--no-sign] [--run [--simulator] [--device] [--seconds] [--screenshot] [--shutdown]]`.
+  Tests: `IOSExportDialogTests`.
+- Android export (engine 1.26.0; docs/Android.md "Exporting"). The Export Game dialog has **Android**:
+  Format (APK, App Bundle or both), Run on (Automatic, a connected device or an installed emulator), Keystore
+  and Key alias, and the mobile rows it shares with iOS (Run after export, Bundle ID, Version and build,
+  Orientation); they are saved to Project.json's `build.mobile` / `build.android` (passwords never: they come
+  from `ACRO_ANDROID_KEYSTORE_PASSWORD` / `ACRO_ANDROID_KEY_PASSWORD` or the macOS keychain). Without the
+  Android SDK, NDK, JDK or Swift SDK for Android it says what to install. `game.build` takes
+  `platform: android` with `format`, `run`, `device` and `avd`, and returns `apkPath`, `aabPath`,
+  `bundleIdentifier`, `signing` and `runningOn`; with `run` the APK is installed and launched on the device or
+  an emulator (started with a window when none runs), its log in the console (`Android:` lines).
+  `Editor --build-game --platform android [--format apk|aab|both] [--bundle-id] [--keystore] [--key-alias]
+  [--run [--device <serial> | --avd <name>] [--log <spec>] [--seconds] [--screenshot] [--shutdown]]`.
+  `--team`, `--identity`, `--profile`, `--no-sign` and `--simulator` now say they're for iOS only.
+  Tests: `AndroidExportDialogTests`.
+
 ## [1.25.3] - 2026-12-15
 
 - Windows: Reload Game Code links the newest build of the game (engine 1.25.3). It could pick up

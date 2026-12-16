@@ -210,6 +210,27 @@ public enum ViewGameCameraCommand: EditorCommand {
     }
 }
 
+public enum PlayTouchSimulationCommand: EditorCommand {
+    public struct Arguments: Codable, Equatable, Sendable {
+        /// true turns touch simulation on, false off; omitted toggles.
+        public var enabled: Bool?
+        public init(enabled: Bool? = nil) { self.enabled = enabled }
+    }
+
+    public struct Result: Codable, Equatable, Sendable {
+        public var enabled: Bool
+    }
+
+    public static let id: CommandID = "play.touchSimulation"
+    public static let title = "Simulate Touch"
+    public static let doc = "Whether the mouse acts as a touch screen in the Game view while playing: the left button is a finger (touch 0), and Option / Alt held while dragging adds a second finger mirrored around the view's center, to pinch and twist. The game sees touches and gestures (Input.touches, Input.gestures, touch bindings) instead of the left button, and the .ui layouts' virtual sticks and buttons take them. Agents can also inject touches with input.inject's `touch` steps. Off by default."
+    public static func unavailableReason(in session: EditorSession) -> String? { nil }
+    public static func run(_ arguments: Arguments, in session: EditorSession) throws -> Result {
+        session.simulatesTouch = arguments.enabled ?? !session.simulatesTouch
+        return Result(enabled: session.simulatesTouch)
+    }
+}
+
 // MARK: Input
 
 public enum InputInjectCommand: EditorCommand {
@@ -236,7 +257,8 @@ public enum InputInjectCommand: EditorCommand {
         Plays input into the game (play mode) over game time, after what is already scheduled (`replace`: instead). \
         Each step does one thing: `key` (or `keys` together) / `button` tapped for one frame, held `duration` seconds, \
         or pressed (`down`: true) / released (false); `mouseTo` [x, y] in game-view points; `mouseBy`; `scroll`; \
-        `text`. The next step starts `wait` seconds later (default the step's `duration`; 0 overlaps them). \
+        `text`; `touch` [x, y] taps a finger there (`down` true puts it down, false lifts it; `finger` 0, 1… for \
+        several), `touchTo` [x, y] moves it (drags, swipes, pinches). The next step starts `wait` seconds later (default the step's `duration`; 0 overlaps them). \
         Game systems read it from the session's gameInput, never the editor's UI. Paused, it waits: play.step runs it \
         frame by frame. Example: [{"key": "w", "duration": 2}, {"key": "space"}].
         """
@@ -284,18 +306,33 @@ public enum InputStateCommand: EditorCommand {
         /// Held by injected input (released by input.clear or a step with `down`: false).
         public var injectedKeys: [Key]
         public var pending: Int
+        /// Fingers on the screen (touch simulation, `touch` steps): id, position in game-view points, phase.
+        public var touches: [TouchInfo]?
+        /// Gestures recognized in the last game frame ("tap", "swipe left", "pinch", "drag"…).
+        public var gestures: [String]?
+    }
+
+    public struct TouchInfo: Codable, Equatable, Sendable {
+        public var id: Int
+        public var position: Vec2
+        public var phase: TouchPhase
     }
 
     public static let id: CommandID = "input.state"
     public static let title = "Input State"
-    public static let doc = "Returns the game's input as of the last game frame: keys and buttons down, the cursor, keys held by injection and events still scheduled."
+    public static let doc = "Returns the game's input as of the last game frame: keys and buttons down, the cursor, keys held by injection, events still scheduled, and fingers on the screen and the gestures they made."
     public static let isReadOnly = true
     public static let isIdempotent = true
     public static func unavailableReason(in session: EditorSession) -> String? { nil }
     public static func run(_ arguments: NoArguments, in session: EditorSession) throws -> Result {
         let input = session.gameInput
+        var gestures = input.gestures.events.map { event in event.direction.map { "\(event.kind.rawValue) \($0.rawValue)" } ?? event.kind.rawValue }
+        if input.gestures.drag != nil { gestures.append("drag") }
+        if input.gestures.pinch != nil { gestures.append("pinch") }
         return Result(keys: Key.allCases.filter { input.isDown($0) }, buttons: MouseButton.allCases.filter { input.isDown($0) },
                       mouse: input.mousePosition, mouseDelta: input.mouseDelta,
-                      injectedKeys: input.injectedHeldKeys.sorted { $0.rawValue < $1.rawValue }, pending: session.inputPlayer.pendingCount)
+                      injectedKeys: input.injectedHeldKeys.sorted { $0.rawValue < $1.rawValue }, pending: session.inputPlayer.pendingCount,
+                      touches: input.touches.isEmpty ? nil : input.touches.map { TouchInfo(id: $0.id, position: $0.position, phase: $0.phase) },
+                      gestures: gestures.isEmpty ? nil : gestures)
     }
 }

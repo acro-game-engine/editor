@@ -26,7 +26,9 @@ public enum EditorInputBindingsCommands {
         oneHandedLeft, oneHandedRight) moves every binding to one side of the keyboard or pad (half-QWERTY mirrors, \
         Alt / Ctrl or LT / RT when the mirror is taken) for players who use one hand. A binding is text: modifiers (shift, ctrl, alt, cmd), \
         chord parts and the trigger joined with "+": "key.w", "shift+key.num1", "ctrl+key.f", "mouse.left+mouse.right", \
-        "mouse.back", "shift+wheel.down", "pad.south", "pad.leftShoulder+pad.west", "axis.leftStickY+", "axis.rightTrigger+". \
+        "mouse.back", "shift+wheel.down", "pad.south", "pad.leftShoulder+pad.west", "axis.leftStickY+", "axis.rightTrigger+", \
+        and on touch screens "touch.tap", "touch.swipeUp@right" (press, tap, doubleTap, longPress, swipeUp/Down/Left/Right, drag; \
+        @ a region: full, left, right, top, bottom, topLeft… or "x,y,w,h" fractions of the screen) and "virtual.jump" (a .ui virtualButton). \
         Keys: a…z, num0…num9, f1…f12, space, enter, escape, tab, grave, minus, equal, numpad0…numpad9, home, end, pageUp, \
         pageDown, up, down, left, right, leftShift…; mouse: left, right, middle, back, forward; pad: south, east, west, \
         north, leftShoulder, rightShoulder, leftStickClick, rightStickClick, dpadUp/Down/Left/Right, start, back, guide. \
