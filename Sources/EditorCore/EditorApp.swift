@@ -232,6 +232,8 @@ public final class EditorApp: Game, EditorHost {
     private var forwardedKeys = Set<Key>()
     private var forwardedButtons = Set<MouseButton>()
     private var forwardedPointer: Vec2?
+    /// The simulated fingers down in the game (touch simulation): id → position in game-view points.
+    private var simulatedTouches: [Int: Vec2] = [:]
     /// Engine messages (Vulkan validation) on their way to the console.
     private let engineMessages = EngineMessageInbox()
 
@@ -1503,14 +1505,21 @@ public final class EditorApp: Game, EditorHost {
             if down { forwardedKeys.insert(key) } else { forwardedKeys.remove(key) }
             events.append(.key(key, down: down))
         }
+        let simulating = session.simulatesTouch
+        session.gameInput.screenSize = Vec2(rect.width, rect.height)
         for button in MouseButton.allCases {
+            // Touch simulation: the left button is a finger, not a click.
             let down = input.isDown(button) && (forwardedButtons.contains(button) || (hovered && input.wasPressed(button)))
+                && !(simulating && button == .left)
             guard down != forwardedButtons.contains(button) else { continue }
             if down { forwardedButtons.insert(button) } else { forwardedButtons.remove(button) }
             events.append(.button(button, down: down))
         }
+        let local = mouse - Vec2(rect.x, rect.y)
+        let fingerDown = simulating && input.isDown(MouseButton.left) && (!simulatedTouches.isEmpty || (hovered && input.wasPressed(MouseButton.left)))
+        events += Self.simulatedTouchEvents(from: &simulatedTouches, fingerDown: fingerDown, at: local,
+                                            secondFinger: input.modifiers.contains(.alt), viewSize: Vec2(rect.width, rect.height))
         if hovered || !forwardedButtons.isEmpty {
-            let local = mouse - Vec2(rect.x, rect.y)
             if local != forwardedPointer {
                 forwardedPointer = local
                 events.append(.mouseMove(to: local))
@@ -1520,8 +1529,39 @@ public final class EditorApp: Game, EditorHost {
         session.forwardToGame(events)
     }
 
+    /// Touch simulation: the events that take the simulated fingers from `touches` to what the
+    /// mouse says now. Finger 0 follows the mouse while `fingerDown`; with `secondFinger`
+    /// (Option / Alt) finger 1 mirrors it around the view's center, so dragging pinches and
+    /// twists about the center.
+    static func simulatedTouchEvents(from touches: inout [Int: Vec2], fingerDown: Bool, at position: Vec2,
+                                     secondFinger: Bool, viewSize: Vec2) -> [InputEvent] {
+        var wanted: [Int: Vec2] = [:]
+        if fingerDown {
+            wanted[0] = position
+            if secondFinger { wanted[1] = viewSize - position }
+        }
+        var events: [InputEvent] = []
+        for id in touches.keys.sorted() where wanted[id] == nil {
+            events.append(.touch(id: id, phase: .ended, position: touches[id]!))
+        }
+        for id in wanted.keys.sorted() {
+            let p = wanted[id]!
+            if let old = touches[id] {
+                if old != p { events.append(.touch(id: id, phase: .moved, position: p)) }
+            } else {
+                events.append(.touch(id: id, phase: .began, position: p))
+            }
+        }
+        touches = wanted
+        return events
+    }
+
     /// Lets go of what game view forwarded (it was turned off, or play stopped).
     private func releaseForwardedInput() {
+        if !simulatedTouches.isEmpty {
+            session.forwardToGame(simulatedTouches.keys.sorted().map { .touch(id: $0, phase: .ended, position: simulatedTouches[$0]!) })
+            simulatedTouches.removeAll()
+        }
         guard !forwardedKeys.isEmpty || !forwardedButtons.isEmpty || forwardedPointer != nil else { return }
         session.forwardToGame(forwardedKeys.map { .key($0, down: false) } + forwardedButtons.map { .button($0, down: false) })
         forwardedKeys.removeAll()
@@ -2251,6 +2291,8 @@ final class Toolbar {
     private let pauseButton: Button
     private let stepButton: Button
     private let gameViewButton: Button
+    /// Touch simulation (`play.touchSimulation`).
+    private let touchButton: Button
     /// Opens the Network menu (EditorNetPlay.swift): play with clients, the Game View's world, conditions, the overlay.
     private let netButton: Button
     /// Reload Game Code; shown when the editor has game code (`--game`, Project.json).
@@ -2279,6 +2321,7 @@ final class Toolbar {
         pauseButton = Button("Pause", name: "pause") { session.run(PlayPauseCommand.self, .init()) }
         stepButton = Button("Step", name: "step") { session.run(PlayStepCommand.self, .init()) }
         gameViewButton = Button("Game", name: "gameView") { session.run(ViewGameCameraCommand.self, .init()) }
+        touchButton = Button("Touch", name: "touchSimulation") { session.run(PlayTouchSimulationCommand.self, .init()) }
         netButton = Button("Network", name: "network")
         reloadGameButton = Button("Reload Game", name: "reloadGame") { _ = try? session.commands.start(GameReloadCommand.self, .init()) }
         buildGameButton = Button("Build Game", name: "buildGame") { [unowned app] in app.showExportDialog() }
@@ -2288,6 +2331,7 @@ final class Toolbar {
         }
         timeScale.tooltip = "Play speed (time scale)"
         gameViewButton.tooltip = "Play in the Game view: Play brings the Game tab to the front and sends the game the keyboard and mouse"
+        touchButton.tooltip = "Simulate touch in the Game view: the left mouse button is a finger; hold Option / Alt while dragging for a second finger mirrored around the center (pinch, twist)"
         netButton.tooltip = "Play with network clients in this editor, pick the world the Game View shows, simulate latency and loss"
         toolButtons = EditorTool.allCases.map { tool in
             (tool, Button(tool.title, name: tool.rawValue) { session.run(ToolSetCommand.self, .init(tool: tool)) })
@@ -2313,7 +2357,7 @@ final class Toolbar {
         let icons: [(Button, String)] = [
             (saveButton, "save"),
             (undoButton, "undo-2"), (redoButton, "redo-2"), (playButton, "play"), (pauseButton, "pause"),
-            (stepButton, "step-forward"), (gameViewButton, "gamepad-2"), (netButton, "network"), (reloadGameButton, "refresh-cw"),
+            (stepButton, "step-forward"), (gameViewButton, "gamepad-2"), (touchButton, "mouse-pointer-ban"), (netButton, "network"), (reloadGameButton, "refresh-cw"),
             (buildGameButton, "hammer"), (snapButton, "magnet"), (codeEditorButton, "file-code"),
             (closeProjectButton, "folder-x"), (viewButton, "appearance"),
         ] + toolButtons.map { ($0.1, EditorIcons.tool($0.0).name) }
@@ -2328,6 +2372,7 @@ final class Toolbar {
         let tagged: [(Widget, CommandID)] = commandButtons.map { ($0.1, $0.0) } + [
             (undoButton, EditUndoCommand.id), (redoButton, EditRedoCommand.id), (playButton, PlayToggleCommand.id),
             (pauseButton, PlayPauseCommand.id), (stepButton, PlayStepCommand.id), (gameViewButton, ViewGameCameraCommand.id),
+            (touchButton, PlayTouchSimulationCommand.id),
             (netButton, NetStartCommand.id),
             (reloadGameButton, GameReloadCommand.id), (buildGameButton, GameBuildCommand.id),
             (timeScale, PlaySetTimeScaleCommand.id),
@@ -2342,7 +2387,7 @@ final class Toolbar {
         // first; the scene and project actions people reach for (Play, the tools, Build / Reload
         // Game, View) go last.
         view.overflowOrder = [closeProjectButton, codeEditorButton, snapButton,
-                              stepButton, redoButton, netButton, gameViewButton, pauseButton, undoButton, saveButton]
+                              stepButton, redoButton, netButton, touchButton, gameViewButton, pauseButton, undoButton, saveButton]
             + toolButtons.map(\.1).reversed() + [reloadGameButton, buildGameButton, playButton]
         view.background = (app.ui?.theme ?? UITheme()).panelBackground
         // Vertical rules between the groups (a bare Separator measures 0 points tall in a row).
@@ -2363,7 +2408,7 @@ final class Toolbar {
             separator(),
             saveButton, undoButton, redoButton,
             Spacer(),
-            playButton, pauseButton, stepButton, timeScale, gameViewButton, netButton, reloadGameButton,
+            playButton, pauseButton, stepButton, timeScale, gameViewButton, touchButton, netButton, reloadGameButton,
             Spacer(),
         ] + toolButtons.map(\.1) + [
             snapButton,
@@ -2531,6 +2576,8 @@ final class Toolbar {
         stepButton.tooltip = shortcuts.tooltip("Pause and run one frame", for: .step)
         let gameRole: Button.Role = session.showsGameCamera ? .primary : .normal
         if gameViewButton.role != gameRole { gameViewButton.role = gameRole }
+        let touchRole: Button.Role = session.simulatesTouch ? .primary : .normal
+        if touchButton.role != touchRole { touchButton.role = touchRole }
         let netRole: Button.Role = session.netPlay != nil ? .primary : .normal
         if netButton.role != netRole { netButton.role = netRole }
         if let index = Self.timeScales.firstIndex(of: session.timeScale), timeScale.selectedIndex != index { timeScale.select(index) }

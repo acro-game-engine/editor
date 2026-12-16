@@ -864,6 +864,28 @@ The `mmohud` demo scene (`swift run Demo --scene mmohud`; `MMOHUD_UNITS=200` mob
 
 MCP clients use `uiLayout.new {preset: hud|menu|dialogue|empty|mmoHud|mmoBags|mmoCharacter|mmoQuestLog|mmoVendor|mmoLoot|mmoCombatLog|mmoSpellbook|mmoMap|settings|keybinds|mainMenu|pauseMenu|saveSlots|graphicsSettings|audioSettings|accessibility, widgets}`, `uiLayout.edit {addWidgets, updateWidgets, moveWidgets, removeWidgets, bindings, values, theme, colors, scaleMode, show, hide, navigation, focus}`, `uiLayout.get`, `uiLayout.set`, `uiLayout.open {previewSize, values, select}` and `uiLayout.place {order, focus, visible}`; see [MCPTools.md](MCPTools.md). (The `ui.*` names belong to the editor's UI automation tools.)
 
+### Touch controls
+
+Three widget types put controls on a phone or tablet screen (Roadmap 14C). They read touches, not
+the mouse (clicks pass through them to the game), and report to the input action system by their
+`event` name (default: the id), so game code reads them like any other input:
+
+| Type | What it is | Input actions read it as | Settings |
+|---|---|---|---|
+| `virtualStick` | A joystick: `fixed` sits in the middle of its frame; `floating` appears under the finger anywhere in its frame (make the frame big, such as the left half of the screen) | `VectorBinding.virtualStick(name:)`; with `emulates` `left` / `right`, every binding of that gamepad stick (`.stick(stick: .left)`, `axis.leftStickX`) | `variant` fixed / floating, `emulates`, `cellSize` (travel in points; 0: half the frame for fixed, 60 for floating), `deadzone` (0: 0.1), `color` (knob), `background` (base) |
+| `virtualButton` | A round button, held while a finger that went down on it stays down; sends its event when pressed | `InputSource.virtualButton(name)` ("virtual.jump"); with `emulates` a gamepad button (`south`…), that button's bindings | `text`, `emulates`, `fontSize`, `color`, `background` |
+| `touchArea` | An invisible area where dragging a finger moves the camera | `DeltaBinding.virtualLook(name:scale:)` | `background` to see it |
+
+A virtual stick that emulates the left stick and a button that emulates `south` make a game
+written for a gamepad playable on a touch screen without new bindings. Each control claims the
+touch it takes, so taps, swipes and pinches (`Input.gestures`) and touch bindings only see the
+other fingers. A touch that lands on a normal button or slider presses it like the mouse.
+
+In the UI tab they are a third **Touch** group of add buttons; the form shows the name, the mode,
+what it emulates, the travel and the deadzone. To try them, play with **Touch** on in the toolbar
+(`play.touchSimulation`): in the Game view the left mouse button is a finger, and holding Option /
+Alt while dragging adds a second finger mirrored around the view's center, to pinch and twist.
+
 ### Settings and keybind screens
 
 Two more presets (Roadmap 5C, ACRO_NEEDS 29) make a real settings menu. **`keybinds`** is the keybind screen: a category list (All, then the keymap's categories, with "(!)" on those with conflicts) beside the actions and their two bindings, Keyboard & Mouse / Gamepad tabs, search over action names, keywords and key names, the conflict warning, Reset All, Reset Action, Unbind, Done and a click-to-move switch, with a "Press a key" prompt while rebinding and an Unbind Other / Swap / Cancel prompt when the new input is already used. Its list is the `keybindList` widget type (rows `{header}`, `{category, name, selected}` or `{id, name, slot1, slot2, slot1Conflict, slot2Conflict, listening}`), which takes focus: Up / Down and the D-pad move between rows, Left / Right between the two bindings, Enter or A rebinds, Delete, Backspace, right-click or the pad's X clears, the shoulders switch tabs, Esc or B closes. **`settings`** has UI scale (the HUD's `uiScale`), master, music, effects and voice volumes (the audio system's master bus and its `music`, `effects` / `sfx` and `voice` buses when they exist), graphics quality (Low…Ultra, stored for the game), mouse sensitivity, invert Y, click-to-move, subtitles and a Key Bindings button.
