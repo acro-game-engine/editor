@@ -4,6 +4,20 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- Android export (engine Unreleased; docs/Android.md "Exporting"). The Export Game dialog has **Android**:
+  Format (APK, App Bundle or both), Run on (Automatic, a connected device or an installed emulator), Keystore
+  and Key alias, and the mobile rows it shares with iOS (Run after export, Bundle ID, Version and build,
+  Orientation); they are saved to Project.json's `build.mobile` / `build.android` (passwords never: they come
+  from `ACRO_ANDROID_KEYSTORE_PASSWORD` / `ACRO_ANDROID_KEY_PASSWORD` or the macOS keychain). Without the
+  Android SDK, NDK, JDK or Swift SDK for Android it says what to install. `game.build` takes
+  `platform: android` with `format`, `run`, `device` and `avd`, and returns `apkPath`, `aabPath`,
+  `bundleIdentifier`, `signing` and `runningOn`; with `run` the APK is installed and launched on the device or
+  an emulator (started with a window when none runs), its log in the console (`Android:` lines).
+  `Editor --build-game --platform android [--format apk|aab|both] [--bundle-id] [--keystore] [--key-alias]
+  [--run [--device <serial> | --avd <name>] [--log <spec>] [--seconds] [--screenshot] [--shutdown]]`.
+  `--team`, `--identity`, `--profile`, `--no-sign` and `--simulator` now say they're for iOS only.
+  Tests: `AndroidExportDialogTests`.
+
 - iOS export (engine Unreleased; docs/iOS.md "Exporting"). The Export Game dialog has **iOS**: Run on
   (Simulator or Device), the Simulator device, Run after export, Bundle ID, Version and build, Orientation,
   and for devices Team ID, Signing identity, Profile and Sign; they are saved to Project.json's
