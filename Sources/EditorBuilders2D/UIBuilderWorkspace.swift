@@ -276,6 +276,9 @@ public final class UIBuilderWorkspace {
         case .minimap: "Minimap"
         case .worldMap: "World Map"
         case .chatBox: "Chat Box"
+        case .virtualStick: "Virtual Stick"
+        case .virtualButton: "Virtual Button"
+        case .touchArea: "Touch Look Area"
         default: type.rawValue.capitalized
         }
     }
@@ -315,6 +318,11 @@ public final class UIBuilderWorkspace {
         case .chatBox: UIBuildWidget(type: .chatBox, anchor: .bottomLeft, width: 392, height: 210, background: "#0A0E1480", cornerRadius: 6,
                                      event: "chat", bind: "chat", placeholder: "Type a message or /help", maxLength: 255,
                                      tableColumns: UIBuildHUD.chatTabs + [UIBuildColumn(key: "whisper", title: "Whispers")])
+        case .virtualStick: UIBuildWidget(type: .virtualStick, anchor: .bottomLeft, offset: Vec2(40, 40), width: 180, height: 180,
+                                          event: "move", variant: "fixed", emulates: "left")
+        case .virtualButton: UIBuildWidget(type: .virtualButton, anchor: .bottomRight, offset: Vec2(40, 60), width: 84, height: 84,
+                                           text: "A", event: "jump", emulates: "south")
+        case .touchArea: UIBuildWidget(type: .touchArea, anchor: .topRight, width: 640, height: 480, event: "look")
         }
     }
 
@@ -461,18 +469,23 @@ public final class UIBuilderWorkspace {
         adds.wraps = true
         let hudAdds = HStack(spacing: 4, name: "uiBuilderAddHUD")
         hudAdds.wraps = true
+        let touchAdds = HStack(spacing: 4, name: "uiBuilderAddTouch")
+        touchAdds.wraps = true
         for type in UIBuildWidgetType.allCases {
             let button = Button(Self.title(of: type), name: "uiBuilderAdd.\(type.rawValue)") { [unowned self] in addWidget(type) }
             button.command = UIEditCommand.id.rawValue
             button.tooltip = type.isHUD
                 ? "Add a \(Self.title(of: type).lowercased()) bound to \(UIBuildHUD.suggestedBind(for: type)) (the gameplay HUD fills it)"
+                : type.isTouchControl ? "Add a \(Self.title(of: type).lowercased()) for touch screens: \(Self.touchNote(type))"
                 : "Add a \(type.rawValue) into the selected container (or beside the selected widget)"
-            if type.isHUD { button.icon = Self.icon(for: type) }
-            (type.isHUD ? hudAdds : adds).addChild(button)
+            if type.isHUD || type.isTouchControl { button.icon = Self.icon(for: type) }
+            (type.isHUD ? hudAdds : type.isTouchControl ? touchAdds : adds).addChild(button)
         }
         leftBar.addChild(adds)
         leftBar.addChild(Label("MMO HUD", role: .secondary))
         leftBar.addChild(hudAdds)
+        leftBar.addChild(Label("Touch", role: .secondary))
+        leftBar.addChild(touchAdds)
         leftBar.addChild(Separator())
         leftBar.addChild(Label("Widgets", role: .secondary))
         var nodes: [String: TreeNode] = [:]
@@ -538,6 +551,9 @@ public final class UIBuilderWorkspace {
         case .minimap: EditorIcons.named("hud-minimap")
         case .worldMap: EditorIcons.named("map")
         case .chatBox: EditorIcons.named("message-square")
+        case .virtualStick: EditorIcons.named("gamepad-2")
+        case .virtualButton: EditorIcons.named("circle")
+        case .touchArea: EditorIcons.named("move")
         }
     }
 
@@ -770,6 +786,8 @@ public final class UIBuilderWorkspace {
             break
         case .actionBar, .castBar, .unitFrame, .unitGrid, .auraRow, .itemGrid, .list, .combatText, .nameplates, .dialog, .rollFrame, .minimap, .worldMap, .chatBox:
             addHUDForm(w)
+        case .virtualStick, .virtualButton, .touchArea:
+            addTouchForm(w)
         case .keybindList:
             textRow("Bind", w.bind, placeholder: "keybinds.rows", name: "bind",
                     tooltip: "keybinds.rows (actions) or keybinds.categories; KeybindSettings fills them") { field("bind", .string($0)) }
@@ -841,6 +859,53 @@ public final class UIBuilderWorkspace {
         }
         textRow("Visible when", w.visibleWhen, placeholder: "always", name: "visibleWhen", tooltip: "A value key: shown while it is truthy (\"!key\": falsy)") {
             field("visibleWhen", .string($0.trimmingCharacters(in: .whitespaces)))
+        }
+    }
+
+    /// What a touch control does, for its form and the Add button.
+    static func touchNote(_ type: UIBuildWidgetType) -> String {
+        switch type {
+        case .virtualStick: "a joystick that drives the input action bound to its name (VectorBinding.virtualStick) and, emulating a gamepad stick, every binding of that stick."
+        case .virtualButton: "a button held while touched; drives InputSource.virtualButton(name) and, emulating a gamepad button, its bindings. Sends its event when pressed."
+        case .touchArea: "an invisible area where dragging a finger moves the camera (DeltaBinding.virtualLook(name:))."
+        default: ""
+        }
+    }
+
+    /// The settings of a touch control (virtual stick, button, look area).
+    private func addTouchForm(_ w: UIBuildWidget) {
+        let id = w.id
+        func field(_ key: String, _ value: JSONValue) { setField(id, key, value) }
+        sidebar.addChild(note(Self.title(of: w.type) + ": " + Self.touchNote(w.type) + " Try it in play mode with Touch on (the Game view's toolbar)."))
+        textRow("Name", w.event, placeholder: w.id, name: "event", tooltip: "The input name game code and input bindings use (default the id)") {
+            field("event", .string($0.trimmingCharacters(in: .whitespaces)))
+        }
+        switch w.type {
+        case .virtualStick:
+            let modes = VirtualJoystick.Mode.allCases.map(\.rawValue)
+            let mode = Dropdown(options: modes, selectedIndex: modes.firstIndex(of: w.variant) ?? 0, name: "uiBuilderField.variant")
+            mode.tooltip = "fixed: stays in the middle of its frame; floating: appears under the finger anywhere in its frame (make the frame big)"
+            mode.onChange = { index in field("variant", .string(modes[index])) }
+            row("Mode", mode)
+            let sticks = ["", "left", "right"]
+            let emulates = Dropdown(options: ["(none)", "Left stick", "Right stick"], selectedIndex: sticks.firstIndex(of: w.emulates) ?? 0,
+                                    name: "uiBuilderField.emulates")
+            emulates.tooltip = "Also drives this gamepad stick, so bindings written for a gamepad work on a touch screen"
+            emulates.onChange = { index in field("emulates", .string(sticks[index])) }
+            row("Emulates", emulates)
+            numberRow("Travel", w.cellSize, name: "cellSize", range: 0...2000) { field("cellSize", .double($0)) }
+            numberRow("Deadzone", w.deadzone, name: "deadzone", range: 0...0.95, step: 0.01) { field("deadzone", .double($0)) }
+        case .virtualButton:
+            textRow("Label", w.text, name: "text") { field("text", .string($0)) }
+            let buttons = [""] + GamepadButton.allCases.map(\.rawValue)
+            let emulates = Dropdown(options: buttons.map { $0.isEmpty ? "(none)" : $0 }, selectedIndex: buttons.firstIndex(of: w.emulates) ?? 0,
+                                    name: "uiBuilderField.emulates")
+            emulates.tooltip = "Also drives this gamepad button (south is A / Cross)"
+            emulates.onChange = { index in field("emulates", .string(buttons[index])) }
+            row("Emulates", emulates)
+            numberRow("Font size", w.fontSize, name: "fontSize", range: 0...400) { field("fontSize", .double($0)) }
+        default:
+            break
         }
     }
 

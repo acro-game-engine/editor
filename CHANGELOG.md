@@ -4,6 +4,17 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- Touch input (Roadmap 14C, engine Unreleased). **Touch simulation**: a Touch toggle in the toolbar
+  and `play.touchSimulation {enabled?}` make the left mouse button a finger in the Game view while
+  playing; Option / Alt held while dragging adds a second finger mirrored around the view's center
+  (pinch, twist). The game sees `Input.touches` and gestures instead of the button, and the game UI
+  layer's virtual sticks and buttons take the touches. `input.inject` steps take `touch` / `touchTo`
+  / `finger` (taps, drags, swipes, pinches), `input.state` lists `touches` and `gestures`, and
+  `input.clear` lifts injected fingers. The UI tab has a **Touch** group: Virtual Stick, Virtual
+  Button and Touch Look Area, with a form for the name, mode, emulated gamepad stick or button,
+  travel and deadzone (docs/Builders.md "Touch controls"). Keymap bindings accept `touch.*` and
+  `virtual.*` sources. Tests: `PlayControlTests.touchStepsAndTouchSimulationReachTheGame`.
+
 ## [1.25.3] - 2026-12-15
 
 - Windows: Reload Game Code links the newest build of the game (engine 1.25.3). It could pick up

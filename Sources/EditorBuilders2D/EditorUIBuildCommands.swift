@@ -21,8 +21,8 @@ public enum EditorUIBuildCommands {
         of the screen edges), `size` (design screen size [w, h]), `scaleMode` (none|fit|fill|width|height: how \
         the whole layout scales with the screen from `size`; default none), `values` (sample values by key for the preview) and \
         `widgets`, a flat list. Each widget: `id` (unique), `type` (panel|vstack|hstack|label|image|button|bar|spacer|slider|toggle|textField, or an MMO HUD widget: \
-        actionBar|castBar|unitFrame|unitGrid|auraRow|itemGrid|list|combatText|nameplates|dialog|rollFrame|chatBox, or the keybind \
-        screen's keybindList), \
+        actionBar|castBar|unitFrame|unitGrid|auraRow|itemGrid|list|combatText|nameplates|dialog|rollFrame|chatBox, the keybind \
+        screen's keybindList, or a touch control: virtualStick|virtualButton|touchArea), \
         `parent` (a container id; "" is the screen). The screen and panels place children by `anchor` (topLeft|top|topRight|left|\
         center|right|bottomLeft|bottom|bottomRight|fill) and `offset` [x, y] points in from the anchored edges; stacks line \
         them up (`spacing`, `align` auto|start|center|end|stretch, `justify` start|center|end|spaceBetween, children's `grow`). \
@@ -30,7 +30,12 @@ public enum EditorUIBuildCommands {
         cornerRadius, opacity, hidden; label/button `text` with `{key}` placeholders (`textKey`: a localization key from a .strings file shown in the player's language instead, `text` when missing; see strings.*), fontSize, textAlign, wrap, shadow; \
         image `image` (path under Assets/), fit fit|fill|stretch; bar value, max, kind progress|health, segments, trail; \
         button primary, event (default: the id); slider value, min, max, step; toggle text, on, toggleStyle checkbox|switch; \
-        textField text, placeholder, maxLength. Animation: the layout's and any widget's `show` / `hide` transitions \
+        textField text, placeholder, maxLength. Touch controls (phones, tablets; the editor's Touch toggle simulates them with \
+        the mouse) report to the input action system by their `event` name (default the id): a virtualStick \
+        (VectorBinding.virtualStick; `variant` fixed|floating, `emulates` left|right also drives that gamepad stick's \
+        bindings, `cellSize` its travel in points, `deadzone`), a virtualButton (InputSource.virtualButton, held while touched, \
+        `text` label, `emulates` a gamepad button such as south; sends its event when pressed) and a touchArea, an invisible \
+        look area (DeltaBinding.virtualLook). Animation: the layout's and any widget's `show` / `hide` transitions \
         ({kind: none|fade|slide|scale, duration, delay, easing, from: left|right|top|bottom, distance, scale}; a widget's \
         play when visibleWhen / hidden change, the layout's when the game shows or hides it) and a bar's, label's or \
         button's `tween` (seconds its numbers take to move to a new value). Gamepad / arrow-key focus: the layout's \

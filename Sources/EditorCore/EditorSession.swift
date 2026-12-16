@@ -307,6 +307,14 @@ public final class EditorSession {
     /// Whether play happens in the Game view (`view.gameCamera`): Play brings the Game tab to the
     /// front and the game gets the keyboard and mouse; off, the Scene view keeps them. On by default.
     public var showsGameCamera = true { didSet { if showsGameCamera != oldValue { changed() } } }
+    /// Touch simulation (`play.touchSimulation`): in the Game view the left mouse button is a
+    /// finger (touch 0), and Option / Alt held while dragging adds a second finger mirrored
+    /// around the view's center, for pinch and twist. Virtual sticks and buttons in the game's
+    /// `.ui` layouts take those touches. Off by default.
+    public var simulatesTouch = false { didSet { if simulatesTouch != oldValue { changed() } } }
+    /// Hands `gameInput`'s touches to the touch controls (virtual sticks, buttons) in the game UI
+    /// layer, which lives in the editor's own widget tree.
+    private let gameTouchControls = TouchControlDriver()
     /// The sound output play mode uses (set by the editor app; nil headless: no sound). Asked each
     /// time play systems start. Emitters spawned by game code after that still play (their `clip`
     /// assets load from the project) until Stop.
@@ -730,6 +738,20 @@ public final class EditorSession {
         forwardedInput += events
     }
 
+    /// The game UI layer's virtual sticks and buttons read `gameInput`'s touches, which are in
+    /// Game view points: the layer sits inside the Game view in the editor's tree.
+    private func driveGameTouchControls() {
+        guard let root = gameUIRoot, !gameInput.touches.isEmpty || gameTouchControls.isActive else { return }
+        let origin = root.parent.map { Vec2($0.frame.x, $0.frame.y) } ?? .zero
+        let touches = gameInput.touches.map { touch in
+            var t = touch
+            t.position += origin
+            t.startPosition += origin
+            return t
+        }
+        gameTouchControls.update(roots: [root], touches: touches, input: gameInput)
+    }
+
     /// One game frame: `gameInput` gets this frame's forwarded and scheduled events, the world
     /// updates by `dt`, then the input script's clock moves on.
     private func advanceGame(dt: Double) {
@@ -739,6 +761,7 @@ public final class EditorSession {
         inputPlayer.apply(to: gameInput)
         playtest?.applyFrameInput(to: gameInput)
         gameInput.endEvents()
+        driveGameTouchControls()
         visualScriptStep = nil
         world.update(dt: dt)
         if visualScriptBreakPending {
