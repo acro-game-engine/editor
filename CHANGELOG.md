@@ -4,7 +4,11 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
-## [1.26.0] - 2026-12-16
+## [1.26.2] - 2026-12-16
+
+Exports and runs games on iOS and Android (engine 1.26.0 to 1.26.2: the iOS and Android runtimes, touch
+and gyro input, and phone performance; see the engine's changelog). Editor 1.26.0 and 1.26.1 were not
+released separately.
 
 - Touch input (Roadmap 14C, engine 1.26.0). **Touch simulation**: a Touch toggle in the toolbar
   and `play.touchSimulation {enabled?}` make the left mouse button a finger in the Game view while
