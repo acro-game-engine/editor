@@ -6,12 +6,9 @@ All notable changes to the Acro editor are documented in this file.
 
 ## [1.27.1] - 2026-12-17
 
-The on-screen keyboard opens for text fields in web games on phones (engine 1.27.1). Editor 1.27.0 was not
-released separately.
-
-## [1.27.0] - 2026-12-16
-
-Web runs from the editor like iOS and Android (engine 1.27.0: touch input and phone defaults in phone browsers, the local web server; see the engine's changelog and docs/Web.md).
+Web runs from the editor like iOS and Android (engine 1.27.0 and 1.27.1: touch input, phone defaults
+and the on-screen keyboard in phone browsers, the local web server; see the engine's changelog and
+docs/Web.md). Editor 1.27.0 was not released separately.
 
 ### Added
 - Settings ▸ Editor ▸ Startup has manual update controls. **Check Now** looks for a newer Acro release whenever you want, even with the daily check off or in an editor built from source. **Install** downloads one this editor can install, and **Restart Now** finishes an update that has already downloaded. The status line under them says what was found.
