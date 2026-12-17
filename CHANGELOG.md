@@ -4,6 +4,8 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- **New Window** (View menu, ⇧⌘N / Ctrl+Shift+N, MCP `window.new`): opens another editor window on the launcher, or on a project with `project`. Each window is its own editor process, with its own project, undo, Play and MCP server (the next free port). A project open in one window can't be opened in another: `project.open` and `window.new` say which window has it.
+
 - MCP clients connect quickly: `tools/list` is 1.6 MB instead of 12.9 MB, and the `--project` relay passes it on in under a second instead of up to 90 s (engine 1.27.2).
 
 ## [1.27.1] - 2026-12-17

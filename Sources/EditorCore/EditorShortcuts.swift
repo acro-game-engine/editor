@@ -18,6 +18,7 @@ import Engine
 /// | Cmd/Ctrl+G | `view.goTo` (opens the Go to Object search) |
 /// | Esc | `selection.clear` |
 /// | Cmd/Ctrl+, | `settings.get` (opens the Settings window) |
+/// | Cmd/Ctrl+Shift+N | `window.new` (another editor window, on the launcher) |
 ///
 /// (Cmd on macOS, Ctrl elsewhere: `KeyModifiers.shortcut`.) Undo and redo follow key repeat;
 /// the others ignore repeats. Routing respects the UI: see `actions(for:focus:)`. The host runs
@@ -54,6 +55,7 @@ public struct EditorShortcuts: Sendable {
         case .g where mods == shortcutModifier: action = .goToObject
         case .escape where plain: action = .clearSelection
         case .comma where mods == shortcutModifier: action = .settings
+        case .n where mods == [shortcutModifier, .shift]: action = .newWindow
         default: action = nil
         }
         guard let action else { return nil }
@@ -64,7 +66,7 @@ public struct EditorShortcuts: Sendable {
     /// Every command with a shortcut.
     public static let boundCommands: [CommandID] = [
         .undo, .redo, .save, .duplicate, .delete, .focusSelection, .clearSelection, .togglePlay, .importAsset,
-        .togglePause, .step, .settings, .returnHome, .goToObject,
+        .togglePause, .step, .settings, .returnHome, .goToObject, .newWindow,
     ]
 
     /// The key press that runs `command` (its first binding), for showing in tooltips; nil when
@@ -85,6 +87,7 @@ public struct EditorShortcuts: Sendable {
         case .settings: KeyEvent(key: .comma, modifiers: shortcutModifier)
         case .returnHome: KeyEvent(key: .home)
         case .goToObject: KeyEvent(key: .g, modifiers: shortcutModifier)
+        case .newWindow: KeyEvent(key: .n, modifiers: [shortcutModifier, .shift])
         default: nil
         }
     }

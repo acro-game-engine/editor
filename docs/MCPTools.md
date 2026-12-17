@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 549 tools.
+named by its id (see README › Use the editor › AI control). 550 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -114,6 +114,7 @@ optional arguments.
 | `water` | [`water.edit`](#wateredit), [`water.examples`](#waterexamples), [`water.get`](#waterget), [`water.lake`](#waterlake), [`water.new`](#waternew), [`water.open`](#wateropen), [`water.place`](#waterplace), [`water.preview`](#waterpreview), [`water.river`](#waterriver), [`water.sample`](#watersample), [`water.set`](#waterset) |
 | `weapon` | [`weapon.edit`](#weaponedit), [`weapon.examples`](#weaponexamples), [`weapon.fire`](#weaponfire), [`weapon.get`](#weaponget), [`weapon.new`](#weaponnew), [`weapon.open`](#weaponopen), [`weapon.preview`](#weaponpreview), [`weapon.set`](#weaponset), [`weapon.state`](#weaponstate) |
 | `weather` | [`weather.assign`](#weatherassign), [`weather.edit`](#weatheredit), [`weather.examples`](#weatherexamples), [`weather.force`](#weatherforce), [`weather.get`](#weatherget), [`weather.new`](#weathernew), [`weather.open`](#weatheropen), [`weather.preview`](#weatherpreview), [`weather.schedule`](#weatherschedule), [`weather.set`](#weatherset), [`weather.state`](#weatherstate) |
+| `window` | [`window.new`](#windownew) |
 | `world` | [`world.edit`](#worldedit), [`world.examples`](#worldexamples), [`world.generate`](#worldgenerate), [`world.get`](#worldget), [`world.new`](#worldnew), [`world.open`](#worldopen), [`world.preview`](#worldpreview), [`world.save`](#worldsave), [`world.set`](#worldset), [`world.state`](#worldstate) |
 
 ## ability
@@ -11867,6 +11868,23 @@ Result:
 - `wetness`: number
 - `windStrength`: number
 - `zones`: [{blend: number, elapsed: number, forced: boolean, previous: string, profile: string, remaining: number, type: string, zone: string}]
+
+## window
+
+### `window.new`
+
+**New Window**
+
+Opens another editor window: a separate editor process with its own project, undo history, Play and MCP server (on the next free port; its Library/mcp.json says where). With `project` it opens that project, else the launcher. A project open in another editor window is refused: switch to that window. Returns the new editor's process id.
+
+Arguments:
+
+- `project?`: string
+
+Result:
+
+- `command`: [string]
+- `pid`: integer
 
 ## world
 

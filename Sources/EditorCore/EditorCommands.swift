@@ -22,7 +22,7 @@ public enum BuiltinCommands {
         PlaytestStartCommand.self, PlaytestAssertCommand.self, PlaytestResultCommand.self, PlaytestSaveCommand.self,
         PlaytestStopCommand.self, PlaytestRunCommand.self,
         ToolSetCommand.self, ToolSnappingCommand.self,
-        ProjectOpenCommand.self, ProjectNewCommand.self, ProjectCloseCommand.self,
+        ProjectOpenCommand.self, ProjectNewCommand.self, ProjectCloseCommand.self, WindowNewCommand.self,
         LayoutResetCommand.self, ViewAppearanceCommand.self, ViewFrameSelectionCommand.self, ViewHomeCommand.self, ViewGoToCommand.self,
         ViewScreenshotCommand.self, ViewPickCommand.self, SceneRaycastCommand.self,
         SelectionSetCommand.self, SelectionClearCommand.self, SelectionGetCommand.self,
@@ -65,6 +65,8 @@ extension CommandID {
     public static let importAsset: CommandID = "asset.import"
     /// The Settings window (the UI opens it; over MCP, `settings.get` reads what it shows).
     public static let settings: CommandID = "settings.get"
+    /// Another editor window (window.new).
+    public static let newWindow: CommandID = "window.new"
 }
 
 /// A result holding one path.
@@ -340,6 +342,10 @@ public enum ProjectOpenCommand: EditorCommand {
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> PathResult {
         // A recent project's name, when there is no such folder.
         let path = resolvedPath(arguments.path, in: session)
+        // One editor per project: another window that has it keeps it (window.new, EditorWindows).
+        if let reason = EditorWindows.openElsewhereReason(EditorWindows.projectRoot(session.resolvedFileURL(forPath: path))) {
+            throw CommandError.failed(reason)
+        }
         if arguments.allowVersionMismatch != true, let mismatch = versionMismatch(path, in: session) {
             throw CommandError.failed("The project was \(mismatch). Open it anyway with `allowVersionMismatch: true` "
                 + "(its Project.json is then stamped with \(mismatch.current))")

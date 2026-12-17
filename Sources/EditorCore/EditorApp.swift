@@ -2548,6 +2548,8 @@ final class Toolbar {
             MenuEntry(title: "Reset Layout", command: LayoutResetCommand.id, icon: "layout-dashboard", startsGroup: true) { [unowned app] in
                 app.resetLayout()
             },
+            MenuEntry(title: WindowNewCommand.title, command: WindowNewCommand.id, icon: "copy",
+                      shortcut: shortcuts.shortcutText(for: .newWindow), startsGroup: true) { session.run(WindowNewCommand.self, .init()) },
             MenuEntry(title: "Settings…", command: SettingsGetCommand.id, icon: "sliders-horizontal",
                       shortcut: shortcuts.shortcutText(for: .settings)) { [unowned app] in app.showSettings() },
         ]
