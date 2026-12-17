@@ -4710,7 +4710,7 @@ Changes part of a .loot file in one undoable step, in this order: fields (top-le
 
 Arguments:
 
-- `addEntries?`: [{chance?: number, classes?: [string], count?: integer, entries?: [object], flag?: string, item?: string, level?: integer, money?: integer, perPlayer?: boolean, pick?: integer, properties?: object, quest?: string, requires?: string, table?: string, weight?: number}]
+- `addEntries?`: [{chance?: number, classes?: [string], count?: integer, entries?: object, flag?: string, item?: string, level?: integer, money?: integer, perPlayer?: boolean, pick?: integer, properties?: object, quest?: string, requires?: string, table?: string, weight?: number}]
 - `addTo?`: string
 - `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `fields?`: any — Any JSON value.

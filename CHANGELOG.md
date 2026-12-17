@@ -4,6 +4,8 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- MCP clients connect quickly: `tools/list` is 1.6 MB instead of 12.9 MB, and the `--project` relay passes it on in under a second instead of up to 90 s (engine 1.27.2).
+
 ## [1.27.1] - 2026-12-17
 
 Web runs from the editor like iOS and Android (engine 1.27.0 and 1.27.1: touch input, phone defaults
