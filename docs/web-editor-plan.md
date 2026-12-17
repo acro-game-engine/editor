@@ -1,11 +1,11 @@
 # Web editor plan
 
 The goal is the Acro editor running in a browser. This builds on the web player work
-(`docs/wasm-spike.md`): waves W1 (WebGPU device, web runtime host, canvas window/input/audio)
+(the engine's `docs/WebInternals.md`): waves W1 (WebGPU device, web runtime host, canvas window/input/audio)
 and W2 (integration, web export, size and robustness) come first. The web editor is wave W3,
 plus a W4 for hardening.
 
-## Starting point (2026-11-23, `wasm-spike` after wave W1)
+## Starting point (2026-11-23, after web wave W1)
 
 - **What already works.** The editor is about 66k lines (EditorCore 28.6k, five builder modules
   of 5.3–7.6k each, a 159-line `Editor` executable). Its whole UI is drawn by EngineUI, so it
@@ -43,7 +43,7 @@ The core limit. Options, in order of effort:
 1. **Content-only games (W3 scope).** Components, prefabs, scenes and visual scripts. Fully
    editable and playable in the browser.
 2. **Compiled-in game module.** A project's Swift module is linked into its own web editor
-   build (as `Spikes/WasmPlayer` links SampleGame). Editing and play mode work; changing code
+   build (as the samples' `Players/WebPlayer` links SampleGame). Editing and play mode work; changing code
    means rebuilding and redeploying the editor.
 3. **Build server (later, optional).** The browser sends code to a server that runs the Swift
    Wasm toolchain and returns a new build. The page reloads and restores the editor state.
