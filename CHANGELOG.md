@@ -4,7 +4,7 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
-## [1.27.1] - 2026-12-16
+## [1.27.1] - 2026-12-17
 
 The on-screen keyboard opens for text fields in web games on phones (engine 1.27.1). Editor 1.27.0 was not
 released separately.
