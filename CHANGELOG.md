@@ -4,6 +4,9 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+### Added
+- Settings ▸ Editor ▸ Startup has manual update controls. **Check Now** looks for a newer Acro release whenever you want, even with the daily check off or in an editor built from source. **Install** downloads one this editor can install, and **Restart Now** finishes an update that has already downloaded. The status line under them says what was found.
+
 ## [1.26.2] - 2026-12-16
 
 Exports and runs games on iOS and Android (engine 1.26.0 to 1.26.2: the iOS and Android runtimes, touch

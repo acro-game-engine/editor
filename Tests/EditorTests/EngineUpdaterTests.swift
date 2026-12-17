@@ -203,6 +203,47 @@ private func makeInstall(in parent: URL, version: String, folderName: String? = 
         #expect(!session.commands.isAvailable(UpdateRestartCommand.id))
     }
 
+    @Test func settingsCheckNowShowsWhatItFound() throws {
+        let app = EditorApp(options: EditorOptions(deterministic: true))
+        app.setupWithoutWindow()
+        let session = app.session
+        session.updater.install = nil  // built from source: it can check, not install
+        session.updater.client = EngineUpdateClient(transport: FakeTransport(responses: [
+            "\(api)/releases/latest": AcroHTTPResponse(status: 200, body: releaseJSON("999.0.0", assets: ["SHA256SUMS.txt"])),
+        ]), apiRoot: api)
+        app.showSettings(tab: .editor)
+        app.syncPanels()
+        let dialog = try #require(app.settingsDialog)
+        func find(_ name: String) -> Widget? {
+            var found: Widget?
+            func visit(_ widget: Widget) {
+                if found == nil, widget.name == name { found = widget }
+                widget.children.forEach(visit)
+            }
+            visit(dialog)
+            return found
+        }
+        let status = try #require(find("settingsUpdateStatus") as? Label)
+        let check = try #require(find("settingsUpdateCheck") as? Button)
+        let install = try #require(find("settingsUpdateInstall") as? Button)
+        let restart = try #require(find("settingsUpdateRestart") as? Button)
+        #expect(status.text == "This is Acro \(EngineVersion.current)")
+        #expect(install.isHidden && restart.isHidden && check.isEnabled)
+
+        check.action?()
+        app.syncPanels()
+        #expect(!check.isEnabled && status.text == "Checking for updates…")
+        let deadline = Date().addingTimeInterval(20)
+        while session.updater.isBusy && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.01)
+            session.updater.poll()
+        }
+        app.syncPanels()
+        #expect(check.isEnabled && status.text.hasPrefix("Acro 999.0.0 is available"))
+        #expect(install.isHidden, "an editor built from source can't install: the status says why")
+        #expect(status.text.contains("git pull"))
+    }
+
     @Test func installRefusesAMismatchedChecksum() throws {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
