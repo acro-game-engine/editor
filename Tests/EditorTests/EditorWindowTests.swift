@@ -88,3 +88,28 @@ private func temporaryDirectory() -> URL {
         #expect(EditorShortcuts(shortcutModifier: .control).shortcutText(for: .newWindow) == "Ctrl+Shift+N")
     }
 }
+
+// The Linux app launcher's entry for the editor.
+@Suite struct EditorDesktopEntryTests {
+    @Test func entryStartsTheLauncherAndOffersNewWindow() {
+        let text = EditorDesktopEntry.text(executable: "/opt/Acro 1.27/Editor", icon: "acro-editor")
+        #expect(text.contains("Exec=\"/opt/Acro 1.27/Editor\" --launcher\n"))
+        #expect(text.contains("Actions=new-window;"))
+        #expect(text.contains("[Desktop Action new-window]\nName=New Window\n"))
+        #expect(EditorDesktopEntry.quoted("/opt/acro/Editor") == "/opt/acro/Editor")
+        #expect(EditorDesktopEntry.quoted("/a b/$x%") == #""/a b/\$x%%""#)
+    }
+
+    @Test func installWritesOnceAndAgainWhenTheEditorMoves() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("desktop-\(UUID().uuidString)")
+        var icons = 0
+        let icon = { icons += 1; return Data([1, 2, 3]) }
+        #expect(try EditorDesktopEntry.install(executable: "/opt/a/Editor", dataHome: home, icon: icon))
+        #expect(try !EditorDesktopEntry.install(executable: "/opt/a/Editor", dataHome: home, icon: icon))
+        #expect(try EditorDesktopEntry.install(executable: "/opt/b/Editor", dataHome: home, icon: icon))
+        #expect(icons == 2)
+        let entry = try String(contentsOf: home.appendingPathComponent("applications/acro-editor.desktop"), encoding: .utf8)
+        #expect(entry.contains("Exec=/opt/b/Editor --launcher"))
+        #expect(FileManager.default.fileExists(atPath: home.appendingPathComponent("icons/hicolor/256x256/apps/acro-editor.png").path))
+    }
+}

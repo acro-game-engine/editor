@@ -4,6 +4,10 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- **Start a new window from the app icon**:
+  - **macOS:** right-click or hold Acro's Dock icon ▸ New Window; it's also in the Acro menu, with ⇧⌘N.
+  - **Linux:** the editor adds itself to the desktop's app launcher (`~/.local/share/applications/acro-editor.desktop`, with its icon) on a windowed start, and keeps it pointing at the editor that last started. Right-click its icon ▸ New Window. `ACRO_NO_DESKTOP_ENTRY=1` turns this off.
+  - **Windows:** starting Acro again from the Start menu or taskbar already opens another window.
 - **New Window** (View menu, ⇧⌘N / Ctrl+Shift+N, MCP `window.new`): opens another editor window on the launcher, or on a project with `project`. Each window is its own editor process, with its own project, undo, Play and MCP server (the next free port). A project open in one window can't be opened in another: `project.open` and `window.new` say which window has it.
 
 - MCP clients connect quickly: `tools/list` is 1.6 MB instead of 12.9 MB, and the `--project` relay passes it on in under a second instead of up to 90 s (engine 1.27.2).

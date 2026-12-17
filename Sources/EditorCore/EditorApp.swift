@@ -260,8 +260,16 @@ public final class EditorApp: Game, EditorHost {
     public func setup(engine: Engine) throws {
         self.engine = engine
         engineMessages.install()
-        // The macOS app menu: Settings… (Cmd+,) above Quit, as Mac apps have it.
-        engine.setAppMenuItems([AppMenuItem(title: "Settings…", keyEquivalent: ",") { [weak self] in self?.showSettings() }])
+        // The macOS app menu: New Window (Shift+Cmd+N, also in the Dock icon's menu) and
+        // Settings… (Cmd+,) above Quit, as Mac apps have them.
+        engine.setAppMenuItems([
+            AppMenuItem(title: WindowNewCommand.title, keyEquivalent: "n", modifiers: [.command, .shift], inDockMenu: true) { [weak self] in
+                self?.session.run(WindowNewCommand.self, .init())
+            },
+            AppMenuItem(title: "Settings…", keyEquivalent: ",") { [weak self] in self?.showSettings() },
+        ])
+        // Linux: the app launcher's entry (with New Window when right-clicked).
+        EditorDesktopEntry.installIfNeeded(log: session.log)
         session.audioProvider = { [unowned engine] in engine.audio }
         sceneRenderer = try SceneRenderer(device: engine.device, quality: engine.quality)
         // Probes bake on request (lighting.bake); cached bakes load from the project's Library.
