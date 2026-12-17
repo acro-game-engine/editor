@@ -16,6 +16,14 @@ import Foundation
 ///   and debug info).
 /// - **Renderer** (Web only): what the page starts with: Auto (WebGPU, else WebGL 2), WebGPU or
 ///   WebGL 2 (`WebRenderer`). Players can still switch.
+/// - **Web** (the engine's docs/Web.md "Exporting"), rows shown only for Web:
+///   - **Texture packs**: BC and ASTC (each player downloads the one its GPU samples), BC only or
+///     ASTC only (`build.web.textureFamilies`).
+///   - **Run after export**: serve the folder from the editor and open it, **Open in**: this
+///     computer's browser, an Android device (listed like the Android rows; opened through adb
+///     reverse, so WebGPU works) or other devices on the network (the addresses go to the console;
+///     those pages use WebGL 2): `build.web.open` / `device`.
+///   They and the renderer are saved to Project.json (`build.web`) when the export starts.
 /// - **Build in Docker**: Linux only (GameExporterDocker.swift); turned on when Linux is picked
 ///   on another platform.
 /// - **iOS** (a Mac with Xcode; GameExporterIOS.swift, the engine's docs/iOS.md "Exporting"): an
@@ -68,11 +76,14 @@ public final class ExportDialog: Widget {
         public var signs: Bool
         /// Android: APK, AAB or both.
         public var androidFormat: AndroidPackageFormat
+        /// Web: serve the export and open it after exporting (Run after export).
+        public var runWeb: Bool
 
         public init(platform: CookPlatform = .current, architecture: BuildArchitecture = .current,
                     configuration: BuildConfiguration = .release, useDocker: Bool = false, output: String? = nil,
                     webRenderer: WebRenderer = .auto, iosTarget: IOSExportTarget = .simulator, runAfterExport: Bool = false,
-                    signs: Bool = true, androidFormat: AndroidPackageFormat = .apk) {
+                    signs: Bool = true, androidFormat: AndroidPackageFormat = .apk, runWeb: Bool = false) {
+            self.runWeb = runWeb
             self.androidFormat = androidFormat
             self.iosTarget = iosTarget
             self.runAfterExport = runAfterExport
@@ -90,7 +101,8 @@ public final class ExportDialog: Widget {
             let ios = platform == .ios, android = platform == .android
             return .init(output: output, platform: platform, configuration: configuration, architecture: architecture,
                          docker: useDocker ? true : nil, renderer: platform == .web && webRenderer != .auto ? webRenderer : nil,
-                         iosTarget: ios ? iosTarget : nil, run: platform.isMobile && runAfterExport ? true : nil,
+                         iosTarget: ios ? iosTarget : nil,
+                         run: (platform.isMobile && runAfterExport) || (platform == .web && runWeb) ? true : nil,
                          sign: ios && iosTarget == .device && !signs ? false : nil, format: android ? androidFormat : nil)
         }
     }
@@ -123,6 +135,20 @@ public final class ExportDialog: Widget {
     private let androidDeviceMenu = Dropdown(options: [ExportDialog.androidAutomatic], name: "exportAndroidDevice")
     private let keystoreField = TextField(placeholder: "None: the debug keystore", name: "exportAndroidKeystore")
     private let keyAliasField = TextField(placeholder: "The keystore's first key", name: "exportAndroidKeyAlias")
+    // Web (rows hidden for other platforms).
+    private let webTexturesMenu = Dropdown(options: ExportDialog.webTextureChoices.map(\.title), name: "exportWebTextures")
+    private let webRunBox = Checkbox("Run after export (serve it and open it)", name: "exportWebRun")
+    private let webOpenMenu = Dropdown(options: [WebOpenTarget.browser.title], name: "exportWebOpen")
+    private var webRows: [Widget] = []
+    /// The Texture packs menu's items: nil ships every family.
+    static let webTextureChoices: [(families: [TextureFamily]?, title: String)] = [
+        (nil, "BC and ASTC (each player downloads the one its GPU samples)"),
+        ([.bc], "BC only (desktop GPUs)"),
+        ([.astc], "ASTC only (phones, Apple silicon)"),
+    ]
+    static let webAndroidAutomatic = "Android: the connected device (USB)"
+    /// `build.web` as the rows edit it; saved to Project.json on Export.
+    public private(set) var webSettings = WebBuildSettings()
     /// Rows iOS and Android share (bundle ID, version, orientation, run after export).
     private var mobileRows: [Widget] = []
     private var iosRows: [Widget] = []
@@ -173,6 +199,17 @@ public final class ExportDialog: Widget {
         row("Renderer", rendererMenu,
             tooltip: "Web: what the page starts with. Auto uses WebGPU where the browser has it, else WebGL 2 (particles simulate "
                 + "on the CPU there). Players can switch with ?renderer= or the game's settings")
+        webRows.append(row("Texture packs", webTexturesMenu,
+                           tooltip: "The texture packs the export ships (build.web.textureFamilies). Both: the page downloads the one "
+                           + "the browser's GPU samples (BC on most desktops, ASTC on phones and Apple silicon); one family makes the "
+                           + "export smaller, and GPUs without it decode its textures when they load"))
+        webRows.append(row("", webRunBox, tooltip: "After exporting, serve the folder from the editor (http://localhost:\(WebExportServer.defaultPort), "
+                           + "else the next free port; build.web.port) and open it. The server runs until the next run, Stop Web "
+                           + "Server or quitting the editor"))
+        webRows.append(row("Open in", webOpenMenu, tooltip: "Where Run after export opens the game (build.web.open): this computer's "
+                           + "browser; Chrome on an Android device connected over USB with USB debugging on (adb reverse makes it "
+                           + "localhost there, so WebGPU works); or other devices on the same network, whose addresses go to the "
+                           + "console (plain HTTP from another address isn't a secure context, so they use WebGL 2)"))
         row("", dockerBox, tooltip: "Build a Linux game in a Docker container with the Linux Swift toolchain: from any machine, "
             + "for either architecture (the other one emulated, slower). Needs Docker installed and running")
         iosRows.append(row("Run on", iosTargetMenu, tooltip: "Simulator: the iOS Simulator on this Mac, signed ad hoc. Device: iPhones "
@@ -224,7 +261,8 @@ public final class ExportDialog: Widget {
         let build = GameBuildCommand.id.rawValue
         for widget in [platformMenu, architectureMenu, configurationMenu, rendererMenu, dockerBox, outputField, chooseButton, exportButton,
                        iosTargetMenu, simulatorMenu, runBox, signBox, bundleIDField, versionField, buildNumberField, orientationMenu,
-                       teamField, identityMenu, profileField, androidFormatMenu, androidDeviceMenu, keystoreField, keyAliasField] as [Widget] {
+                       teamField, identityMenu, profileField, androidFormatMenu, androidDeviceMenu, keystoreField, keyAliasField,
+                       webTexturesMenu, webRunBox, webOpenMenu] as [Widget] {
             widget.command = build
         }
         mobile = session.project?.settings.build?.mobile ?? MobileAppSettings()
@@ -233,6 +271,21 @@ public final class ExportDialog: Widget {
         keystoreField.text = androidSettings.keystore ?? ""
         keyAliasField.text = androidSettings.keyAlias ?? ""
         if initial == nil, session.gameExport.lastChoice == nil, let format = androidSettings.format { choice.androidFormat = format }
+        webSettings = session.project?.settings.build?.web ?? WebBuildSettings()
+        if initial == nil, session.gameExport.lastChoice == nil, let renderer = webSettings.renderer { choice.webRenderer = renderer }
+        webTexturesMenu.onChange = { [unowned self] index in
+            guard Self.webTextureChoices.indices.contains(index) else { return }
+            webSettings.textureFamilies = Self.webTextureChoices[index].families
+            refresh()
+        }
+        webRunBox.onChange = { [unowned self] on in
+            choice.runWeb = on
+            refresh()
+        }
+        webOpenMenu.onChange = { [unowned self] index in
+            (webSettings.open, webSettings.device) = webOpenTarget(at: index)
+            refresh()
+        }
         androidFormatMenu.onChange = { [unowned self] index in
             guard AndroidPackageFormat.allCases.indices.contains(index) else { return }
             choice.androidFormat = AndroidPackageFormat.allCases[index]
@@ -432,6 +485,7 @@ public final class ExportDialog: Widget {
         session.gameExport.lastChoice = choice
         if choice.platform == .ios { saveIOSSettings() }
         if choice.platform == .android { saveAndroidSettings() }
+        if choice.platform == .web { saveWebSettings() }
         var arguments = choice.arguments
         arguments.output = outputFolder?.path ?? choice.output
         do {
@@ -464,6 +518,52 @@ public final class ExportDialog: Widget {
         build.mobile = newMobile
         build.android = newAndroid
         session.run(SettingsSetProjectCommand.self, .init(build: build))
+    }
+
+    /// Writes the Web rows and the renderer to Project.json (`build.web`) when they changed.
+    public func saveWebSettings() {
+        guard let project = session.project else { return }
+        var build = project.settings.build ?? GameBuildSettings()
+        var web = webSettings
+        web.renderer = choice.webRenderer == .auto ? nil : choice.webRenderer
+        if web.open == .browser { web.open = nil }
+        let newWeb = web == WebBuildSettings() ? nil : web
+        guard build.web != newWeb else { return }
+        build.web = newWeb
+        session.run(SettingsSetProjectCommand.self, .init(build: build))
+    }
+
+    /// The Open in menu's items after "this computer's browser" and the automatic Android one: the
+    /// connected devices (emulators included), then the network.
+    private var webOpenDevices: [AndroidDevice] { androidDevices ?? [] }
+
+    /// What the Open in menu's item `index` picks: browser (0), Android automatic (1), a device, the network (last).
+    private func webOpenTarget(at index: Int) -> (WebOpenTarget?, String?) {
+        let devices = webOpenDevices
+        if index == 1 { return (.android, nil) }
+        if index >= 2, devices.indices.contains(index - 2) { return (.android, devices[index - 2].serial) }
+        if index == devices.count + 2 { return (.network, nil) }
+        return (nil, nil)
+    }
+
+    /// The Open in menu's index of the saved target.
+    private var webOpenIndex: Int {
+        let devices = webOpenDevices
+        switch webSettings.open ?? .browser {
+        case .browser: return 0
+        case .network: return devices.count + 2
+        case .android:
+            if let serial = webSettings.device, let index = devices.firstIndex(where: { $0.serial == serial }) { return index + 2 }
+            return 1
+        }
+    }
+
+    /// The Open in menu's items (the Android devices listed once, when Web is first picked).
+    private func loadWebChoices() {
+        if androidDevices == nil { loadAndroidChoices() }
+        let options = [WebOpenTarget.browser.title, Self.webAndroidAutomatic] + webOpenDevices.map { "Android: \($0.title)" }
+            + [WebOpenTarget.network.title]
+        if webOpenMenu.options != options { webOpenMenu.options = options }
     }
 
     /// The device serial or emulator the Android Run on menu's item `index` picks (0: automatic).
@@ -544,6 +644,15 @@ public final class ExportDialog: Widget {
         let ios = choice.platform == .ios, android = choice.platform == .android, isMobile = choice.platform.isMobile
         if ios { loadIOSChoices() }
         if android { loadAndroidChoices() }
+        let web = choice.platform == .web
+        if web { loadWebChoices() }
+        for row in webRows where row.isHidden == web { row.isHidden = !web }
+        if web {
+            sync(webTexturesMenu, Self.webTextureChoices.firstIndex { $0.families == webSettings.textureFamilies } ?? 0)
+            if webRunBox.isOn != choice.runWeb { webRunBox.isOn = choice.runWeb }
+            sync(webOpenMenu, webOpenIndex)
+            webOpenMenu.isEnabled = choice.runWeb
+        }
         for row in mobileRows where row.isHidden == isMobile { row.isHidden = !isMobile }
         for row in iosRows where row.isHidden == ios { row.isHidden = !ios }
         for row in androidRows where row.isHidden == android { row.isHidden = !android }
@@ -602,11 +711,27 @@ public final class ExportDialog: Widget {
                 : choice.platform == .android
                 ? "The first \(choice.configuration.rawValue) build compiles the engine for Android: minutes."
                 : "The first \(choice.configuration.rawValue) build for an architecture compiles the engine: minutes."
-            text = "Builds \(what) into \(displayPath(folder))/ (the previous one there is replaced). \(first)"
+            text = "Builds \(what) into \(displayPath(folder))/ (the previous one there is replaced). \(first)" + webRunNote
         } else {
             text = ""
         }
         if note.text != text { note.text = text }
+    }
+
+    /// What Run after export does with a Web export, for the note ("" when it's off).
+    private var webRunNote: String {
+        guard choice.platform == .web, choice.runWeb else { return "" }
+        let port = webSettings.port ?? WebExportServer.defaultPort
+        switch webSettings.open ?? .browser {
+        case .browser:
+            return " Then serves it at http://localhost:\(port) and opens it in this computer's browser."
+        case .android:
+            let device = webSettings.device.map { serial in webOpenDevices.first { $0.serial == serial }?.title ?? serial } ?? "the connected Android device"
+            return " Then serves it at http://localhost:\(port) and opens it on \(device) (adb reverse: WebGPU works there)."
+        case .network:
+            return " Then serves it on the local network (port \(port)); the addresses go to the console. Other devices use WebGL 2 "
+                + "(WebGPU needs localhost or HTTPS)."
+        }
     }
 
     private func sync(_ menu: Dropdown, _ index: Int?) {
