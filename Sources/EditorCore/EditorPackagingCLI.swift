@@ -49,7 +49,7 @@ public enum EditorPackagingCLI {
         runnable app to <out> (default <project>/Build/<platform>-<arch>, plus -debug for --config debug). --docker builds a
         Linux game in a Docker container (implies --platform linux; either --arch, from any machine). --platform web
         builds a static web folder (<out>/<name>/, default out <project>/Build/web) with the Swift SDK for WebAssembly
-        (see docs/wasm-spike.md); serve it with any web server and open it in a browser. --renderer picks the renderer the
+        (see docs/WebInternals.md); serve it with any web server and open it in a browser. --renderer picks the renderer the
         page starts with: auto (default: WebGPU, else WebGL 2), webgpu or webgl2. A web build ships a pack per texture
         family by default (--gpu all: game.bc.pack and game.astc.pack; the page downloads the one the browser's GPU
         samples); --gpu bc or astc ships that family's alone (game.pack). Other platforms ship one family. Project.json's
