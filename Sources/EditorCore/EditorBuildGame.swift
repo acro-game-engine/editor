@@ -9,7 +9,8 @@ import Foundation
 // as they come (drained each frame by `poll`), and the command finishes with the output path.
 
 public enum EditorBuildCommands {
-    public static let all: [any EditorCommand.Type] = [GameBuildCommand.self, GameBuildServerCommand.self]
+    public static let all: [any EditorCommand.Type] = [GameBuildCommand.self, GameBuildServerCommand.self, GamePlayInBrowserCommand.self,
+                                                       GameStopWebServerCommand.self]
 }
 
 /// `game.build`'s result.
@@ -42,8 +43,12 @@ public struct GameBuildResult: Codable, Equatable, Sendable {
     /// Android: the App Bundle, when one was written.
     public var aabPath: String?
     /// `run: true`: where the app was launched ("iPhone 17 (iOS 27.0)", a device's name,
-    /// "acro_phone (emulator-5554)"); its output goes to the console.
+    /// "acro_phone (emulator-5554)"); its output goes to the console. Web: "this computer's
+    /// browser", the Android device's title or "the local network".
     public var runningOn: String?
+    /// Web `run: true`: the served game's addresses, http://localhost:<port>/ first, then the
+    /// local network's when it listens there.
+    public var urls: [String]?
 }
 
 /// One architecture of a `game.buildServer` export.
@@ -150,13 +155,14 @@ public enum GameBuildCommand: EditorDeferredCommand {
         /// iOS and Android: after exporting, install and launch the app (iOS Simulator: boots
         /// `simulator`; iOS device: the connected `device`; Android: `device`, else the running
         /// emulator of `avd`, else the only connected device, else boots `avd`) with its output in the console.
+        /// Web: serve the folder from the editor and open it (`open`, `port`, `lan`).
         public var run: Bool?
         /// iOS: the Simulator device to run in (name or UDID). Default: build.ios.simulator, else
         /// an iPhone of the newest runtime.
         public var simulator: String?
         /// iOS: the connected device to run on (name, UDID or devicectl identifier). Default:
         /// build.ios.device, else the only connected one. Android: an `adb devices` serial; default
-        /// build.android.device.
+        /// build.android.device. Web with `open: android`: the device's adb serial; default build.web.device.
         public var device: String?
         /// iOS devices: false leaves the app unsigned (to sign elsewhere). Default true.
         public var sign: Bool?
@@ -166,13 +172,24 @@ public enum GameBuildCommand: EditorDeferredCommand {
         /// Android: the emulator (AVD) `run` starts when no device is connected. Default:
         /// build.android.avd, else the first installed.
         public var avd: String?
+        /// Web `run`: where to open the served game: `browser` (this computer's), `android` (a USB-connected
+        /// device, `device` or the only one) or `network` (print the local network's addresses). Default:
+        /// build.web.open, else browser.
+        public var open: WebOpenTarget?
+        /// Web `run`: the local server's port (taken: the next free one). Default: build.web.port, else 8080.
+        public var port: Int?
+        /// Web `run`: also listen on the local network. Default: build.web.lan; `open: network` implies it.
+        public var lan: Bool?
 
         public init(scenes: [String]? = nil, output: String? = nil, platform: CookPlatform? = nil,
                     configuration: BuildConfiguration? = nil, architecture: BuildArchitecture? = nil, docker: Bool? = nil,
                     textureFamily: TextureFamily? = nil, textures: TextureCookMode? = nil, cookOnly: Bool? = nil,
                     renderer: WebRenderer? = nil, steam: Bool? = nil, iosTarget: IOSExportTarget? = nil, run: Bool? = nil,
                     simulator: String? = nil, device: String? = nil, sign: Bool? = nil, format: AndroidPackageFormat? = nil,
-                    avd: String? = nil) {
+                    avd: String? = nil, open: WebOpenTarget? = nil, port: Int? = nil, lan: Bool? = nil) {
+            self.open = open
+            self.port = port
+            self.lan = lan
             self.format = format
             self.avd = avd
             self.iosTarget = iosTarget
@@ -230,7 +247,14 @@ public enum GameBuildCommand: EditorDeferredCommand {
         <Name>.aab for Google Play (needs bundletool). build.android sets minSdk, targetSdk, versionCode, format, device \
         and avd. `run: true` then installs it with adb and launches it on `device` (an adb serial), else the only connected \
         device, else an emulator (`avd`, started with a window if none runs); its log lines (logcat for its process) go to \
-        the console.
+        the console. \
+        `platform: web` takes its defaults from Project.json's build.web (renderer, textureFamilies, open, device, port, lan; \
+        arguments win) and writes build.mobile.orientation into player.json. `run: true` then serves the folder from this \
+        editor (http://localhost:8080, else the next free port; `port`) and opens it: `open` browser (this computer's default \
+        browser, the default), android (Chrome on the USB-connected `device`, through adb reverse, so localhost is a secure \
+        context and WebGPU works) or network (opens nothing; listens on the local network, as `lan: true` does, and returns \
+        its addresses: pages opened from other devices over plain HTTP use WebGL 2). The result's `urls` lists the addresses. \
+        One server at a time: the next run replaces it; game.stopWebServer stops it.
         """
     public static func isAvailable(in session: EditorSession) -> Bool {
         unavailableReason(in: session) == nil
@@ -243,6 +267,77 @@ public enum GameBuildCommand: EditorDeferredCommand {
     }
     public static func start(_ arguments: Arguments, in session: EditorSession) throws -> CommandFuture<GameBuildResult> {
         try session.gameExport.start(arguments)
+    }
+}
+
+/// Play in Browser: a debug Web export of the open project, served and opened as Project.json's
+/// build.web says (`game.build {platform: web, configuration: debug, run: true}`).
+public enum GamePlayInBrowserCommand: EditorDeferredCommand {
+    public struct Arguments: Codable, Equatable, Sendable {
+        /// `debug` (the default: builds faster) or `release`.
+        public var configuration: BuildConfiguration?
+        /// Where to open it: `browser`, `android` or `network`. Default: build.web.open, else browser.
+        public var open: WebOpenTarget?
+        /// `open: android`: the device's adb serial. Default: build.web.device, else the only connected one.
+        public var device: String?
+
+        public init(configuration: BuildConfiguration? = nil, open: WebOpenTarget? = nil, device: String? = nil) {
+            self.configuration = configuration
+            self.open = open
+            self.device = device
+        }
+    }
+
+    public typealias Result = GameBuildResult
+
+    public static let id: CommandID = "game.playInBrowser"
+    public static let title = "Play in Browser"
+    public static let doc = """
+        Builds a debug Web export of the open project (as game.build with platform web, configuration debug and run: true; \
+        the first debug web build compiles the engine for WebAssembly, many minutes) and plays it: the editor serves the \
+        folder (http://localhost:8080, else the next free port) and opens it where Project.json's build.web.open says, or \
+        `open`: browser (this computer's), android (the USB-connected `device`, through adb reverse; WebGPU works) or network \
+        (listens on the local network and returns its addresses; those pages use WebGL 2). build.web's renderer, texture \
+        families, port and lan apply. Returns game.build's result with `urls`. The previous server is replaced; \
+        game.stopWebServer stops it.
+        """
+    public static func isAvailable(in session: EditorSession) -> Bool {
+        unavailableReason(in: session) == nil
+    }
+    public static func unavailableReason(in session: EditorSession) -> String? {
+        GameBuildCommand.unavailableReason(in: session)
+            ?? EditorGameExport.unbuildableReason(platform: .web, architecture: .current)
+    }
+    public static func start(_ arguments: Arguments, in session: EditorSession) throws -> CommandFuture<GameBuildResult> {
+        try session.gameExport.start(GameBuildCommand.Arguments(platform: .web, configuration: arguments.configuration ?? .debug,
+                                                                run: true, device: arguments.device, open: arguments.open))
+    }
+}
+
+/// Stops the editor's web server (Run after export, Play in Browser).
+public enum GameStopWebServerCommand: EditorCommand {
+    public struct Arguments: Codable, Equatable, Sendable {
+        public init() {}
+    }
+
+    public struct Result: Codable, Equatable, Sendable {
+        /// Whether a server was running (and is now stopped).
+        public var stopped: Bool
+        /// What it served at.
+        public var url: String?
+    }
+
+    public static let id: CommandID = "game.stopWebServer"
+    public static let title = "Stop Web Server"
+    public static let doc = """
+        Stops the web server the editor started for a Web export (game.build with platform web and run: true, \
+        game.playInBrowser), freeing its port; an Android device's adb reverse forwarding is removed. Pages already \
+        open keep running until reloaded. Returns whether one was running and its URL.
+        """
+    public static func unavailableReason(in session: EditorSession) -> String? { nil }
+    public static func run(_ arguments: Arguments, in session: EditorSession) throws -> Result {
+        let stopped = session.gameExport.stopWebServer()
+        return Result(stopped: stopped != nil, url: stopped?.server.localURL)
     }
 }
 
@@ -321,17 +416,25 @@ public final class EditorGameExport {
                 if let avd = arguments.avd { options.android?.settings.avd = avd }
                 // Running needs an APK.
                 if arguments.run == true, options.android?.format == .aab { options.android?.format = .both }
-            } else if arguments.run == true {
-                throw CommandError.failed("\(GameBuildCommand.title): `run` is for iOS and Android builds (platform: ios or android)")
+            } else if arguments.run == true, platform != .web {
+                throw CommandError.failed("\(GameBuildCommand.title): `run` is for web, iOS and Android builds (platform: web, ios or android)")
+            }
+            if platform != .web, arguments.open != nil || arguments.port != nil || arguments.lan != nil {
+                throw CommandError.failed("\(GameBuildCommand.title): `open`, `port` and `lan` are for web builds (platform: web)")
+            }
+            if let port = arguments.port, !(0...65535).contains(port) {
+                throw CommandError.failed("\(GameBuildCommand.title): `port` must be 0 to 65535")
             }
             let runAndroid = platform == .android && arguments.run == true ? options.android : nil
+            let runWeb = platform == .web && arguments.run == true ? Self.webRunOptions(build.web, arguments) : nil
             let runIOS = platform == .ios && arguments.run == true ? options.ios : nil
             if runIOS?.target == .device, arguments.sign == false {
                 throw CommandError.failed("\(GameBuildCommand.title): an unsigned app can't run on a device (drop sign: false)")
             }
             options.useDocker = docker
             if platform == .web {
-                options.webRenderer = arguments.renderer
+                // build.web's are the defaults (GameExporter.options); these win.
+                if let renderer = arguments.renderer { options.webRenderer = renderer }
                 if let family = arguments.textureFamily { options.webTextureFamilies = [family] }
             }
             guard session.checkFileAccess(options.output, GameBuildCommand.title) else {
@@ -352,6 +455,7 @@ public final class EditorGameExport {
             session.log.info("Build: exporting \(options.name) (\(options.gameTarget), \(platform.rawValue) \(architecture.rawValue) "
                              + "\(configuration.rawValue)\(docker ? ", in Docker" : "")) to \(options.output.path)")
             let appOutput = self.appOutput
+            let webServer = self.webServer
             run(job, future: future) { [steamPlan] progress in
                 let report = try exporter.run(progress: progress)
                 var result = GameBuildResult(outputPath: report.outputPath, packPath: report.packPath, cook: report.cook,
@@ -365,6 +469,11 @@ public final class EditorGameExport {
                 if let runAndroid, let apk = report.apkPath, let package = report.bundleIdentifier {
                     result.runningOn = try Self.launchAndroid(apk: URL(fileURLWithPath: apk), package: package, options: runAndroid,
                                                               output: appOutput, progress: progress)
+                }
+                if let runWeb {
+                    let running = try webServer.start(site: URL(fileURLWithPath: report.outputPath), options: runWeb, progress: progress)
+                    result.runningOn = running.place
+                    result.urls = running.urls
                 }
                 if let runIOS, let bundleID = report.bundleIdentifier {
                     result.runningOn = try Self.launchIOS(app: URL(fileURLWithPath: report.outputPath), bundleID: bundleID, options: runIOS,
@@ -448,6 +557,8 @@ public final class EditorGameExport {
 
     /// The running iOS app's output, drained into the console by `poll`.
     let appOutput = IOSAppOutput()
+    /// The served web export, replaced by the next web run.
+    let webServer = EditorWebServer()
 
     /// Installs and launches an exported iOS app (in the Simulator, which it boots and shows, or on
     /// a connected device), following its output into `output`. Returns where it runs. Blocks
@@ -503,6 +614,29 @@ public final class EditorGameExport {
         return device.title
     }
 
+    /// How a web `run` serves and opens the export: build.web, with the arguments winning.
+    nonisolated static func webRunOptions(_ settings: WebBuildSettings?, _ arguments: GameBuildCommand.Arguments) -> WebRunOptions {
+        var options = WebRunOptions(settings: settings)
+        if let open = arguments.open { options.open = open }
+        if let device = arguments.device { options.device = device }
+        if let port = arguments.port { options.port = port }
+        if let lan = arguments.lan { options.lan = lan }
+        return options
+    }
+
+    /// The served web export (Run after export, Play in Browser), if one is running: one at a
+    /// time, for as long as the editor runs.
+    public var webRun: WebRunSession? { webServer.current }
+
+    /// Stops the web server, if one runs; returns what it served.
+    @discardableResult
+    public func stopWebServer() -> WebRunSession? {
+        guard let stopped = webServer.stop() else { return nil }
+        session.log.info("Web: stopped serving \(stopped.server.localURL)")
+        onChange?()
+        return stopped
+    }
+
     /// Why this machine can't build a game for `platform` / `architecture` (in Docker with `docker`), or nil when it can.
     public static func unbuildableReason(platform: CookPlatform, architecture: BuildArchitecture, docker: Bool = false) -> String? {
         GameExporter.unbuildableReason(platform: platform, architecture: architecture, useDocker: docker)
@@ -533,6 +667,10 @@ public final class EditorGameExport {
         case .success(let result):
             lastResult = result
             session.log.info("Build: done: \(result.outputPath)")
+            if let urls = result.urls, let first = urls.first {
+                session.log.info("Web: playing at \(first)\(urls.count > 1 ? " (network: \(urls.dropFirst().joined(separator: ", ")))" : "") "
+                                 + "on \(result.runningOn ?? "this computer"); Stop Web Server (game.stopWebServer) stops it")
+            }
             job.future?.resolve(result)
         case .failure(let error):
             let message = "\(error)"
@@ -582,6 +720,34 @@ final class IOSAppOutput: @unchecked Sendable {
             defer { lines.removeAll() }
             return lines
         }
+    }
+}
+
+/// The editor's one web server (`WebRunSession`): started on the export's background thread,
+/// read and stopped from the main actor.
+final class EditorWebServer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var running: WebRunSession?
+
+    /// The running session, if its server still runs.
+    var current: WebRunSession? { lock.withLock { running?.isRunning == true ? running : nil } }
+
+    /// Stops the previous server (freeing its port), then serves `site` as `options` say.
+    func start(site: URL, options: WebRunOptions, progress: (String) -> Void) throws -> WebRunSession {
+        if let previous = lock.withLock({ () -> WebRunSession? in defer { running = nil }; return running }), previous.isRunning {
+            progress("Stopping the previous web server (\(previous.server.localURL))")
+            previous.stop()
+        }
+        let session = try WebRun.start(site: site, options: options, progress: progress)
+        lock.withLock { running = session }
+        return session
+    }
+
+    /// Stops the server; returns it, or nil when none ran.
+    func stop() -> WebRunSession? {
+        guard let session = lock.withLock({ () -> WebRunSession? in defer { running = nil }; return running }), session.isRunning else { return nil }
+        session.stop()
+        return session
     }
 }
 
