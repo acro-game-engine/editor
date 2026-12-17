@@ -4,6 +4,28 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.27.0] - 2026-12-16
+
+Web runs from the editor like iOS and Android (engine 1.27.0: touch input and phone defaults in phone browsers, the local web server; see the engine's changelog and docs/Web.md).
+
+### Added
+- Settings ▸ Editor ▸ Startup has manual update controls. **Check Now** looks for a newer Acro release whenever you want, even with the daily check off or in an editor built from source. **Install** downloads one this editor can install, and **Restart Now** finishes an update that has already downloaded. The status line under them says what was found.
+- Web runs from the editor, like iOS and Android (engine docs/Web.md "Exporting" and "Running from the
+  editor"). The Export Game dialog's Web rows add **Texture packs** (BC and ASTC, BC only, ASTC only),
+  **Run after export** and **Open in**: this computer's browser, an Android device (listed like the
+  Android rows) or other devices on the network. With the renderer they are saved to Project.json's
+  `build.web` on Export.
+- `game.build {platform: web, run: true}` exports, serves the folder from the editor and opens it,
+  with `open` (browser, android, network), `device`, `port` and `lan` (defaults from `build.web`);
+  the result has `urls`. `game.build` takes the renderer and texture families from `build.web` when
+  not given.
+- **Play in Browser**: the toolbar's globe button opens a menu with Play in Browser (a debug web
+  export run with the saved `build.web` settings; `game.playInBrowser`), and while a server runs,
+  Open (its URL) and Stop Web Server (`game.stopWebServer`). One server runs at a time; the next run
+  replaces it. The Console shows its address.
+- `Editor --build-game <project> --platform web --run [--open browser|android|network] [--device <serial>]
+  [--port <n>] [--lan] [--seconds <n>]` serves the export until Ctrl-C and prints the URLs.
+
 ## [1.26.2] - 2026-12-16
 
 Exports and runs games on iOS and Android (engine 1.26.0 to 1.26.2: the iOS and Android runtimes, touch

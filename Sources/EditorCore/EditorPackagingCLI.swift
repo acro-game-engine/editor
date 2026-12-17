@@ -14,6 +14,8 @@ import Foundation
 //                        [--screenshot <png>] [--shutdown]]]
 //                       [--platform android [--format apk|aab|both] [--bundle-id <id>] [--keystore <file>] [--key-alias <alias>]
 //                        [--run [--device <serial> | --avd <name>] [--log <spec>] [--seconds <n>] [--screenshot <png>] [--shutdown]]]
+//                       [--platform web [--renderer …] [--run [--open browser|android|network] [--device <serial>] [--port <n>]
+//                        [--lan] [--seconds <n>]]]
 //   Editor --build-server <project> [--arch x86_64|arm64|all] [--platform linux|macos] [--config release|debug]
 //                         [--scenes …] [--game <target>] [--out <dir>] [--image]
 
@@ -25,6 +27,9 @@ public enum EditorPackagingCLI {
         Editor --build-game <project> [--scenes ...] [--config release|debug] [--arch x86_64|arm64] [--docker]
                             [--platform linux|web] [--renderer auto|webgpu|webgl2] [--gpu bc|astc|all] [--textures ...]
                             [--game <target>] [--out <dir>]
+        Editor --build-game <project> --platform web [--renderer auto|webgpu|webgl2] [--gpu bc|astc|all] [--config release|debug]
+                            [--run [--open browser|android|network] [--device <adb serial>] [--port <n>] [--lan]
+                            [--seconds <n>]] [--scenes ...] [--game <target>] [--out <dir>]
         Editor --build-game <project> --platform ios [--target simulator|device] [--config release|debug]
                             [--bundle-id <id>] [--team <id>] [--identity <name or SHA-1>] [--profile <file.mobileprovision>]
                             [--no-sign] [--run [--simulator <name or UDID>] [--device <name>] [--seconds <n>]
@@ -44,10 +49,16 @@ public enum EditorPackagingCLI {
         runnable app to <out> (default <project>/Build/<platform>-<arch>, plus -debug for --config debug). --docker builds a
         Linux game in a Docker container (implies --platform linux; either --arch, from any machine). --platform web
         builds a static web folder (<out>/<name>/, default out <project>/Build/web) with the Swift SDK for WebAssembly
-        (see docs/wasm-spike.md); serve it with any web server and open it in a browser. --renderer picks the renderer the
+        (see docs/WebInternals.md); serve it with any web server and open it in a browser. --renderer picks the renderer the
         page starts with: auto (default: WebGPU, else WebGL 2), webgpu or webgl2. A web build ships a pack per texture
         family by default (--gpu all: game.bc.pack and game.astc.pack; the page downloads the one the browser's GPU
-        samples); --gpu bc or astc ships that family's alone (game.pack). Other platforms ship one family.
+        samples); --gpu bc or astc ships that family's alone (game.pack). Other platforms ship one family. Project.json's
+        build.web sets the defaults (renderer, textureFamilies, open, device, port, lan); the flags win. --run then serves
+        the folder (http://localhost:8080, else the next free port; --port) until Ctrl-C (or --seconds) and opens it:
+        --open browser (this computer's default browser, the default), android (the USB-connected --device, else the
+        only one: adb reverse makes the port its localhost, so WebGPU works) or network (opens nothing: listens on the
+        local network and prints its addresses; pages opened that way use WebGL 2, since WebGPU needs localhost or
+        HTTPS). --lan also listens on the local network with the other targets.
         --platform ios (a Mac with Xcode) builds <out>/<name>.app for iPhone and iPad (default out
         <project>/Build/ios-simulator or ios-device; ASTC textures): --target simulator (the default, signed ad hoc) or
         device (signed with the keychain's Apple Development identity, or --identity, and the provisioning profile for
@@ -111,6 +122,7 @@ public enum EditorPackagingCLI {
             var shutdown = false
             var format: AndroidPackageFormat?
             var avd: String?, keystore: String?, keyAlias: String?, logSpec: String?
+            var open: WebOpenTarget?, port: Int?, lan: Bool?
             func value(_ flag: String) throws -> String {
                 guard let next = rest.popFirst() else { throw CLIError("\(flag) needs a value") }
                 return next
@@ -161,6 +173,12 @@ public enum EditorPackagingCLI {
                 case "--keystore": keystore = try value(flag)
                 case "--key-alias": keyAlias = try value(flag)
                 case "--log": logSpec = try value(flag)
+                case "--open": open = try parse(flag, WebOpenTarget.self)
+                case "--lan": lan = true
+                case "--port":
+                    let raw = try value(flag)
+                    guard let number = Int(raw), (0...65535).contains(number) else { throw CLIError("--port: '\(raw)' isn't a port (0 to 65535)") }
+                    port = number
                 case "--seconds":
                     let raw = try value(flag)
                     guard let number = Double(raw), number > 0 else { throw CLIError("--seconds: '\(raw)' isn't a positive number") }
@@ -170,9 +188,13 @@ public enum EditorPackagingCLI {
             }
             let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
             let projectURL = URL(fileURLWithPath: projectPath, relativeTo: cwd).standardizedFileURL
-            if !platform.isMobile, runApp || bundleID != nil {
-                throw CLIError("--run and --bundle-id are for --platform ios or android")
+            if !platform.isMobile, bundleID != nil { throw CLIError("--bundle-id is for --platform ios or android") }
+            if !platform.isMobile, platform != .web, runApp { throw CLIError("--run is for --platform web, ios or android") }
+            if platform != .web, open != nil || port != nil || lan != nil { throw CLIError("--open, --port and --lan are for --platform web") }
+            if platform == .web, !runApp, open != nil || port != nil || lan != nil || device != nil || seconds != nil {
+                throw CLIError("--open, --port, --lan, --device and --seconds need --run")
             }
+            if platform == .web, screenshot != nil || shutdown { throw CLIError("--screenshot and --shutdown are for --platform ios or android") }
             if platform != .ios, team != nil || identity != nil || profile != nil || !sign || simulator != nil {
                 throw CLIError("--team, --identity, --profile, --no-sign and --simulator are for --platform ios")
             }
@@ -239,7 +261,8 @@ public enum EditorPackagingCLI {
                 }
                 if let textures { options.cook.textures = textures }
                 options.useDocker = useDocker
-                options.webRenderer = renderer
+                // build.web's are the defaults (GameExporter.options); the flags win.
+                if let renderer { options.webRenderer = renderer }
                 if platform == .web, let family { options.webTextureFamilies = [family] }
                 options.cook.textureQuality = quality
                 options.cook.include += include
@@ -248,6 +271,14 @@ public enum EditorPackagingCLI {
                 if runApp, let android = options.android, let apk = report.apkPath, let package = report.bundleIdentifier {
                     try runAndroid(apk: URL(fileURLWithPath: apk), package: package, options: android, logSpec: logSpec, seconds: seconds,
                                    screenshot: screenshot.map { URL(fileURLWithPath: $0, relativeTo: cwd).standardizedFileURL }, shutdown: shutdown)
+                }
+                if runApp, platform == .web {
+                    var run = WebRunOptions(settings: build.web)
+                    if let open { run.open = open }
+                    if let device { run.device = device }
+                    if let port { run.port = port }
+                    if let lan { run.lan = lan }
+                    try runWeb(site: URL(fileURLWithPath: report.outputPath), options: run, seconds: seconds)
                 }
                 if runApp, let ios = options.ios, let bundleID = report.bundleIdentifier {
                     try runIOS(app: URL(fileURLWithPath: report.outputPath), bundleID: bundleID, options: ios, seconds: seconds,
@@ -306,6 +337,29 @@ public enum EditorPackagingCLI {
         console.stop()
         console.waitUntilExit()
         guard running else { throw CLIError("The app exited before \(Int(seconds)) s") }
+    }
+
+    /// `--build-game --platform web --run`: serves the export and opens it, printing the URLs, until
+    /// Ctrl-C (or `seconds`); then stops the server (and an Android device's port forwarding).
+    static func runWeb(site: URL, options: WebRunOptions, seconds: Double?) throws {
+        let session = try WebRun.start(site: site, options: options, progress: { print($0) })
+        print("URLs: \(session.urls.joined(separator: " "))")
+        let done = DispatchSemaphore(value: 0)
+        #if !os(Windows)
+        signal(SIGINT, SIG_IGN)
+        let interrupt = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global())
+        interrupt.setEventHandler { done.signal() }
+        interrupt.resume()
+        defer {
+            interrupt.cancel()
+            signal(SIGINT, SIG_DFL)
+        }
+        #endif
+        print(seconds.map { "Serving for \(Int($0)) s" } ?? "Serving until Ctrl-C")
+        fflush(stdout)
+        _ = done.wait(timeout: seconds.map { .now() + $0 } ?? .distantFuture)
+        session.stop()
+        print("Stopped serving \(session.server.localURL)")
     }
 
     /// `--build-game --platform android --run`: picks the device (or starts an emulator, without a

@@ -170,6 +170,9 @@ private func write(_ text: String, to url: URL) throws {
         #expect(!GameExporter.isWebEngineResource("Shaders/mesh.frag.color0.metal"))
         #expect(!GameExporter.isWebEngineResource("Info.plist"))
         #expect(GameExporter.isWebEngineResource("Fonts/Inter-Regular.ttf"))
+        // From Sources/EngineCore (WebAssembly builds have no bundle): nothing but shaders and fonts.
+        #expect(!GameExporter.isWebEngineResource("Core/EngineResources.swift"))
+        #expect(!GameExporter.isWebEngineResource("Package.swift"))
     }
 
     /// The toolchain is found without running anything, and its absence says how to install it.

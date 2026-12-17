@@ -189,9 +189,10 @@ public final class SettingsDialog: Widget {
                  get: { [unowned self] in session.recentProjects.reopensLastProject },
                  set: { [unowned self] on in session.run(LauncherSettingsCommand.self, .init(reopenLastProject: on)) })
         checkbox("Check for engine updates", name: "settingsCheckForUpdates", command: SettingsSetEditorCommand.id,
-                 tooltip: "Once a day at startup, look for a newer Acro release (installed copies only; update.check works anytime)",
+                 tooltip: "Once a day at startup, look for a newer Acro release (installed copies only; Check Now below works anytime)",
                  get: { [unowned self] in session.editorSettings.checkForUpdates },
                  set: { [unowned self] on in session.run(SettingsSetEditorCommand.self, .init(checkForUpdates: on)) })
+        updateRows()
 
         section("AI clients")
         checkbox("Read-only", name: "settingsAIReadOnly", command: AISettingsCommand.id,
@@ -207,6 +208,44 @@ public final class SettingsDialog: Widget {
 
         body.addChild(Spacer(grow: 0, minLength: 6))
         body.addChild(HStack(spacing: 8, name: "settingsEditorFooter", [resetButton, Spacer()]))
+    }
+
+    /// Startup's manual update controls: Check Now (update.check), then Install (update.install) when a
+    /// newer release can be installed here, or Restart Now (update.restart) once one is downloaded. The
+    /// line under them is the updater's status, kept current while the window is open.
+    private func updateRows() {
+        let status = Label("", role: .caption, name: "settingsUpdateStatus")
+        status.wraps = true
+        let check = Button("Check Now", name: "settingsUpdateCheck") { [unowned self] in
+            _ = try? session.commands.start(UpdateCheckCommand.self, NoArguments())
+        }
+        check.command = UpdateCheckCommand.id.rawValue
+        check.tooltip = "Look for a newer Acro release now (works with the daily check off, and in editors built from source)"
+        let install = Button("Install", role: .primary, name: "settingsUpdateInstall") { [unowned self] in
+            _ = try? session.commands.start(UpdateInstallCommand.self, .init(confirm: true))
+        }
+        install.command = UpdateInstallCommand.id.rawValue
+        install.tooltip = "Download the new version, check it, and put it in place when the editor quits; projects aren't changed"
+        let restart = Button("Restart Now", role: .primary, name: "settingsUpdateRestart") { [unowned self] in
+            session.run(UpdateRestartCommand.self, .init(confirm: true))
+        }
+        restart.command = UpdateRestartCommand.id.rawValue
+        restart.tooltip = "Quit and start the downloaded version (unsaved changes are kept for recovery)"
+        row("Updates", HStack(spacing: 6, name: "settingsUpdateButtons", [check, install, restart, Spacer()]),
+            tooltip: "This is Acro \(EngineVersion.current)")
+        row("", status)
+        refreshers.append { [unowned self, unowned status, unowned check, unowned install, unowned restart] in
+            let updater = session.updater
+            let current = updater.status
+            let message = current.message.replacingOccurrences(of: "Not checked yet (update.check)", with: "This is Acro \(current.current)")
+            if status.text != message { status.text = message }
+            let busy = updater.isBusy
+            if check.isEnabled == busy { check.isEnabled = !busy }
+            let canInstall = current.installable && !busy
+            if install.isHidden == canInstall { install.isHidden = !canInstall }
+            let canRestart = updater.staged != nil && UpdateRestartCommand.isAvailable(in: session)
+            if restart.isHidden == canRestart { restart.isHidden = !canRestart }
+        }
     }
 
     private func editorNumber(_ label: String, name: String, range: ClosedRange<Float>, step: Double, tooltip: String? = nil,

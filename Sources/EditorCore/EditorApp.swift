@@ -2299,6 +2299,9 @@ final class Toolbar {
     private let reloadGameButton: Button
     /// Build Game; shown when a project is open.
     private let buildGameButton: Button
+    /// Play in Browser's menu (a debug Web export, served and opened; the running server's URL
+    /// and Stop Web Server); shown when a project is open.
+    private let webButton: Button
     /// Open in Code Editor (`file.openInCodeEditor`): the project's code in the editor picked in Settings.
     private let codeEditorButton: Button
     private let timeScale: Dropdown
@@ -2325,6 +2328,7 @@ final class Toolbar {
         netButton = Button("Network", name: "network")
         reloadGameButton = Button("Reload Game", name: "reloadGame") { _ = try? session.commands.start(GameReloadCommand.self, .init()) }
         buildGameButton = Button("Build Game", name: "buildGame") { [unowned app] in app.showExportDialog() }
+        webButton = Button("Play in Browser", name: "playInBrowser")
         timeScale = Dropdown(options: Self.timeScales.map(Self.timeScaleTitle), selectedIndex: Self.timeScales.firstIndex(of: 1) ?? 0,
                              name: "timeScale") { index in
             session.run(PlaySetTimeScaleCommand.self, .init(scale: Self.timeScales[index]))
@@ -2358,7 +2362,7 @@ final class Toolbar {
             (saveButton, "save"),
             (undoButton, "undo-2"), (redoButton, "redo-2"), (playButton, "play"), (pauseButton, "pause"),
             (stepButton, "step-forward"), (gameViewButton, "gamepad-2"), (touchButton, "mouse-pointer-ban"), (netButton, "network"), (reloadGameButton, "refresh-cw"),
-            (buildGameButton, "hammer"), (snapButton, "magnet"), (codeEditorButton, "file-code"),
+            (buildGameButton, "hammer"), (webButton, "globe"), (snapButton, "magnet"), (codeEditorButton, "file-code"),
             (closeProjectButton, "folder-x"), (viewButton, "appearance"),
         ] + toolButtons.map { ($0.1, EditorIcons.tool($0.0).name) }
         for (button, icon) in icons {
@@ -2375,6 +2379,7 @@ final class Toolbar {
             (touchButton, PlayTouchSimulationCommand.id),
             (netButton, NetStartCommand.id),
             (reloadGameButton, GameReloadCommand.id), (buildGameButton, GameBuildCommand.id),
+            (webButton, GamePlayInBrowserCommand.id),
             (timeScale, PlaySetTimeScaleCommand.id),
             (codeEditorButton, FileOpenInCodeEditorCommand.id),
             (snapButton, ToolSnappingCommand.id), (viewButton, ViewAppearanceCommand.id),
@@ -2388,7 +2393,7 @@ final class Toolbar {
         // Game, View) go last.
         view.overflowOrder = [closeProjectButton, codeEditorButton, snapButton,
                               stepButton, redoButton, netButton, touchButton, gameViewButton, pauseButton, undoButton, saveButton]
-            + toolButtons.map(\.1).reversed() + [reloadGameButton, buildGameButton, playButton]
+            + toolButtons.map(\.1).reversed() + [webButton, reloadGameButton, buildGameButton, playButton]
         view.background = (app.ui?.theme ?? UITheme()).panelBackground
         // Vertical rules between the groups (a bare Separator measures 0 points tall in a row).
         func separator() -> Separator {
@@ -2404,7 +2409,7 @@ final class Toolbar {
         titleLabel.minimumTruncatedWidth = 64
         // Project on the left, Play in the middle, the tools after it, the document and View on the right.
         view.addChildren([
-            projectLabel, closeProjectButton, codeEditorButton, buildGameButton,
+            projectLabel, closeProjectButton, codeEditorButton, buildGameButton, webButton,
             separator(),
             saveButton, undoButton, redoButton,
             Spacer(),
@@ -2419,6 +2424,7 @@ final class Toolbar {
         self.viewButton = viewButton
         viewButton.action = { [unowned self] in showViewMenu() }
         netButton.action = { [unowned self, unowned app] in EditorNetMenu.show(anchor: netButton, session: app.session) }
+        webButton.action = { [unowned self] in showWebMenu() }
         refresh()
     }
 
@@ -2547,6 +2553,41 @@ final class Toolbar {
         ]
     }
 
+    /// The Play in Browser menu: Play in Browser (a debug Web export, served and opened as
+    /// build.web says), and while the editor serves one, Open (its URL, in this computer's
+    /// browser) and Stop Web Server.
+    func webMenuEntries() -> [MenuEntry] {
+        let session = app.session
+        var entries = [
+            MenuEntry(title: GamePlayInBrowserCommand.title, command: GamePlayInBrowserCommand.id, icon: "play") {
+                do {
+                    _ = try session.commands.start(GamePlayInBrowserCommand.self, .init())
+                } catch {
+                    session.log.error("\(GamePlayInBrowserCommand.title): \(error)")
+                }
+            },
+        ]
+        if let running = session.gameExport.webRun {
+            let url = running.server.localURL
+            entries.append(MenuEntry(title: "Open \(url)", command: GamePlayInBrowserCommand.id, icon: "globe", startsGroup: true) {
+                do {
+                    try WebRun.openInBrowser(url)
+                } catch {
+                    session.log.error("\(error)")
+                }
+            })
+            entries.append(MenuEntry(title: GameStopWebServerCommand.title, command: GameStopWebServerCommand.id, icon: "square") {
+                session.run(GameStopWebServerCommand.self, .init())
+            })
+        }
+        return entries
+    }
+
+    func showWebMenu() {
+        guard let context = view.context else { return }
+        context.presentOverlay(makeMenu(webMenuEntries(), name: "webMenu", anchor: webButton))
+    }
+
     func showViewMenu() {
         guard let context = view.context else { return }
         context.presentOverlay(makeMenu(viewMenuEntries(), name: "viewMenu", anchor: viewButton))
@@ -2591,6 +2632,14 @@ final class Toolbar {
         if codeEditorButton.title != codeTitle { codeEditorButton.title = codeTitle }
         let export = session.gameExport
         view.setAvailable(buildGameButton, session.project != nil)
+        view.setAvailable(webButton, session.project != nil)
+        let webRun = export.webRun
+        let webRole: Button.Role = webRun != nil ? .primary : .normal
+        if webButton.role != webRole { webButton.role = webRole }
+        let webTip = webRun.map { "Playing in the browser at \($0.server.localURL) (on \($0.place)): play again, open it or stop the server" }
+            ?? session.commands.unavailableReason(GamePlayInBrowserCommand.id).map { "Play in Browser: \($0)" }
+            ?? "Play in Browser: build a debug web export and open it as Project.json's build.web says (this computer's browser by default)"
+        if webButton.tooltip != webTip { webButton.tooltip = webTip }
         let projectName = session.project?.name ?? "No project"
         if projectLabel.text != projectName { projectLabel.text = projectName }
         let projectTip = session.project.map { "Project folder: \($0.root.path)" } ?? "No project open: Open Project or New Project"
