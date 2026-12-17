@@ -102,6 +102,7 @@ public enum EditorIcons {
         Target.componentName: "circle-dot",
         Threat.componentName: "triangle-alert",
         Inventory.componentName: "package",
+        CraftingStation.componentName: "hammer",
         EquipmentVisuals.componentName: "box",
         CharacterAppearance.componentName: "person-standing",
         InstancePortal.componentName: "compass",
