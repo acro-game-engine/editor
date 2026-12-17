@@ -356,7 +356,7 @@ public enum EditorPackagingCLI {
         }
         #endif
         print(seconds.map { "Serving for \(Int($0)) s" } ?? "Serving until Ctrl-C")
-        fflush(stdout)
+        fflush(nil)  // every output stream: `stdout` is a mutable global that Swift 6 refuses on Linux
         _ = done.wait(timeout: seconds.map { .now() + $0 } ?? .distantFuture)
         session.stop()
         print("Stopped serving \(session.server.localURL)")
