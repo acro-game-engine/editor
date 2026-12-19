@@ -40,8 +40,7 @@ private let triangleOBJ = """
     f 1 2 3
     """
 
-private let glTFResources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    .appendingPathComponent("EngineTests/Resources/glTF")
+private let glTFResources = glTFFixtures
 
 /// A project with Models/tri.obj, Models/TextureCoordinateTest.glb and Red.material, opened
 /// and fully imported.

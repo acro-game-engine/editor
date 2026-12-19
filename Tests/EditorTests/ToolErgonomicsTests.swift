@@ -21,7 +21,6 @@ import Testing
 // materials), play.step's `until`, and scene.save asking for `confirm` only when it overwrites
 // another file.
 
-private let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
 private func workspaceFolder() -> URL {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("ToolErgonomicsTests-\(UUID().uuidString)")
@@ -195,7 +194,7 @@ private func forward(_ q: [Double]) -> [Double] {
 
     @Test func importedMaterialsNameExtractMaterials() throws {
         let workspace = workspaceFolder()
-        try FileManager.default.copyItem(at: repository.appendingPathComponent("Tests/EngineTests/Resources/glTF/Box.glb"),
+        try FileManager.default.copyItem(at: glTFFixtures.appendingPathComponent("Box.glb"),
                                          to: workspace.appendingPathComponent("Box.glb"))
         let client = Client(workspace: workspace)
         client.newProject()

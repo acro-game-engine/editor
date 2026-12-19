@@ -250,7 +250,8 @@ import Testing
         let heroID = world.ensureID(of: hero)!, rangerID = world.ensureID(of: ranger)!, wolfID = world.ensureID(of: wolf)!
 
         let state = try session.commands.run(NetStartCommand.self, .init(clients: 1))
-        #expect(state.clients.first?.services == ["abilities", "targeting", "inventory", "loot", "vendors", "quests", "social"])
+        #expect(state.clients.first?.services == ["abilities", "targeting", "inventory", "loot", "vendors", "quests", "social",
+                                                "timeOfDay", "weather", "weapons"])
         let net = try #require(session.netPlay)
         let gameplay = try #require(net.gameplay)
 

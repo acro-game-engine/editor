@@ -1,7 +1,7 @@
 {
   "id": "import-red-metal",
   "prompt": "Import this .glb (Box.glb in the project folder), make its materials red metal, and save the scene.",
-  "fixtures": [{"copy": "Tests/EngineTests/Resources/glTF/Box.glb", "to": "Box.glb"}],
+  "fixtures": [{"copy": "Tests/Fixtures/glTF/Box.glb", "to": "Box.glb"}],
   "setup": [
     {"tool": "project.new", "arguments": {"path": "."}},
     {"tool": "scene.new", "arguments": {"template": "empty", "confirm": true}}

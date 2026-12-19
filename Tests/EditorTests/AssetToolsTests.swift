@@ -28,8 +28,7 @@ import Testing
     return session
 }
 
-private let glTFResources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    .appendingPathComponent("EngineTests/Resources/glTF")
+private let glTFResources = glTFFixtures
 
 private func temporaryDirectory() -> URL {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("AssetToolsTests-\(UUID().uuidString)")

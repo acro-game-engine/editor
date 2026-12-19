@@ -29,8 +29,7 @@ import Testing
     return (session, root, outside)
 }
 
-private let glTFResources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    .appendingPathComponent("EngineTests/Resources/glTF")
+private let glTFResources = glTFFixtures
 
 private let triangleOBJ = "o Tri\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
 

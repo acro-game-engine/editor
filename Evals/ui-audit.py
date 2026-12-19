@@ -165,7 +165,7 @@ def make_assets(client, workspace):
     os.makedirs(incoming, exist_ok=True)
     png = os.path.join(incoming, "Checker With A Rather Long File Name For The Asset Browser.png")
     write_png(png, 64, 64)
-    model = os.path.join(REPOSITORY, "Tests/EngineTests/Resources/glTF/Box.glb")
+    model = os.path.join(REPOSITORY, "Tests/Fixtures/glTF/Box.glb")
     local_model = os.path.join(incoming, "Box.glb")
     shutil.copy(model, local_model)
     client.call("asset.import", {"sources": [png, local_model]})
