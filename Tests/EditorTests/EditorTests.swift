@@ -839,7 +839,34 @@ private func temporaryDirectory() -> URL {
         let lines = stats.lines
         #expect(lines.contains("    viewport: 0.50 ms"))
         #expect(lines.contains { $0.hasPrefix("Entities: 12") })
-        #expect(lines.contains("Undo depth: 3 · redo: 0"))
+        #expect(lines.contains("Undo: 3 steps · redo 0"))
+        // The redraw rate and the frame time are told apart (10 redraws/s with 16 ms frames read as a contradiction).
+        stats.frame.fps = 10
+        stats.frame.frameTime = 0.0164
+        let rows = stats.rows
+        #expect(rows.first?.label == "Redraws" && rows.first?.value.hasPrefix("10 per second") == true)
+        #expect(rows.contains { $0.label == "Last frame" && $0.value == "16.40 ms (≈61 FPS while redrawing)" })
+        #expect(rows.contains { $0.label == "viewport" && $0.isDetail })
+        let panel = StatsPanel()
+        panel.refresh(stats, time: 1)
+        #expect(panel.shownLines.contains("Entities: 12"))
+    }
+
+    @Test func consoleCountsAndTimes() {
+        #expect(ConsolePanel.countText(messages: 82, warnings: 1, errors: 1) == "82 messages · 1 warning · 1 error")
+        #expect(ConsolePanel.countText(messages: 1, warnings: 0, errors: 2) == "1 message · 0 warnings · 2 errors")
+        #expect(ConsolePanel.timestamp(309.76) == "5:09.8")
+        #expect(ConsolePanel.timestamp(4.2) == "0:04.2")
+        #expect(ConsolePanel.timestamp(3725) == "1:02:05")
+        let log = EditorLog()
+        log.echoesToStandardOutput = false
+        let console = ConsolePanel(log: log)
+        log.time = 65
+        log.warning("careful")
+        console.refresh()
+        // The level is the row's icon and tint; Copy keeps the tag.
+        #expect(console.shownLines == [" 1:05.0  careful"])
+        #expect(console.copyText == " 1:05.0  [warn]  careful")
     }
 }
 

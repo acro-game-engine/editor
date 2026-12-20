@@ -168,5 +168,23 @@ import Testing
         memory.refresh(time: 1)
         let lines = labels(in: memory.view)
         #expect(lines.contains("gpu.texture") && lines.contains { $0.contains("within budget") })
+        // Children are indented under their parent and follow it; empty cells say "—".
+        let rows = memory.shownRows
+        let gpuIndex = try #require(rows.firstIndex { $0.name == "gpu" })
+        let texture = try #require(rows.firstIndex { $0.name == "gpu.texture" })
+        #expect(rows[gpuIndex].depth == 0 && rows[texture].depth == 1 && texture > gpuIndex)
+        #expect(rows[gpuIndex].cpu == "—")
+        if let process = rows.firstIndex(where: { $0.name == "cpu.process" }), let cpu = rows.firstIndex(where: { $0.name == "cpu" }) {
+            #expect(process > cpu && !rows[cpu..<process].contains { $0.name.hasPrefix("gpu.") })
+        }
+        #expect(MemoryPanel.platformTitles.contains("macOS") && MemoryPanel.title("macos") == "macOS")
+    }
+
+    @Test func memoryRowFormatting() {
+        #expect(MemoryRow.megabytes(0) == "—" && MemoryRow.megabytes(12.34) == "12.3 MB")
+        let ids: Set = ["gpu", "gpu.buffer", "asset.mesh"]
+        #expect(MemoryRow.depth(of: "gpu", among: ids) == 0)
+        #expect(MemoryRow.depth(of: "gpu.buffer", among: ids) == 1)
+        #expect(MemoryRow.depth(of: "asset.mesh", among: ids) == 0)  // no "asset" row
     }
 }

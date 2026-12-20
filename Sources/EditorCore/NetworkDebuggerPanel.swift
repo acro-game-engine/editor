@@ -84,7 +84,7 @@ public final class NetworkDebuggerPanel {
     let compareButton = Button("Compare", name: "networkDesyncCompare")
     let startButton = Button("Play with 2 Clients", name: "networkStart")
     let summary = Label("", role: .caption, name: "networkSummary")
-    let idle = Label("Network play isn't running: start it here or from the toolbar's Network menu (net.start).", role: .secondary,
+    let idle = Label("Network play isn't running: start it here or from the Network button in the toolbar.", role: .secondary,
                      name: "networkIdle")
     let desyncLabel = Label("", role: .secondary, name: "networkDesync")
     let clientsTable = NetDebuggerTable(name: "networkClients", widths: [0, 60, 50, 80, 60, 80, 90])
@@ -100,16 +100,16 @@ public final class NetworkDebuggerPanel {
         self.session = session
         view = VStack(spacing: 4, padding: EdgeInsets(top: 4, left: 4, bottom: 0, right: 4), name: "networkPanel")
         clientPicker.style.width = 100
-        clientPicker.tooltip = "The client whose bandwidth the tables show (net.bandwidth {client}) and whose desync is recorded"
+        clientPicker.tooltip = "The client whose bandwidth the tables show and whose desync is recorded"
         clientPicker.command = NetBandwidthCommand.id.rawValue
         clientPicker.onChange = { [unowned self] _ in lastRefresh = -.infinity }
         recordButton.command = NetDesyncStartCommand.id.rawValue
         recordButton.icon = EditorIcons.named("circle-dot")
-        recordButton.tooltip = "Record the server's and this client's replicated state frame by frame (net.desync.start)"
+        recordButton.tooltip = "Record the server's and this client's replicated state frame by frame"
         recordButton.action = { [unowned self] in toggleRecording() }
         compareButton.command = NetDesyncReportCommand.id.rawValue
         compareButton.icon = EditorIcons.named("search")
-        compareButton.tooltip = "Compare the recordings and show the first tick where the client differs (net.desync.report)"
+        compareButton.tooltip = "Compare the recordings and show the first tick where the client differs"
         compareButton.action = { [unowned self] in compare() }
         startButton.command = NetStartCommand.id.rawValue
         startButton.icon = EditorIcons.named("play")
@@ -134,7 +134,6 @@ public final class NetworkDebuggerPanel {
         scroll.style.grow = 1
         scroll.style.shrink = 1
         view.addChildren([scroll])
-        view.tooltip = "Network play's bandwidth by component and entity, relevance, budget drops and desync replay"
         idleRow.isHidden = false
         body.isHidden = true
     }
@@ -209,7 +208,7 @@ public final class NetworkDebuggerPanel {
             entitiesTable.show([(["Entity", "B/s", "Share", "Total"], nil)] + bandwidth.entities.map { e in
                 ([e.name.map { "\($0) (\(e.id.prefix(8)))" } ?? String(e.id.prefix(8)), String(format: "%.0f", e.bytesPerSecond),
                   String(format: "%.0f%%", e.bytesPerSecond / total * 100), Self.bytes(e.bytes)], e.bytesPerSecond / total)
-            } + (bandwidth.truncated ? [(["… more (net.bandwidth {limit})", "", "", ""], nil)] : []))
+            } + (bandwidth.truncated ? [(["… more", "", "", ""], nil)] : []))
         } else {
             componentsTable.show([(["Waiting for the client to connect", "", "", ""], nil)])
             entitiesTable.show([])

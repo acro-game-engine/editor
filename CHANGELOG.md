@@ -8,6 +8,15 @@ All notable changes to the Acro editor are documented in this file.
 - **Builders always open in a tab beside the Scene view**: `panel.open`, the View menu's Builders list and the other ways of opening an empty builder put it where opening a file does, instead of a narrow column at the right (`EditorLayout.defaultPosition`).
 - **Table headers sit over their columns** (Strings, Data Table): the header row and the rows share one column layout (`BuilderGridColumns`); before, a growing spacer pushed the headers right. The rows' "…" buttons are now icons (Delete, and Strings' Edit in the sidebar) with tooltips, and the blank header cells above them say what they do. The Data Table sidebar explains that a row's id is its key, not one of the Columns.
 - **Inspector value fields stay usable at larger UI scales**: the label column follows the panel's width (engine `PropertyGrid.labelFraction` / `minValueWidth`), so at UI scale 1.5 and 2 Scale, Mesh and Material show their values and the labels ellipsize instead. Builder forms using the same grid get it too.
+- **Dock panel polish** (UI audit):
+  - **Profiler**: the draws, triangles and GPU memory lines run under a legend (a swatch in each line's color and its latest value) instead of through their labels; the pass table's header stays put and the timeline gives way so whole rows show.
+  - **Console**: warnings and errors are tinted rows with their icon; times read "5:09.8" instead of raw seconds; "1 warning · 1 error"; the horizontal scrollbar no longer covers the last line. Copy keeps the level tags. A project created from the launcher no longer logs "New scene" twice.
+  - **Stats**: label / value rows; the redraw rate ("Redraws 10 per second (on demand while editing)") is told apart from the last frame's time ("16.40 ms (≈61 FPS while redrawing)").
+  - **Memory**: child entries are indented under their parent (and follow it), CPU and GPU sit right-aligned next to the names, empty cells show "—", and platforms read "macOS".
+  - **Network** and the panels' hints name the toolbar's buttons instead of tool ids such as "(net.start)"; the panels no longer show a tooltip over their whole area.
+- **Inspector**: the Material section names the material once (header, preview and buttons; no repeated title, path or second "Material" header); "UV Scale"; rotation shows three decimals like position; the hex code on a white Base Color is readable; the last field clears the Add Component button.
+- **Play mode is obvious**: a green frame around the dock (amber while paused) and a "Playing" / "Paused" pill beside Play; the Game view's caption no longer repeats the camera's name ("Main Camera · Main Camera").
+- **Themes**: tooltips follow the theme and sit under the control they describe; Light and High Contrast selections are clearly visible; the launcher's Game badge reads on a selected row, and the launcher recolors when the theme changes.
 
 ## [1.30.0] - 2026-12-19
 

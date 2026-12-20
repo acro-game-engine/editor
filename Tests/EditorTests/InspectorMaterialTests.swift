@@ -91,12 +91,12 @@ import Testing
         app.syncPanels()
         #expect(section.editor != nil)
 
-        // The name and where it comes from get the column's width (they used to be squeezed to "…").
+        // The material is named once, in the header: no repeated title or path, and the form has
+        // no second "Material" header.
         app.ui.layoutIfNeeded()
-        for name in ["materialName", "materialSource"] {
-            let label = try #require(section.view.descendant(named: name))
-            #expect(label.frame.width > 100 && label.frame.height < 30, "\(name): \(label.frame)")
-        }
+        #expect(section.view.descendant(named: "materialName") == nil && section.view.descendant(named: "materialSource") == nil)
+        let form = try #require(section.view.descendant(named: "materialForm") as? PropertyGrid)
+        #expect(form.descendant(named: "header.Material")?.isHidden == true)
         let issues = app.ui.layoutAudit()
         #expect(issues.isEmpty, "\(issues.prefix(8).map { "\($0)" }.joined(separator: "\n"))")
 

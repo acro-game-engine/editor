@@ -404,6 +404,7 @@ public final class EditorApp: Game, EditorHost {
         dock.background = theme.fieldBackground
         toolbar.view.background = theme.panelBackground
         statusBar.view.background = theme.panelBackground
+        launcher.recolor(theme)
         console.recolor()
         scriptEditor?.recolor()
         hierarchy.sync(force: true)
@@ -870,7 +871,7 @@ public final class EditorApp: Game, EditorHost {
             return false
         }
         if session.project != nil { session.closeProject() }
-        session.newDocument(empty: true)
+        session.newDocument(empty: true, logs: false)
         hierarchy.sync(force: true)
         setLauncherShown(true)
         return true
@@ -1261,6 +1262,7 @@ public final class EditorApp: Game, EditorHost {
         updateViewportCaption()
         viewportWidget.isPlaying = session.isPlaying
         gameWidget.isPlaying = session.isPlaying
+        updatePlayFrame()
         ui.draw(into: engine.ui)
         engine.ui.withTransform(scale: ui.uiScale) { drawAssetDrag(into: engine.ui) }
 
@@ -1449,6 +1451,19 @@ public final class EditorApp: Game, EditorHost {
         if widget.drawsCaption == inBar { widget.drawsCaption = !inBar }
     }
 
+    /// In play mode the dock's gutter takes the play color: a frame around every panel, so play
+    /// mode can't be mistaken for editing wherever one looks.
+    private func updatePlayFrame() {
+        let theme = ui.theme
+        let playing = session.isPlaying
+        let background = playing ? Toolbar.playTint(theme, paused: session.isPaused) : theme.fieldBackground
+        if dock.background != background { dock.background = background }
+        let top: Float = playing ? 4 : 0
+        if dock.padding.top != top { dock.padding = EdgeInsets(top: top, left: 4, bottom: 4, right: 4) }
+        viewportWidget.playTint = background
+        gameWidget.playTint = background
+    }
+
     /// "Playing", "Paused · frame 12"…; nil in edit mode.
     private func playState() -> String? {
         guard session.isPlaying else { return nil }
@@ -1462,8 +1477,9 @@ public final class EditorApp: Game, EditorHost {
         guard let camera = RenderPrep.findCamera(in: world)?.entity else { return "No camera" }
         let source = session.netPlay.map { $0.viewedClient.map { "Client \($0) · " } ?? "Server · " } ?? ""
         let name = world === session.world ? session.displayName(of: camera) : world.get(Name.self, for: camera)?.value ?? "Camera"
-        // The camera rig driving it while playing.
-        let rig = session.isPlaying ? world.liveCameraRig.map { " · " + (world.get(Name.self, for: $0)?.value ?? "Camera Rig") } ?? "" : ""
+        // The camera rig driving it while playing (unless it is the camera itself, or named the same).
+        let rigName = session.isPlaying ? world.liveCameraRig.map { world.get(Name.self, for: $0)?.value ?? "Camera Rig" } : nil
+        let rig = rigName.map { $0 == name ? "" : " · " + $0 } ?? ""
         return "\(source)\(name)\(rig)" + (playState().map { " · \($0)" } ?? "")
     }
 
@@ -2266,6 +2282,8 @@ package final class ViewportWidget: Widget {
     /// Whether the caption is drawn as a badge over the image (when the tab bar can't show it).
     package var drawsCaption = true { didSet { if drawsCaption != oldValue { setNeedsDisplay() } } }
     package var isPlaying = false
+    /// The play mode's outline color (`Toolbar.playTint`).
+    package var playTint = UIColor(hex: 0x3fbf6f)
     /// The icons of cameras, lights and other entities without a mesh, over the image.
     package var billboards: ViewportBillboards?
     /// How an entity is selected, for its billboard.
@@ -2307,7 +2325,7 @@ package final class ViewportWidget: Widget {
             list.withClip(frame) { EditorNetPlay.drawOverlay(overlayLines, in: frame, list: list, theme: theme, context: context) }
         }
         if isPlaying {
-            list.strokeRect(frame, color: UIColor(hex: 0x3fbf6f), width: 2)
+            list.strokeRect(frame, color: playTint, width: 2)
         }
     }
 }
@@ -2355,6 +2373,14 @@ final class Toolbar {
     /// Buttons enabled by their command's availability.
     private var commandButtons: [(CommandID, Button)] = []
     private let titleLabel = Label("", role: .secondary, name: "documentTitle")
+    /// "Playing" / "Paused" in the play mode's color, beside Play; hidden while editing.
+    let playStateLabel = Label("Playing", role: .caption, name: "playState")
+
+    /// The color that marks play mode (the toolbar pill, the frame around the dock and the
+    /// viewport outline): green while running, amber while paused.
+    static func playTint(_ theme: UITheme, paused: Bool) -> UIColor {
+        paused ? theme.warningColor : theme.healthColor
+    }
 
     init(app: EditorApp) {
         self.app = app
@@ -2454,7 +2480,7 @@ final class Toolbar {
             separator(),
             saveButton, undoButton, redoButton,
             Spacer(),
-            playButton, pauseButton, stepButton, timeScale, gameViewButton, touchButton, netButton, reloadGameButton,
+            playStateLabel, playButton, pauseButton, stepButton, timeScale, gameViewButton, touchButton, netButton, reloadGameButton,
             Spacer(),
         ] + toolButtons.map(\.1) + [
             snapButton,
@@ -2462,6 +2488,10 @@ final class Toolbar {
             titleLabel,
             viewButton,
         ])
+        playStateLabel.padding = EdgeInsets(top: 2, left: 8, bottom: 2, right: 8)
+        playStateLabel.cornerRadius = 9
+        playStateLabel.isHidden = true
+        playStateLabel.tooltip = "Play mode: changes to the scene are undone when you stop"
         self.viewButton = viewButton
         viewButton.action = { [unowned self] in showViewMenu() }
         netButton.action = { [unowned self, unowned app] in EditorNetMenu.show(anchor: netButton, session: app.session) }
@@ -2698,6 +2728,16 @@ final class Toolbar {
         }
         let title = session.document.title + (session.isPlaying ? " (playing)" : "")
         if titleLabel.text != title { titleLabel.text = title }
+        if playStateLabel.isHidden == session.isPlaying { playStateLabel.isHidden = !session.isPlaying }
+        if session.isPlaying {
+            let state = session.isPaused ? "Paused" : "Playing"
+            if playStateLabel.text != state { playStateLabel.text = state }
+            let tint = Self.playTint(view.theme, paused: session.isPaused)
+            if playStateLabel.background != tint {
+                playStateLabel.background = tint
+                playStateLabel.color = ColorSwatch.hexTextColor(on: tint)
+            }
+        }
     }
 
     /// "0.5×", "1×", "2×".
