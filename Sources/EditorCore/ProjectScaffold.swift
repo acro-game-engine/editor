@@ -22,9 +22,13 @@ import Foundation
 // .build/checkouts), and SwiftPM's workspace state beside the editor's build says where it is.
 // A game module has to be compiled against that same engine, since the editor loads it into
 // its own process. The manifest names its absolute path, which the `ACRO_ENGINE` environment
-// variable overrides at build time too (another checkout, a CI machine). Without an engine to
-// point at there is no package (a warning says why). Files that already exist are left alone,
-// and a folder that already has a Package.swift keeps it.
+// variable overrides at build time too (another checkout, a CI machine). An installed editor has
+// no engine checkout, but it ships the engine's compiled modules (GameModuleBundle, its
+// EngineModules folder), which the game code is compiled against without SwiftPM: there the
+// manifest depends on the engine's release tag on GitHub (`ACRO_ENGINE` still overrides it),
+// which only a `swift build` (a game the direct compile can't handle) or an IDE fetches. Without
+// either there is no package (a warning says why). Files that already exist are left alone, and
+// a folder that already has a Package.swift keeps it.
 
 public enum ProjectScaffold {
     /// The environment variable naming the engine's package folder.
@@ -101,6 +105,16 @@ public enum ProjectScaffold {
         return word
     }
 
+    /// The modules in a folder of compiled modules (`<Name>.swiftmodule`, and the C modules of a
+    /// bundled copy, `C/<Name>`): names a game target can't take.
+    static func moduleNames(in folder: URL) -> Set<String> {
+        let fm = FileManager.default
+        let swift = ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".swiftmodule") }
+            .map { String($0.dropLast(".swiftmodule".count)) }
+        let c = (try? fm.contentsOfDirectory(atPath: folder.appendingPathComponent("C").path)) ?? []
+        return Set(swift + c + GameModuleBuilder.engineModules)
+    }
+
     /// The engine package's target names (folders under Sources/ and Tests/).
     static func engineTargets(_ engine: URL) -> Set<String> {
         let fm = FileManager.default
@@ -111,23 +125,28 @@ public enum ProjectScaffold {
 
     /// Writes the package into `project` and points its `game` setting at it (saved). `sources`
     /// replaces the generated Swift file: the files of that folder are copied instead.
+    /// Without `engine`, `modules` (the editor's own compiled engine modules, an installed
+    /// editor's bundled copy) is enough: the manifest then depends on the engine's release.
     @discardableResult
     public static func write(into project: inout Project, engine: URL? = findEngine(), sources: URL? = nil,
-                             editor: URL? = runningEditor(), editorPackage: URL? = findEditorPackage()) throws -> Result {
+                             editor: URL? = runningEditor(), editorPackage: URL? = findEditorPackage(),
+                             modules: GameModuleHost? = GameModuleHost.current) throws -> Result {
         let fm = FileManager.default
         let root = project.root
         try addIgnores(in: root)
         let hasPackage = fm.fileExists(atPath: root.appendingPathComponent("Package.swift").path)
-        let target = engine.map { targetName(for: project.name, reserved: engineTargets($0)) }
+        let reserved: Set<String>? = engine.map(engineTargets) ?? modules.map { moduleNames(in: URL(fileURLWithPath: $0.modules)) }
+        let target = reserved.map { targetName(for: project.name, reserved: $0) }
         try writeAgentFiles(in: root, name: project.name, target: hasPackage ? project.settings.game?.target : target,
                             editorPackage: editorPackage, editor: editor)
         if hasPackage {
             return Result(target: nil, skipped: "the folder already has a Package.swift")
         }
-        guard let engine, let target else {
+        guard let target else {
             return Result(target: nil, skipped: "the engine's package wasn't found (set \(engineEnvironmentKey) to its folder)")
         }
-        try writeIfMissing(manifest(target: target, engine: engine), to: root.appendingPathComponent("Package.swift"))
+        try writeIfMissing(engine.map { manifest(target: target, engine: $0) } ?? releaseManifest(target: target),
+                           to: root.appendingPathComponent("Package.swift"))
         let folder = root.appendingPathComponent("Sources/\(target)", isDirectory: true)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         if let sources {
@@ -291,6 +310,39 @@ public enum ProjectScaffold {
             name: \(literal(target)),
             platforms: [.macOS(.v14)],
             dependencies: [.package(path: enginePath)],
+            targets: [
+                // A plain target, not a product: the editor links only its objects into the game
+                // module, and the module uses the editor's own copy of Engine.
+                .target(name: \(literal(target)), dependencies: [.product(name: "Engine", package: engine)]),
+            ]
+        )
+
+        """
+    }
+
+    /// The project's Package.swift for an editor without an engine checkout (an installed one):
+    /// the engine is its release on GitHub, the one this editor is (`EngineVersion.current`), or
+    /// `ACRO_ENGINE`'s checkout. The editor compiles the game against its own modules and never
+    /// fetches it; `swift build` and IDEs do.
+    public static func releaseManifest(target: String, version: String = EngineVersion.current) -> String {
+        """
+        // swift-tools-version: 6.0
+        // The game's code: a game module the editor builds and hot-reloads (Reload Game Code),
+        // and Build Game links into the shipped app. The editor compiles it against its own copy
+        // of the engine; SwiftPM (and IDEs) use the engine's \(version) release, or the checkout
+        // \(engineEnvironmentKey) names.
+        import PackageDescription
+        import Foundation
+
+        let enginePath = ProcessInfo.processInfo.environment[\(literal(engineEnvironmentKey))].flatMap { $0.isEmpty ? nil : $0 }
+        let engineDependency: Package.Dependency = enginePath.map { .package(path: $0) }
+            ?? .package(url: "https://github.com/acro-game-engine/engine", exact: \(literal(version)))
+        let engine = enginePath.map { URL(fileURLWithPath: $0).lastPathComponent.lowercased() } ?? "engine"
+
+        let package = Package(
+            name: \(literal(target)),
+            platforms: [.macOS(.v14)],
+            dependencies: [engineDependency],
             targets: [
                 // A plain target, not a product: the editor links only its objects into the game
                 // module, and the module uses the editor's own copy of Engine.

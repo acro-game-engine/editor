@@ -97,6 +97,34 @@ if MemoryCheckCLI.handles(arguments) {
     exit(MainActor.assumeIsolated { MemoryCheckCLI.run(arguments) })
 }
 
+// The release archives' copy of the engine's compiled modules, which game code is compiled
+// against without an engine checkout (GameModuleHost.swift in the engine):
+// `Editor --export-engine-modules <folder> [--from <build products folder>]`, by default from
+// the build this executable is in. Scripts/make-editor-app.sh and package-release.* run it.
+if arguments.first == "--export-engine-modules" {
+    guard arguments.count >= 2 else {
+        print("Usage: Editor --export-engine-modules <folder> [--from <build products folder>]")
+        exit(2)
+    }
+    let destination = URL(fileURLWithPath: arguments[1], isDirectory: true).standardizedFileURL
+    var products = Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent()
+    if let index = arguments.firstIndex(of: "--from"), index + 1 < arguments.count {
+        products = URL(fileURLWithPath: arguments[index + 1], isDirectory: true)
+    }
+    guard let products, let host = GameModuleHost.at(products), host.enginePackage != nil || GameModuleHost.bundled(at: products) != nil else {
+        print("error: no engine modules (Engine.swiftmodule) and engine package for the build in \(products?.path ?? "?")")
+        exit(1)
+    }
+    do {
+        let bundle = try GameModuleBundle.write(from: host, to: destination)
+        print("\(destination.path): \(bundle.swiftModules.count) Swift modules, \(bundle.moduleMaps.count) C modules (\(bundle.compiler))")
+        exit(0)
+    } catch {
+        print("error: \(error)")
+        exit(1)
+    }
+}
+
 // Cooking and exporting run without a window (EditorPackagingCLI).
 if EditorPackagingCLI.handles(arguments) {
     exit(MainActor.assumeIsolated { EditorPackagingCLI.run(arguments) })
