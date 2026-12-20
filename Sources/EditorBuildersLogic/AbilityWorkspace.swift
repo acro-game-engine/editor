@@ -115,18 +115,14 @@ public final class AbilityWorkspace {
     // MARK: Layout
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "abilityBuilderToolbar")
-        title.style.shrink = 1
-        title.icon = EditorIcons.named("sparkles")
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.abilityBuilder, title: title, name: "abilityBuilderToolbar")
         previewButton.action = { [unowned self] in runPreview() }
         previewButton.command = AbilityPreviewCommand.id.rawValue
         previewButton.tooltip = "Cast it at a target dummy 10 m away and show the combat log"
-        bar.addChild(previewButton)
+        bar.controls.addChild(previewButton)
         let closeButton = Button("Close", name: "abilityBuilderClose") { [unowned self] in close() }
         closeButton.tooltip = "Stop editing this file"
-        bar.addChild(closeButton)
+        bar.closeButton = closeButton
         let mainScroll = ScrollView(main, name: "abilityBuilderPreviewScroll")
         mainScroll.style.grow = 1
         mainScroll.style.shrink = 1

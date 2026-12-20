@@ -84,8 +84,6 @@ public final class DataTableWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        title.style.shrink = 1
-        title.icon = EditorIcons.asset(.model)
         filterField.style.grow = 1
         filterField.onChange = { [unowned self] text in
             filterText = text
@@ -95,8 +93,9 @@ public final class DataTableWorkspace {
         addRowButton.command = TableEditCommand.id.rawValue
         addRowButton.tooltip = "Add a row with every column at its default"
         let closeButton = Button("Close", name: "dataTableClose") { [unowned self] in self.close() }
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "dataTableToolbar",
-                         [title, filterField, countLabel, addRowButton, closeButton])
+        let bar = BuilderToolbar(panelID: EditorLayout.dataTable, title: title, name: "dataTableToolbar")
+        bar.controls.addChildren([filterField, countLabel, addRowButton])
+        bar.closeButton = closeButton
         let scroll = ScrollView(gridHost, name: "dataTableScroll")
         scroll.scrollsHorizontally = true
         scroll.style.grow = 1
@@ -288,39 +287,39 @@ public final class DataTableWorkspace {
     private static let idWidth: Float = 130
     private static let cellWidth: Float = 130
 
+    /// The grid's columns: the rows' Delete buttons, the id, then the table's columns.
+    private var gridColumns: BuilderGridColumns {
+        BuilderGridColumns([BuilderGridColumns.rowButtonWidth, Self.idWidth] + table.columns.map { _ in Self.cellWidth })
+    }
+
     private func headerRow() -> Widget {
-        func header(_ name: String, width: Float) -> Button {
+        func header(_ name: String) -> Button {
             let arrow = sortColumn == name ? (sortAscending ? " ▲" : " ▼") : ""
             let button = Button(name + arrow, name: "dataTableHeader.\(name)") { [unowned self] in
                 sort(by: name)
                 selectedColumn = name == "id" ? selectedColumn : name
             }
-            button.style.width = width
             button.tooltip = "Sort by \(name); click again to reverse"
             return button
         }
-        let delete = Spacer()
-        delete.style.width = 28
-        return HStack(spacing: 2, [delete, header("id", width: Self.idWidth)] + table.columns.map { header($0.name, width: Self.cellWidth) })
+        let delete = BuilderGridColumns.blankHeader(tooltip: "Delete a row with its button")
+        return gridColumns.row([delete, header("id")] + table.columns.map { header($0.name) }, name: "dataTableHeader")
     }
 
     private func gridRow(_ index: Int, _ cellIssues: [String: String]) -> Widget {
         let row = table.rows[index]
-        let remove = Button("×", name: "dataTableDelete.\(row.id)") { [unowned self] in deleteRow(row.id) }
-        remove.style.width = 28
-        remove.tooltip = "Delete this row"
+        let remove = BuilderGridColumns.rowButton("Delete Row", icon: "trash-2", name: "dataTableDelete.\(row.id)",
+                                                  tooltip: "Delete this row") { [unowned self] in deleteRow(row.id) }
         let id = TextField(text: row.id, name: "dataTableCell.\(row.id).id")
-        id.style.width = Self.idWidth
         id.onEndEditing = { [unowned self] text in renameRow(row.id, to: text) }
         id.onSubmit = { [unowned self] text in renameRow(row.id, to: text) }
         var widgets: [Widget] = [remove, id]
         for column in table.columns {
             let cell = cellWidget(row: row, column: column)
-            cell.style.width = Self.cellWidth
             cell.tooltip = cellIssues["\(row.id)\u{1F}\(column.name)"].map { "Problem: \($0)" } ?? column.type.rawValue
             widgets.append(cell)
         }
-        return HStack(spacing: 2, widgets)
+        return gridColumns.row(widgets)
     }
 
     private func cellWidget(row: DataTableRow, column: DataTableColumn) -> Widget {
@@ -359,6 +358,8 @@ public final class DataTableWorkspace {
 
     private func layOutSidebar(_ issues: [DataTableIssue]) {
         sidebar.addChild(Label("Columns", role: .secondary))
+        // The id isn't one of the table's columns: every row has one, its key (renamed in the grid).
+        sidebar.addChild(note("Every row also has an id, its unique key: the grid's first column."))
         let list = ListView(items: table.columns.map { "\($0.name)  ·  \($0.type.rawValue)" }, name: "dataTableColumns")
         list.style.height = 110
         if let selectedColumn, let row = table.columns.firstIndex(where: { $0.name == selectedColumn }) { list.selectRow(row, reveal: true) }

@@ -92,8 +92,6 @@ public final class BehaviorTreeWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        title.style.shrink = 1
-        title.icon = EditorIcons.named("network")
         debugLabel.style.grow = 1
         debugLabel.style.shrink = 1
         debugPicker.tooltip = "The playing entity whose running path is highlighted"
@@ -107,8 +105,9 @@ public final class BehaviorTreeWorkspace {
         zoomIn.tooltip = "Zoom in"
         let fit = Button("Fit", name: "behaviorFit") { [unowned self] in canvas.frameAll() }
         fit.tooltip = "Show the whole tree"
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "behaviorToolbar",
-                         [title, debugLabel, debugPicker, zoomOut, zoomIn, fit, closeButton])
+        let bar = BuilderToolbar(panelID: EditorLayout.behaviorTree, title: title, name: "behaviorToolbar")
+        bar.controls.addChildren([debugLabel, debugPicker, zoomOut, zoomIn, fit])
+        bar.closeButton = closeButton
         canvas.style.grow = 1
         canvas.style.shrink = 1
         canvas.onSelect = { [unowned self] id in select(id) }

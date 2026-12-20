@@ -249,7 +249,6 @@ public final class SoundBuilderWorkspace {
             sidebar.addChild(builder.view)
         }
         title.text = session.assets?.record(id)?.fileName ?? "Sound Builder"
-        title.icon = EditorIcons.asset(.audio)
         playButton.isEnabled = true
         exportButton.isEnabled = true
         updateWaveform()
@@ -271,25 +270,22 @@ public final class SoundBuilderWorkspace {
     }
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "soundBuilderToolbar")
-        title.style.shrink = 1
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.soundBuilder, title: title, name: "soundBuilderToolbar")
         playButton.action = { [unowned self] in _ = play() }
         playButton.command = SoundBuildPlayCommand.id.rawValue
         playButton.tooltip = "Play the sound"
-        bar.addChild(playButton)
+        bar.controls.addChild(playButton)
         autoPlayToggle.isOn = autoPlay
         autoPlayToggle.onChange = { [unowned self] on in autoPlay = on }
         autoPlayToggle.tooltip = "Play the sound after each change"
-        bar.addChild(autoPlayToggle)
+        bar.controls.addChild(autoPlayToggle)
         exportButton.action = { [unowned self] in _ = exportWAV() }
         exportButton.command = SoundBuildExportWAVCommand.id.rawValue
         exportButton.tooltip = "Write the sound as a .wav file"
-        bar.addChild(exportButton)
+        bar.controls.addChild(exportButton)
         let closeButton = Button("Close", name: "soundBuilderClose") { [unowned self] in self.close() }
         closeButton.tooltip = "Stop editing this sound"
-        bar.addChild(closeButton)
+        bar.closeButton = closeButton
 
         waveform.style.grow = 1
         waveform.style.shrink = 1
@@ -304,7 +300,6 @@ public final class SoundBuilderWorkspace {
 
     private func showEmpty() {
         title.text = "Sound Builder"
-        title.icon = EditorIcons.asset(.audio)
         playButton.isEnabled = false
         exportButton.isEnabled = false
         waveform.peaks = []

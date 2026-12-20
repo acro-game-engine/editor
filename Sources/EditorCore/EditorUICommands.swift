@@ -885,7 +885,7 @@ public enum PanelOpenCommand: EditorCommand {
 
     public static let id: CommandID = "panel.open"
     public static let title = "Open Panel"
-    public static let doc = "Opens a closed panel (where the default layout has it, or at `placement`) and brings it to the front; an open one just comes to the front."
+    public static let doc = "Opens a closed panel (where the default layout has it — builder tabs tabbed with the Scene view, as opening a file puts them — or at `placement`) and brings it to the front; an open one just comes to the front."
     public static let isIdempotent = true
     public static func isAvailable(in session: EditorSession) -> Bool { session.uiApp != nil }
     public static func unavailableReason(in session: EditorSession) -> String? { noUIReason }
@@ -1047,8 +1047,12 @@ public enum AssetOpenPopOutCommand: EditorCommand {
 
 extension EditorLayout {
     /// Where a closed panel goes back to: with an open panel of its default tab group, else
-    /// the side the default layout has it on.
+    /// the side the default layout has it on. Builder tabs go where opening a file puts them
+    /// (`EditorApp.showBuilderPanel`): tabbed with the Scene view, however they are opened.
     @MainActor public static func defaultPosition(of id: String, in dock: DockSpace) -> DockPosition {
+        if EditorBuilderRegistry.panelOrder.contains(id) {
+            return dock.isOpen(viewport) ? .tab(with: viewport) : .edge(.bottom)
+        }
         let bottom = [assets, console, activity, stats]
         if bottom.contains(id) {
             if let other = bottom.first(where: { $0 != id && dock.isOpen($0) }) { return .tab(with: other) }

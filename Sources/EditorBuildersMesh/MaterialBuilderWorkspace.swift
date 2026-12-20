@@ -360,7 +360,6 @@ public final class MaterialBuilderWorkspace {
             buildForm()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Material Builder"
-        title.icon = EditorIcons.named("palette")
         return true
     }
 
@@ -394,10 +393,7 @@ public final class MaterialBuilderWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "materialToolbar")
-        title.style.shrink = 1
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.materialBuilder, title: title, name: "materialToolbar")
         shapePicker.tooltip = "What the preview shows the material on (Selected: every mesh of the scene's selection, at its scale and arrangement)"
         shapePicker.onChange = { [unowned self] i in setPreview(shape: PreviewShape.allCases[i]) }
         lightPicker.tooltip = "Preview lighting"
@@ -408,7 +404,8 @@ public final class MaterialBuilderWorkspace {
         animateToggle.onChange = { [unowned self] on in animates = on }
         let closeButton = Button("Close", name: "materialClose") { [unowned self] in self.close() }
         closeButton.tooltip = "Stop editing this material"
-        bar.addChildren([shapePicker, lightPicker, backgroundPicker, animateToggle, closeButton])
+        bar.controls.addChildren([shapePicker, lightPicker, backgroundPicker, animateToggle])
+        bar.closeButton = closeButton
 
         canvas.onSelect = { [unowned self] id in select(id) }
         canvas.onLink = { [unowned self] source, target, detached in
@@ -442,7 +439,6 @@ public final class MaterialBuilderWorkspace {
 
     private func showEmpty() {
         title.text = "Material Builder"
-        title.icon = EditorIcons.named("palette")
         sidebar.removeAllChildren()
         canvas.graph = MaterialGraph()
         let note = Label("Double-click a .material file in the Assets panel (or use Open in Material Builder in its inspector) to edit "

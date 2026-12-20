@@ -116,11 +116,7 @@ public final class WeaponWorkspace {
     // MARK: Layout
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "weaponBuilderToolbar")
-        title.style.shrink = 1
-        title.icon = EditorIcons.named("crosshair")
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.weaponBuilder, title: title, name: "weaponBuilderToolbar")
         aimingToggle.tooltip = "Plot it aiming down sights (spread × spread.aiming)"
         aimingToggle.onChange = { [unowned self] on in
             aiming = on
@@ -131,11 +127,11 @@ public final class WeaponWorkspace {
             moving = on
             runPreview()
         }
-        bar.addChild(aimingToggle)
-        bar.addChild(movingToggle)
+        bar.controls.addChild(aimingToggle)
+        bar.controls.addChild(movingToggle)
         let closeButton = Button("Close", name: "weaponBuilderClose") { [unowned self] in close() }
         closeButton.tooltip = "Stop editing this file"
-        bar.addChild(closeButton)
+        bar.closeButton = closeButton
         let mainScroll = ScrollView(main, name: "weaponBuilderPreviewScroll")
         mainScroll.style.grow = 1
         mainScroll.style.shrink = 1

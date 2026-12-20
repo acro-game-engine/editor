@@ -142,14 +142,10 @@ public final class BrainWorkspace {
     // MARK: Layout
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "brainBuilderToolbar")
-        title.style.shrink = 1
-        title.icon = EditorIcons.named("lightbulb")
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.brainBuilder, title: title, name: "brainBuilderToolbar")
         let closeButton = Button("Close", name: "brainBuilderClose") { [unowned self] in close() }
         closeButton.tooltip = "Stop editing this file"
-        bar.addChild(closeButton)
+        bar.closeButton = closeButton
         let mainScroll = ScrollView(main, name: "brainBuilderMainScroll")
         mainScroll.style.grow = 1
         mainScroll.style.shrink = 1

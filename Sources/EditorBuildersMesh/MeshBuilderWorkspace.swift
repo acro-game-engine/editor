@@ -170,7 +170,6 @@ public final class MeshBuilderWorkspace {
             sidebar.addChild(builder.view)
         }
         title.text = session.assets?.record(id)?.fileName ?? "Mesh Builder"
-        title.icon = EditorIcons.asset(.model)
         return true
     }
 
@@ -189,15 +188,12 @@ public final class MeshBuilderWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "meshBuilderToolbar")
-        title.style.shrink = 1
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.meshBuilder, title: title, name: "meshBuilderToolbar")
         for tool in EditorTool.allCases {
             let button = Button(tool.title, name: "meshBuilderTool.\(tool.rawValue)") { [unowned self] in session.tool = tool }
             button.tooltip = "\(tool.title) the selected part with the gizmo"
             toolButtons[tool] = button
-            bar.addChild(button)
+            bar.controls.addChild(button)
         }
         handleBar.addChild(handleTitle)
         let handleActions: [(String, String, String, () -> Void)] = [
@@ -223,16 +219,16 @@ public final class MeshBuilderWorkspace {
         }
         handleBar.addChild(Separator(.vertical))
         handleBar.isHidden = true
-        bar.addChild(handleBar)
+        bar.controls.addChild(handleBar)
         let frame = Button("Frame", name: "meshBuilderFrame") { [unowned self] in frameModel() }
         frame.tooltip = "Fit the whole model in the view"
-        bar.addChild(frame)
+        bar.controls.addChild(frame)
         animateToggle.onChange = { [unowned self] on in setPreviewingAnimation(on) }
         animateToggle.tooltip = "Play the model's animations here"
-        bar.addChild(animateToggle)
+        bar.controls.addChild(animateToggle)
         let closeButton = Button("Close", name: "meshBuilderClose") { [unowned self] in self.close() }
         closeButton.tooltip = "Stop editing this mesh build"
-        bar.addChild(closeButton)
+        bar.closeButton = closeButton
 
         viewportWidget.style.grow = 1
         viewportWidget.style.shrink = 1
@@ -266,7 +262,6 @@ public final class MeshBuilderWorkspace {
 
     private func showEmpty() {
         title.text = "Mesh Builder"
-        title.icon = EditorIcons.asset(.model)
         sidebar.removeAllChildren()
         let note = Label("Double-click a .meshbuild file in the Assets panel to edit it here, or make one with the Assets panel's "
                          + "New Mesh Build (right-click).", role: .caption)

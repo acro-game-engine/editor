@@ -6421,7 +6421,7 @@ Result:
 
 **Open Panel** · _idempotent_
 
-Opens a closed panel (where the default layout has it, or at `placement`) and brings it to the front; an open one just comes to the front.
+Opens a closed panel (where the default layout has it — builder tabs tabbed with the Scene view, as opening a file puts them — or at `placement`) and brings it to the front; an open one just comes to the front.
 
 Arguments:
 

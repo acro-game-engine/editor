@@ -92,9 +92,7 @@ public final class DialogueWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        title.style.shrink = 1
-        title.icon = EditorIcons.asset(.model)
-        var buttons: [Widget] = [title, Spacer()]
+        var buttons: [Widget] = []
         for type in DialogueNodeType.allCases {
             let button = Button("+ \(type.rawValue.capitalized)", name: "dialogueAdd.\(type.rawValue)") { [unowned self] in addNode(type) }
             button.command = DialogueEditCommand.id.rawValue
@@ -111,8 +109,10 @@ public final class DialogueWorkspace {
         keys.command = DialogueEditCommand.id.rawValue
         keys.tooltip = "Give every line and option without a localization key one (<file>.<node>)"
         let close = Button("Close", name: "dialogueClose") { [unowned self] in self.close() }
-        buttons += [delete, layout, keys, close]
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "dialogueToolbar", buttons)
+        buttons += [delete, layout, keys]
+        let bar = BuilderToolbar(panelID: EditorLayout.dialogueBuilder, title: title, name: "dialogueToolbar")
+        bar.controls.addChildren(buttons)
+        bar.closeButton = close
 
         graph.style.grow = 1
         graph.style.shrink = 1

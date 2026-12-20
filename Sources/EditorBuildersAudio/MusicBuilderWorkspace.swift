@@ -70,7 +70,6 @@ public final class MusicBuilderWorkspace {
             pending = nil
         }
         title.text = session.assets?.record(id)?.fileName ?? "Music Builder"
-        title.icon = EditorIcons.asset(.audio)
         refreshAll()
         return true
     }
@@ -236,10 +235,7 @@ public final class MusicBuilderWorkspace {
     // MARK: Layout
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "musicBuilderToolbar")
-        title.style.shrink = 1
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.musicBuilder, title: title, name: "musicBuilderToolbar")
         playButton.action = { [unowned self] in _ = play() }
         playButton.command = MusicPlayCommand.id.rawValue
         playButton.tooltip = "Play the whole song"
@@ -253,7 +249,8 @@ public final class MusicBuilderWorkspace {
         loopToggle.tooltip = "Loop what plays"
         let closeButton = Button("Close", name: "musicBuilderClose") { [unowned self] in self.close() }
         closeButton.tooltip = "Stop editing this song"
-        bar.addChildren([playButton, playSectionButton, stopButton, loopToggle] + exportToolbarButtons() + [closeButton])
+        bar.controls.addChildren([playButton, playSectionButton, stopButton, loopToggle] + exportToolbarButtons())
+        bar.closeButton = closeButton
 
         timeline.onSelect = { [unowned self] name in select(section: name) }
         timeline.onPlayFrom = { [unowned self] index in _ = play(from: index) }
@@ -277,7 +274,6 @@ public final class MusicBuilderWorkspace {
 
     private func showEmpty() {
         title.text = "Music Builder"
-        title.icon = EditorIcons.asset(.audio)
         [playButton, playSectionButton, stopButton].forEach { $0.isEnabled = false }
         timeline.build = nil
         pianoRoll.build = nil

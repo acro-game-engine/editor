@@ -781,7 +781,7 @@ public final class EditorApp: Game, EditorHost {
             return
         }
         if !EditorLayout.shareGroup(in: dock.layout, id, EditorLayout.viewport) {
-            dock.dock(id, at: dock.isOpen(EditorLayout.viewport) ? .tab(with: EditorLayout.viewport) : .edge(.bottom))
+            dock.dock(id, at: EditorLayout.defaultPosition(of: id, in: dock))
         }
         dock.focusPanel(id)
     }
