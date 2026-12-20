@@ -101,24 +101,47 @@ final class ProfilerTimelineView: Widget {
         }
         list.drawText(String(format: "GPU %.1f ms", scaleMs), at: Vec2(gpuLane.x + 4, gpuLane.y + 2), size: size,
                       color: theme.secondaryTextColor, font: theme.font)
-        // Draws and triangles: two lines, each scaled to its own peak.
+        // Draws and triangles: two lines, each scaled to its own peak, under a legend strip (the
+        // lines never run through their labels). With fewer frames recorded than the width
+        // holds, the series start part-way across: the newest frame is always at the right.
+        let legendHeight = (theme.lineHeight(size) + 2).rounded()
+        func plotArea(_ lane: UIRect) -> UIRect {
+            UIRect(x: lane.x, y: lane.y + legendHeight, width: lane.width, height: max(lane.height - legendHeight, 4))
+        }
         func plot(_ values: [Double], in lane: UIRect, color: UIColor) {
             guard let top = values.max(), top > 0 else { return }
+            let area = plotArea(lane)
+            let thickness = max(2 * line, 1.5)
             for (i, value) in values.reversed().enumerated() {
-                let h = max(Float(value / top) * lane.height, line)
+                let y = area.y + (area.height - thickness) * (1 - Float(value / top))
                 let x = right - Float(i + 1) * barWidth
-                list.fillRect(UIRect(x: x, y: lane.y + lane.height - h, width: max(barWidth - line, line), height: min(h, 2 * line + 1)), color: color)
+                list.fillRect(UIRect(x: x, y: y, width: barWidth, height: thickness), color: color)
             }
         }
-        plot(shown.map { Double($0.draws) }, in: countLane, color: theme.accent)
-        plot(shown.map { Double($0.triangles) }, in: countLane, color: theme.warningTextColor)
-        plot(shown.map { Double($0.gpuMemoryBytes) }, in: memoryLane, color: theme.textColor)
+        let series = Self.seriesColors(theme)
+        plot(shown.map { Double($0.draws) }, in: countLane, color: series.draws)
+        plot(shown.map { Double($0.triangles) }, in: countLane, color: series.triangles)
+        plot(shown.map { Double($0.gpuMemoryBytes) }, in: memoryLane, color: series.memory)
         let last = shown.last!
-        list.drawText("\(last.draws) draws", at: Vec2(countLane.x + 4, countLane.y), size: size, color: theme.accent, font: theme.font)
-        list.drawText("\(last.triangles) triangles", at: Vec2(countLane.x + 90, countLane.y), size: size,
-                      color: theme.warningTextColor, font: theme.font)
-        list.drawText(String(format: "GPU memory %.1f MB", Double(last.gpuMemoryBytes) / 1_048_576), at: Vec2(memoryLane.x + 4, memoryLane.y),
-                      size: size, color: theme.textColor, font: theme.font)
+        // Legend: a swatch in the series' color, then its latest value.
+        func legend(_ entries: [(String, UIColor)], in lane: UIRect) {
+            var x = lane.x + 4
+            for (text, color) in entries {
+                let layout = context?.textLayout(text, size: size) ?? TextLayout(text, font: theme.font, size: size)
+                let swatch = UIRect(x: x, y: lane.y + (legendHeight - 8) / 2, width: 8, height: 8)
+                list.fillRect(swatch, color: color, radii: UICornerRadii(2))
+                list.drawText(layout, font: theme.font, at: Vec2(snap(x + 12), snap(lane.y + (legendHeight - layout.height) / 2)),
+                              color: theme.secondaryTextColor)
+                x += 12 + layout.width + 14
+            }
+        }
+        legend([("\(last.draws) draws", series.draws), ("\(last.triangles) triangles", series.triangles)], in: countLane)
+        legend([(String(format: "GPU memory %.1f MB", Double(last.gpuMemoryBytes) / 1_048_576), series.memory)], in: memoryLane)
+    }
+
+    /// The colors of the draws, triangles and GPU memory lines (and their legend swatches).
+    static func seriesColors(_ theme: UITheme) -> (draws: UIColor, triangles: UIColor, memory: UIColor) {
+        (theme.accent, theme.warningTextColor, theme.axisColors[1])
     }
 }
 
@@ -143,7 +166,7 @@ public final class ProfilerPanel {
         timeline = ProfilerTimelineView(colors: colors)
         view = VStack(spacing: 4, padding: EdgeInsets(top: 4, left: 4, bottom: 0, right: 4), name: "profilerPanel")
         captureButton.command = ProfilerCaptureCommand.id.rawValue
-        captureButton.tooltip = "Record the next 120 frames as a capture (saved in Library/Profiles; profiler.compare compares two)"
+        captureButton.tooltip = "Record the next 120 frames as a capture (saved in Library/Profiles, where two captures can be compared)"
         captureButton.icon = EditorIcons.named("circle-dot")
         captureButton.action = { [unowned session] in
             _ = try? session.commands.start(ProfilerCaptureCommand.self, .init(frames: 120)).onFinish { outcome in
@@ -163,10 +186,19 @@ public final class ProfilerPanel {
         let scroll = ScrollView(rows, name: "profilerScroll")
         scroll.style.grow = 1
         scroll.style.shrink = 1
-        timeline.style.shrink = 0
-        view.addChildren([bar, timeline, scroll])
-        view.tooltip = "Per-pass GPU times, draws, triangles and GPU memory of the last frames"
+        // At least three passes show; a short panel shrinks the timeline first.
+        scroll.style.minHeight = 64
+        timeline.style.shrink = 1
+        timeline.style.minHeight = 120
+        // The table's header stays put while its rows scroll.
+        let header = Self.makeRow()
+        header.padding = EdgeInsets(horizontal: 8, vertical: 0)
+        for (cell, text) in zip(header.children.dropFirst(), ["Pass", "Median", "p95", "Share"]) { (cell as? Label)?.text = text }
+        tableHeader = header
+        view.addChildren([bar, timeline, header, scroll])
     }
+
+    private var tableHeader: HStack?
 
     /// Redraws from the engine's recorder a few times per second (not while paused).
     public func refresh(time: Double) {
@@ -184,15 +216,15 @@ public final class ProfilerPanel {
             ? "GPU " + String(format: "%.2f", capture.gpu.ms) + " ms median · \(Int(capture.draws.ms)) draws · \(Int(capture.triangles.ms)) triangles · "
                 + String(format: "%.0f", capture.gpuMemoryMB) + " MB GPU"
             : "\(recorder.backend): no per-pass GPU times on this backend"
-        let lines = [("Pass", "Median", "p95", "Share")] + capture.passes.map {
+        let lines = capture.passes.map {
             ($0.pass, String(format: "%.3f ms", $0.ms), String(format: "%.3f ms", $0.p95), String(format: "%.0f%%", $0.share * 100))
         }
         while rows.children.count < lines.count { rows.addChild(Self.makeRow()) }
         while rows.children.count > lines.count { rows.children.last?.removeFromParent() }
-        for (index, (row, line)) in zip(rows.children, lines).enumerated() {
+        for (row, line) in zip(rows.children, lines) {
             let cells = row.children
             guard cells.count == 5 else { continue }
-            (cells[0] as? ColorSwatchDot)?.color = index == 0 ? .clear : colors.color(line.0)
+            (cells[0] as? ColorSwatchDot)?.color = colors.color(line.0)
             for (cell, text) in zip(cells.dropFirst(), [line.0, line.1, line.2, line.3]) {
                 if let label = cell as? Label, label.text != text { label.text = text }
             }
@@ -207,6 +239,7 @@ public final class ProfilerPanel {
         let cells: [Widget] = [ColorSwatchDot(), name] + (0..<3).map { _ in
             let label = Label("", role: .secondary)
             label.style.width = 80
+            label.alignment = .right
             return label
         }
         return HStack(spacing: 6, padding: EdgeInsets(horizontal: 0, vertical: 0), cells)
@@ -252,6 +285,30 @@ final class MemoryBudgetBar: Widget {
     }
 }
 
+/// One row of the Memory panel's table.
+struct MemoryRow: Equatable {
+    var name: String
+    var cpu: String
+    var gpu: String
+    /// Use against the budget (1 = all of it), nil without a budget.
+    var budget: Double?
+    /// A heading or a note rather than an entry.
+    var isHeading = false
+    /// Nesting under the row above ("gpu.buffer" under "gpu").
+    var depth = 0
+
+    /// "12.5 MB", or "—" for nothing.
+    static func megabytes(_ mb: Double) -> String { mb > 0 ? String(format: "%.1f MB", mb) : "—" }
+
+    /// How deep `id` sits under the ids before it: one level per dotted parent that is listed
+    /// ("gpu.texture" is 1 under "gpu", "asset.mesh" 0 without an "asset" row).
+    static func depth(of id: String, among ids: Set<String>) -> Int {
+        let parts = id.split(separator: ".")
+        guard parts.count > 1 else { return 0 }
+        return (1..<parts.count).filter { ids.contains(parts[0..<$0].joined(separator: ".")) }.count
+    }
+}
+
 /// The Memory panel (see the notes at the top).
 @MainActor
 public final class MemoryPanel {
@@ -265,17 +322,23 @@ public final class MemoryPanel {
     private let rows = VStack(spacing: 2, padding: EdgeInsets(top: 4, left: 8, bottom: 4, right: 8), name: "memoryRows")
     private var lastRefresh = -Double.infinity
     static let platforms = ["default"] + CookPlatform.allCases.map(\.rawValue)
+    /// What the platform picker shows ("macOS", not "macos").
+    static let platformTitles = ["Default"] + CookPlatform.allCases.map(\.title)
     /// The project check's result for the platform shown (cleared when the platform changes).
     private var checked: MemoryReportResult?
+    /// The rows shown (for tests).
+    private(set) var shownRows: [MemoryRow] = []
+    static let nameWidth: Float = 220
+    static let indent: Float = 14
 
     public init(session: EditorSession) {
         self.session = session
-        platform = Dropdown(options: Self.platforms, name: "memoryPlatform")
+        platform = Dropdown(options: Self.platformTitles, name: "memoryPlatform")
         platform.style.width = 110
         platform.select(Self.platforms.firstIndex(of: CookPlatform.current.rawValue) ?? 0)
         platform.tooltip = "The platform whose budget the bars show (Project.json memory.budgets)"
         platform.command = MemoryGetCommand.id.rawValue
-        view = VStack(spacing: 4, padding: EdgeInsets(top: 4, left: 4, bottom: 0, right: 4), name: "memoryPanel")
+        view = VStack(spacing: 4, padding: EdgeInsets(top: 4, left: 4, bottom: 4, right: 4), name: "memoryPanel")
         checkButton.command = MemoryCheckCommand.id.rawValue
         checkButton.tooltip = "Estimate every asset of the project and check the budget (as Editor --memory-check does)"
         checkButton.icon = EditorIcons.named("layers")
@@ -288,7 +351,7 @@ public final class MemoryPanel {
                   let report = result.platforms.first else { return }
             checked = report
             for violation in report.overBudget { session.log.warning("Memory budget: " + violation.message) }
-            if report.overBudget.isEmpty { session.log.info("Memory budget (\(report.platform)): the project's assets fit") }
+            if report.overBudget.isEmpty { session.log.info("Memory budget (\(Self.title(report.platform))): the project's assets fit") }
             lastRefresh = -.infinity
         }
         let bar = HStack(spacing: 8, padding: EdgeInsets(horizontal: 4, vertical: 0), name: "memoryBar", [
@@ -299,61 +362,88 @@ public final class MemoryPanel {
         scroll.style.grow = 1
         scroll.style.shrink = 1
         view.addChildren([bar, scroll])
-        view.tooltip = "Memory by asset type and system, against the project's budgets"
     }
 
     var selectedPlatform: String { Self.platforms[max(platform.selectedIndex, 0)] }
+
+    /// "macOS" for "macos"; other names as they are.
+    static func title(_ platform: String) -> String { CookPlatform(rawValue: platform)?.title ?? platform }
 
     public func refresh(time: Double) {
         guard time - lastRefresh >= interval else { return }
         lastRefresh = time
         guard let live = try? session.commands.run(MemoryGetCommand.self, .init(platform: selectedPlatform)) else { return }
-        var lines: [(String, String, String, Double?, Bool)] = []
-        func add(_ id: String, cpu: Double, gpu: Double, used: Double) {
-            let limit = live.budget[id]
-            lines.append((id, cpu > 0 ? String(format: "%.1f MB", cpu) : "", gpu > 0 ? String(format: "%.1f MB", gpu) : "",
-                          limit.map { $0 > 0 ? used / $0 : (used > 0 ? 2 : 0) }, false))
+        var lines: [MemoryRow] = [MemoryRow(name: "Entry", cpu: "CPU", gpu: "GPU", budget: nil, isHeading: true)]
+        func add(_ id: String, cpu: Double, gpu: Double, used: Double, budget: [String: Double], ids: Set<String>) {
+            let limit = budget[id]
+            lines.append(MemoryRow(name: id, cpu: MemoryRow.megabytes(cpu), gpu: MemoryRow.megabytes(gpu),
+                                   budget: limit.map { $0 > 0 ? used / $0 : (used > 0 ? 2 : 0) }, depth: MemoryRow.depth(of: id, among: ids)))
         }
-        lines.append(("Entry", "CPU", "GPU", nil, true))
-        add("gpu", cpu: 0, gpu: live.gpuMB, used: live.gpuMB)
-        add("cpu", cpu: live.cpuMB, gpu: 0, used: live.cpuMB)
-        for entry in live.entries { add(entry.id, cpu: entry.cpuMB, gpu: entry.gpuMB, used: entry.cpuMB + entry.gpuMB) }
+        let liveIDs = Set(["gpu", "cpu"] + live.entries.map(\.id))
+        add("gpu", cpu: 0, gpu: live.gpuMB, used: live.gpuMB, budget: live.budget, ids: liveIDs)
+        // Children right after their parent ("cpu.process" under "cpu", not after the gpu entries).
+        let parents = ["gpu", "cpu"]
+        let children = live.entries.filter { e in parents.contains { e.id.hasPrefix($0 + ".") } }
+        for entry in children where entry.id.hasPrefix("gpu.") {
+            add(entry.id, cpu: entry.cpuMB, gpu: entry.gpuMB, used: entry.cpuMB + entry.gpuMB, budget: live.budget, ids: liveIDs)
+        }
+        add("cpu", cpu: live.cpuMB, gpu: 0, used: live.cpuMB, budget: live.budget, ids: liveIDs)
+        for entry in children where entry.id.hasPrefix("cpu.") {
+            add(entry.id, cpu: entry.cpuMB, gpu: entry.gpuMB, used: entry.cpuMB + entry.gpuMB, budget: live.budget, ids: liveIDs)
+        }
+        for entry in live.entries where !children.contains(where: { $0.id == entry.id }) {
+            add(entry.id, cpu: entry.cpuMB, gpu: entry.gpuMB, used: entry.cpuMB + entry.gpuMB, budget: live.budget, ids: liveIDs)
+        }
         if let checked {
-            lines.append(("Project estimate (\(checked.platform))", "", "", nil, true))
-            add("gpu (estimate)", cpu: 0, gpu: checked.gpuMB, used: checked.gpuMB)
-            for entry in checked.entries { add(entry.id + " (all)", cpu: entry.cpuMB, gpu: entry.gpuMB, used: entry.cpuMB + entry.gpuMB) }
-            for violation in checked.overBudget { lines.append(("over: " + violation.message, "", "", nil, true)) }
+            lines.append(MemoryRow(name: "Project estimate (\(Self.title(checked.platform)))", cpu: "", gpu: "", budget: nil, isHeading: true))
+            add("gpu (estimate)", cpu: 0, gpu: checked.gpuMB, used: checked.gpuMB, budget: [:], ids: [])
+            for entry in checked.entries {
+                add(entry.id + " (all)", cpu: entry.cpuMB, gpu: entry.gpuMB, used: entry.cpuMB + entry.gpuMB, budget: [:], ids: [])
+            }
+            for violation in checked.overBudget {
+                lines.append(MemoryRow(name: "over: " + violation.message, cpu: "", gpu: "", budget: nil, isHeading: true))
+            }
         }
         let over = live.overBudget.count + (checked?.overBudget.count ?? 0)
         summary.text = String(format: "GPU %.0f MB · CPU %.0f MB", live.gpuMB, live.cpuMB)
             + (live.driverGPUMB.map { String(format: " · driver %.0f MB", $0) } ?? "")
-            + (live.budget.isEmpty ? " · no budget for \(live.platform)" : over == 0 ? " · within budget" : " · \(over) over budget")
+            + (live.budget.isEmpty ? " · no budget for \(Self.title(live.platform))" : over == 0 ? " · within budget" : " · \(over) over budget")
+        shownRows = lines
         while rows.children.count < lines.count { rows.addChild(Self.makeRow()) }
         while rows.children.count > lines.count { rows.children.last?.removeFromParent() }
         for (row, line) in zip(rows.children, lines) {
             let cells = row.children
-            guard cells.count == 4 else { continue }
-            for (cell, text) in zip(cells.prefix(3), [line.0, line.1, line.2]) {
+            guard cells.count == 5 else { continue }
+            for (cell, text) in zip(cells.prefix(3), [line.name, line.cpu, line.gpu]) {
                 if let label = cell as? Label, label.text != text { label.text = text }
             }
-            (cells[3] as? MemoryBudgetBar)?.fraction = line.3
+            (cells[3] as? MemoryBudgetBar)?.fraction = line.budget
             if let label = cells[0] as? Label {
-                let over = (line.3 ?? 0) > 1 || line.0.hasPrefix("over: ")
+                let over = (line.budget ?? 0) > 1 || line.name.hasPrefix("over: ")
                 label.color = over ? view.theme.errorTextColor : nil
+                label.role = line.isHeading && !over ? .body : .secondary
+                let indent = Float(line.depth) * Self.indent
+                if label.padding.left != indent { label.padding = EdgeInsets(top: 0, left: indent, bottom: 0, right: 0) }
+                // Headings and notes run across the number columns.
+                label.style.width = line.isHeading && line.cpu.isEmpty ? nil : Self.nameWidth
+                label.style.grow = line.isHeading && line.cpu.isEmpty ? 1 : 0
             }
+            for cell in cells[1..<3] { cell.isHidden = line.isHeading && line.cpu.isEmpty }
         }
     }
 
+    /// Name, CPU and GPU (right-aligned, next to the name), the budget bar, then the rest of the width.
     private static func makeRow() -> HStack {
         let name = Label("", role: .secondary)
-        name.style.width = 0
-        name.style.grow = 1
+        name.style.width = nameWidth
         name.style.shrink = 1
         let cpu = Label("", role: .secondary), gpu = Label("", role: .secondary)
-        cpu.style.width = 80
-        gpu.style.width = 80
+        for label in [cpu, gpu] {
+            label.style.width = 80
+            label.alignment = .right
+        }
         let budget = MemoryBudgetBar()
         budget.style.width = 100
-        return HStack(spacing: 6, padding: EdgeInsets(horizontal: 0, vertical: 0), [name, cpu, gpu, budget])
+        return HStack(spacing: 10, padding: EdgeInsets(horizontal: 0, vertical: 0), [name, cpu, gpu, budget, Spacer()])
     }
 }

@@ -574,6 +574,13 @@ private let longName = String(repeating: "A Very Long Entity Name That Keeps Goi
             #expect(theme.disabledTextColor.contrastRatio(with: field) >= 3, "\(name): a missing project's name")
             let selected = theme.rowSelectedFocused.composited(over: field)
             #expect(theme.textColor.contrastRatio(with: selected) >= 4.5, "\(name): a selected row's text")
+            // The badge on a selected row (it was accent on the accent selection).
+            for focused in [true, false] {
+                let row = RecentProjectsListView.selectionFill(theme, focused: focused)
+                let onRow = RecentProjectsListView.badgeColors(theme, selection: row)
+                let ratio = onRow.text.contrastRatio(with: onRow.fill.composited(over: row))
+                #expect(ratio >= 4.5, "\(name): Game badge on a selected row \(ratio):1")
+            }
         }
     }
 

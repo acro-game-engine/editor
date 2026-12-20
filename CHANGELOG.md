@@ -4,6 +4,16 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- **Dock panel polish** (UI audit):
+  - **Profiler**: the draws, triangles and GPU memory lines run under a legend (a swatch in each line's color and its latest value) instead of through their labels; the pass table's header stays put and the timeline gives way so whole rows show.
+  - **Console**: warnings and errors are tinted rows with their icon; times read "5:09.8" instead of raw seconds; "1 warning · 1 error"; the horizontal scrollbar no longer covers the last line. Copy keeps the level tags. A project created from the launcher no longer logs "New scene" twice.
+  - **Stats**: label / value rows; the redraw rate ("Redraws 10 per second (on demand while editing)") is told apart from the last frame's time ("16.40 ms (≈61 FPS while redrawing)").
+  - **Memory**: child entries are indented under their parent (and follow it), CPU and GPU sit right-aligned next to the names, empty cells show "—", and platforms read "macOS".
+  - **Network** and the panels' hints name the toolbar's buttons instead of tool ids such as "(net.start)"; the panels no longer show a tooltip over their whole area.
+- **Inspector**: the Material section names the material once (header, preview and buttons; no repeated title, path or second "Material" header); "UV Scale"; rotation shows three decimals like position; the hex code on a white Base Color is readable; the last field clears the Add Component button.
+- **Play mode is obvious**: a green frame around the dock (amber while paused) and a "Playing" / "Paused" pill beside Play; the Game view's caption no longer repeats the camera's name ("Main Camera · Main Camera").
+- **Themes**: tooltips follow the theme and sit under the control they describe; Light and High Contrast selections are clearly visible; the launcher's Game badge reads on a selected row, and the launcher recolors when the theme changes.
+
 ## [1.30.0] - 2026-12-19
 
 - **New scenes start empty**: New Scene, `scene.new`, `files.newScene`, the editor's start and Close Project give a scene with no entities. The starter scene (camera, sun, floor, primitives) is `scene.new` with `template: "starter"` or the Starter project template; screenshot runs (`ENGINE_SCREENSHOT`) still start with it.

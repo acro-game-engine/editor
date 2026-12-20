@@ -428,13 +428,15 @@ public final class EditorSession {
         return open(path: failed.path)
     }
 
+    /// Starts a new untitled scene. `logs` false: quietly (behind the launcher, where nobody sees
+    /// it; a project created there then logged "New scene" a second time).
     @discardableResult
-    public func newDocument(empty: Bool = false) -> Bool {
+    public func newDocument(empty: Bool = false, logs: Bool = true) -> Bool {
         guard !refuseWhilePlaying("New") else { return false }
         onWillReplaceWorld?()
         failedSceneOpen = nil
         document.newDocument(empty: empty)
-        log.info("New scene")
+        if logs { log.info("New scene") }
         changed()
         return true
     }

@@ -168,8 +168,10 @@ public final class InspectorPanel {
         addButton.tooltip = "Add a component to the selected entity"
         addButton.icon = EditorIcons.named("plus")
         grid.componentIcon = { EditorIcons.component($0) }
-        // The components, then the material section, scrolling together.
-        scroll = ScrollView(VStack(spacing: 8, name: "inspectorBody", [grid, materialSection.view, replicationSection.view]), name: "inspectorScroll")
+        // The components, then the material section, scrolling together. The bottom padding keeps
+        // the last field clear of the Add Component button below when scrolled to the end.
+        scroll = ScrollView(VStack(spacing: 8, padding: EdgeInsets(top: 0, left: 0, bottom: 10, right: 0), name: "inspectorBody",
+                                   [grid, materialSection.view, replicationSection.view]), name: "inspectorScroll")
 
         grid.appliesEditsToWorld = false
         grid.componentFilter = { $0 != Name.componentName && $0 != PrefabInstance.componentName }

@@ -69,9 +69,9 @@ public final class ConsolePanel {
     }
 
     /// What Copy puts on the clipboard: every entry at the filter's level or above (not only
-    /// the `maxLines` shown), one per line, formatted as shown.
+    /// the `maxLines` shown), one per line, as shown plus the level tag.
     public var copyText: String {
-        log.entries(atLeast: minimumLevel).map(format).joined(separator: "\n")
+        log.entries(atLeast: minimumLevel).map(copyLine).joined(separator: "\n")
     }
 
     /// Rebuilds the lines in the current theme's warning and error colors (after a theme change).
@@ -91,26 +91,58 @@ public final class ConsolePanel {
         shownLevel = minimumLevel
         let entries = log.entries(atLeast: minimumLevel).suffix(maxLines)
         lines.removeAllChildren()
+        let theme = view.theme
         for entry in entries {
             let label = Label(format(entry), role: entry.level == .info ? .secondary : .body)
             label.icon = EditorIcons.log(entry.level)
+            label.padding = EdgeInsets(top: 1, left: 4, bottom: 1, right: 4)
+            label.cornerRadius = theme.rowCornerRadius
+            label.accessibilityLabel = copyLine(entry)
             switch entry.level {
             case .info: break
-            case .warning: label.color = view.theme.warningTextColor
-            case .error: label.color = view.theme.errorTextColor
+            case .warning:
+                // Colored text and icon on a tinted row: found at a glance when scrolling.
+                label.color = theme.warningTextColor
+                label.background = theme.warningTextColor.withAlpha(0.12)
+            case .error:
+                label.color = theme.errorTextColor
+                label.background = theme.errorTextColor.withAlpha(0.12)
             }
             lines.addChild(label)
         }
-        let warnings = log.count(of: .warning), errors = log.count(of: .error)
-        countLabel.text = "\(log.entries.count) messages · \(warnings) warnings · \(errors) errors"
+        countLabel.text = Self.countText(messages: log.entries.count, warnings: log.count(of: .warning), errors: log.count(of: .error))
         if grew { scrollToEnd = true }
     }
 
-    func format(_ entry: LogEntry) -> String {
-        let tag = "[\(entry.level.tag)]".padding(toLength: 8, withPad: " ", startingAt: 0)
-        guard showsTime else { return tag + entry.message }
-        return String(format: "%7.2f  ", entry.time) + tag + entry.message
+    /// "82 messages · 1 warning · 2 errors".
+    static func countText(messages: Int, warnings: Int, errors: Int) -> String {
+        func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
+        return [count(messages, "message"), count(warnings, "warning"), count(errors, "error")].joined(separator: " · ")
     }
+
+    /// A log time (seconds since the editor started) as "m:ss.s", "h:mm:ss" past an hour.
+    static func timestamp(_ seconds: Double) -> String {
+        let seconds = max(seconds, 0)
+        let whole = Int(seconds)
+        if whole >= 3600 { return String(format: "%d:%02d:%02d", whole / 3600, whole / 60 % 60, whole % 60) }
+        return String(format: "%d:%04.1f", whole / 60, seconds.truncatingRemainder(dividingBy: 60))
+    }
+
+    func format(_ entry: LogEntry) -> String {
+        // The level shows as the row's icon and color; copied text keeps it as a tag.
+        guard showsTime else { return entry.message }
+        return Self.timestamp(entry.time).leftPadded(to: 7) + "  " + entry.message
+    }
+
+    /// One copied line: time, level tag and message.
+    func copyLine(_ entry: LogEntry) -> String {
+        let tag = "[\(entry.level.tag)]".padding(toLength: 8, withPad: " ", startingAt: 0)
+        return (showsTime ? Self.timestamp(entry.time).leftPadded(to: 7) + "  " : "") + tag + entry.message
+    }
+}
+
+private extension String {
+    func leftPadded(to width: Int) -> String { count >= width ? self : String(repeating: " ", count: width - count) + self }
 }
 
 /// Numbers for the stats panel, gathered by the host each frame.
@@ -130,52 +162,84 @@ public struct EditorStatsSnapshot: Sendable {
 
     public init() {}
 
-    /// The panel's text, one line per entry.
-    public var lines: [String] {
+    /// The panel's rows: a label, its value, and whether it is a detail of the row above (indented).
+    public var rows: [(label: String, value: String, isDetail: Bool)] {
         func ms(_ seconds: Double) -> String { String(format: "%.2f ms", seconds * 1000) }
-        var lines = [
-            String(format: "%.0f FPS · frame %@", frame.fps, ms(frame.frameTime)),
-            "CPU: update \(ms(frame.updateTime)), render \(ms(frame.renderTime)), UI paint \(ms(uiPaintTime))",
-            "GPU: " + (frame.gpuTime.map(ms) ?? "n/a"),
+        // The editor redraws on demand, so the redraw rate says how busy the UI is, not how fast
+        // a frame is: the frame time (between the last two frames) gives the rate it could run at.
+        let capacity = frame.frameTime > 0 ? String(format: " (≈%.0f FPS while redrawing)", 1 / frame.frameTime) : ""
+        var rows: [(String, String, Bool)] = [
+            ("Redraws", String(format: "%.0f per second", frame.fps) + (isPlaying ? "" : " (on demand while editing)"), false),
+            ("Last frame", ms(frame.frameTime) + capacity, false),
+            ("CPU", "update \(ms(frame.updateTime)) · render \(ms(frame.renderTime)) · UI paint \(ms(uiPaintTime))", false),
+            ("GPU", frame.gpuTime.map(ms) ?? "n/a", false),
         ]
-        for pass in frame.gpuPassTimes { lines.append("    \(pass.name): \(ms(pass.seconds))") }
-        lines += [
-            "Draw calls: \(frame.drawCalls) · triangles: \(frame.triangles)",
-            "Entities: \(entityCount) · viewport \(viewportSize.width)x\(viewportSize.height) px, "
-                + "\(viewportDrawn) drawn / \(viewportCulled) culled",
-            "Undo depth: \(undoDepth) · redo: \(redoDepth)",
-            "Mode: " + (isPlaying ? "playing" : "editing"),
+        for pass in frame.gpuPassTimes { rows.append((pass.name, ms(pass.seconds), true)) }
+        rows += [
+            ("Draw calls", "\(frame.drawCalls) · \(frame.triangles) triangles", false),
+            ("Entities", "\(entityCount)", false),
+            ("Viewport", "\(viewportSize.width)×\(viewportSize.height) px · \(viewportDrawn) drawn, \(viewportCulled) culled", false),
+            ("Undo", "\(undoDepth) steps · redo \(redoDepth)", false),
+            ("Mode", isPlaying ? "Playing" : "Editing", false),
         ]
-        return lines
+        if !backend.isEmpty { rows.append(("GPU device", deviceName.isEmpty ? backend : "\(deviceName) (\(backend))", false)) }
+        return rows.map { (label: $0.0, value: $0.1, isDetail: $0.2) }
+    }
+
+    /// The rows as text, one line each ("Label: value"; details indented).
+    public var lines: [String] {
+        rows.map { ($0.isDetail ? "    " : "") + "\($0.label): \($0.value)" }
     }
 }
 
-/// The stats panel: `EditorStatsSnapshot.lines`, refreshed a few times per second.
+/// The stats panel: `EditorStatsSnapshot.rows` as label / value rows, refreshed a few times per second.
 @MainActor
 public final class StatsPanel {
-    /// The lines, in a scroll view so a short panel can still show them all.
+    /// The rows, in a scroll view so a short panel can still show them all.
     public let view: ScrollView
     private let lines: VStack
     /// Seconds between refreshes (text changes relayout the panel).
     public var interval: Double = 0.25
     private var lastRefresh = -Double.infinity
+    /// Width of the label column.
+    static let labelWidth: Float = 110
 
     public init() {
         lines = VStack(spacing: 3, padding: EdgeInsets(10), name: "statsLines")
         view = ScrollView(lines, name: "statsPanel")
         view.scrollsHorizontally = true
-        view.tooltip = "Frame, CPU and GPU timings, draw calls and editor state"
+    }
+
+    /// The rows' text as shown ("Label: value"), for tests.
+    var shownLines: [String] {
+        lines.children.compactMap { row in
+            let labels = row.children.compactMap { $0 as? Label }
+            return labels.count == 2 ? "\(labels[0].text): \(labels[1].text)" : nil
+        }
     }
 
     public func refresh(_ stats: EditorStatsSnapshot, time: Double) {
         guard time - lastRefresh >= interval else { return }
         lastRefresh = time
-        let lines = stats.lines
+        let rows = stats.rows
         let view = self.lines
-        while view.children.count < lines.count { view.addChild(Label("", role: .secondary)) }
-        while view.children.count > lines.count { view.children.last?.removeFromParent() }
-        for (label, line) in zip(view.children, lines) {
-            if let label = label as? Label, label.text != line { label.text = line }
+        while view.children.count < rows.count {
+            let label = Label("", role: .secondary)
+            label.style.width = Self.labelWidth
+            label.style.shrink = 0
+            let value = Label("", role: .body)
+            view.addChild(HStack(spacing: 8, [label, value]))
+        }
+        while view.children.count > rows.count { view.children.last?.removeFromParent() }
+        for (row, line) in zip(view.children, rows) {
+            let labels = row.children.compactMap { $0 as? Label }
+            guard labels.count == 2 else { continue }
+            if labels[0].text != line.label { labels[0].text = line.label }
+            if labels[1].text != line.value { labels[1].text = line.value }
+            let indent: Float = line.isDetail ? 14 : 0
+            if labels[0].padding.left != indent { labels[0].padding = EdgeInsets(top: 0, left: indent, bottom: 0, right: 0) }
+            let role: LabelRole = line.isDetail ? .secondary : .body
+            if labels[1].role != role { labels[1].role = role }
         }
     }
 }

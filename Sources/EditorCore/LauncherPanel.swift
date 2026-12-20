@@ -160,11 +160,23 @@ final class RecentProjectsListView: RowListView {
         return layout.width
     }
 
-    /// The colors of the Game badge: the accent, lifted until its text reads on the row.
-    static func badgeColors(_ theme: UITheme) -> (text: UIColor, fill: UIColor) {
+    /// The colors of the Game badge: the accent, lifted until its text reads on the row. On a
+    /// selected row (`selection`: its fill as drawn) the accent would vanish into the selection's
+    /// blue: the badge is then a tint of the text color with text-colored lettering.
+    static func badgeColors(_ theme: UITheme, selection: UIColor? = nil) -> (text: UIColor, fill: UIColor) {
+        if let selection {
+            let fill = theme.textColor.withAlpha(0.14)
+            let text = EditorIcons.readable(theme.textColor, on: fill.composited(over: selection), toward: theme.textColor, minimum: 4.5)
+            return (text, fill)
+        }
         let fill = theme.accent.withAlpha(0.16)
         let text = EditorIcons.readable(theme.accent, on: fill.composited(over: theme.fieldBackground), toward: theme.textColor, minimum: 4.5)
         return (text, fill)
+    }
+
+    /// A selected row's fill as drawn over the list.
+    static func selectionFill(_ theme: UITheme, focused: Bool) -> UIColor {
+        (focused ? theme.rowSelectedFocused : theme.rowSelected).composited(over: theme.fieldBackground)
     }
 
     override func drawRow(_ row: Int, in rect: UIRect, list: UIDrawList, theme: UITheme, selected: Bool) {
@@ -199,7 +211,8 @@ final class RecentProjectsListView: RowListView {
                 if over { list.fillRect(frame, color: theme.controlHover, radii: UICornerRadii(theme.smallCornerRadius)) }
                 // Pinned: in the accent; unpinned: only while the row is hovered or selected.
                 if entry.pinned || hovered || selected {
-                    let color = entry.pinned ? Self.badgeColors(theme).text : theme.secondaryTextColor
+                    let color = entry.pinned ? Self.badgeColors(theme, selection: selected ? Self.selectionFill(theme, focused: isFocused) : nil).text
+                        : theme.secondaryTextColor
                     list.drawIcon(EditorIcons.named(entry.pinned ? "pin" : "pin"), in: frame.inset(by: EdgeInsets(6)), color: color)
                 }
             case .remove, .locate:
@@ -224,7 +237,7 @@ final class RecentProjectsListView: RowListView {
         if entry.hasGame && width > badgeWidth + 40 { nameWidth -= badgeWidth + 8 }
         let drawn = drawLine(entry.name, size: theme.fontSize + 1, at: Vec2(x, top), width: nameWidth, color: nameColor, list: list)
         if entry.hasGame && width > badgeWidth + 40 {
-            let colors = Self.badgeColors(theme)
+            let colors = Self.badgeColors(theme, selection: selected ? Self.selectionFill(theme, focused: isFocused) : nil)
             let badge = UIRect(x: snap(x + drawn + 8), y: top + 1, width: badgeWidth, height: 17)
             list.fillRect(badge, color: colors.fill, radii: UICornerRadii(8.5))
             list.drawIcon(EditorIcons.named("gamepad-2"), in: UIRect(x: badge.x + 5, y: badge.y + 2, width: 13, height: 13),
@@ -289,6 +302,14 @@ final class LauncherView {
     let openConfirm = Button("Open", role: .primary, name: "openProject")
     let createHereButton = Button("Create Project Here", name: "createProjectHere")
     private let openPage: VStack
+    private var sidebar: VStack!
+    private var main: VStack!
+
+    /// Repaints the surfaces colored when it was built (after a theme change).
+    func recolor(_ theme: UITheme) {
+        sidebar.background = theme.panelBackground
+        main.background = theme.fieldBackground
+    }
     /// Set while Open… is locating a missing recent project (its path in the list).
     private(set) var locating: String?
 
@@ -424,6 +445,8 @@ final class LauncherView {
         let rule = Separator(.vertical)
         rule.style.alignSelf = .stretch
         view = HStack(spacing: 0, alignment: .stretch, name: "launcher", [sidebar, rule, main])
+        self.sidebar = sidebar
+        self.main = main
         view.style.grow = 1
         view.isHidden = true
 

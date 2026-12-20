@@ -5,9 +5,9 @@ import Foundation
 // MeshRenderer, viewed and edited without leaving the object.
 //
 //   ▾ Material                 [■ Brick                    … ]   ← header: fold, the material (opens the picker)
-//     ┌──────┐ Brick
-//     │ ◯◯◯◯ │ Materials/Brick.material
-//     └──────┘ [Open in Material Builder] [Select]
+//     ┌────┐
+//     │ ◯◯ │ [Open in Material Builder] [Select]                   ← (and where a read-only one comes from)
+//     └────┘
 //     Base Color   ■ ...                                         ← the material's settings
 //
 // The material field opens the asset picker (AssetPickerDialog.swift), which sets `MeshRenderer.material` (`component.setField`); the settings edit the
@@ -191,21 +191,21 @@ public final class InspectorMaterialSection {
         // Preview, name, where it comes from, and what can be done with it.
         let editor = reference.flatMap { MaterialAssetEditor(session: session, reference: $0) }
         self.editor = editor
-        let large = TextureView(size: 72, name: "materialPreview")
+        let large = TextureView(size: 56, name: "materialPreview")
         largePreview = large
-        let name = Label(title(key), role: .heading, name: "materialName")
-        let caption: String
+        // The header names the material; below it only what the header can't say: where a
+        // read-only material comes from (an editable file's path is the header's title).
+        let caption: String?
         if let reference, let assets, assets.record(reference.asset) != nil {
             let path = assets.record(reference.asset)?.path ?? ""
-            caption = editor?.isEditable == true ? path : "Imported with \(path) (read-only)"
+            caption = editor?.isEditable == true ? (path == title(key) ? nil : path) : "Imported with \(path) (read-only)"
         } else {
             caption = "Built-in material (read-only)"
         }
-        let where_ = Label(caption, role: .caption, name: "materialSource")
-        // The info column stretches them to its width; longer text is cut with an ellipsis.
-        for label in [name, where_] { label.style.shrink = 1 }
-        name.tooltip = title(key)
-        where_.tooltip = caption
+        let where_ = caption.map { Label($0, role: .caption, name: "materialSource") }
+        // The info column stretches it to its width; longer text is cut with an ellipsis.
+        where_?.style.shrink = 1
+        where_?.tooltip = caption
         var buttons: [Widget] = []
         if let editor, editor.isEditable, let reference {
             if let module = EditorBuilderRegistry.module(forFile: reference.asset, in: session), let asset = module.asset {
@@ -235,15 +235,17 @@ public final class InspectorMaterialSection {
         }
         let actions = HStack(spacing: 6, buttons)
         actions.wraps = true
-        let info = VStack(spacing: 4, [name, where_, actions])
+        let info = VStack(spacing: 4, alignment: .start, [where_, actions].compactMap { $0 })
         info.style.grow = 1
         info.style.shrink = 1
         info.style.width = 0
-        view.addChild(HStack(spacing: 10, alignment: .start, padding: EdgeInsets(top: 2, left: 4, bottom: 0, right: 4),
+        view.addChild(HStack(spacing: 10, alignment: .center, padding: EdgeInsets(top: 2, left: 4, bottom: 0, right: 4),
                              name: "materialSummary", [large, info]))
         if let editor {
             let form = editor.makeForm(name: "materialForm", labelWidth: 120)
             form.padding = EdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
+            // Its fields only: the section's header already says "Material".
+            form.showsComponentHeaders = false
             self.form = form
             view.addChild(form)
         }

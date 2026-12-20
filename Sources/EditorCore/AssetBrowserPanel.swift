@@ -210,6 +210,7 @@ final class AssetGridView: Widget {
         if entry.isSubAsset { list.fillRect(box, color: UIColor(hex: 0xffffff, alpha: 0.03), radii: UICornerRadii(4)) }
         if isSelected {
             list.fillRect(box, color: isFocused ? theme.rowSelectedFocused : theme.rowSelected, radii: UICornerRadii(4))
+            if let border = theme.rowSelectedBorder { list.strokeRect(box, color: border, width: theme.borderWidth, radii: UICornerRadii(4)) }
         } else if hovered {
             list.fillRect(box, color: theme.rowHover, radii: UICornerRadii(4))
         }
