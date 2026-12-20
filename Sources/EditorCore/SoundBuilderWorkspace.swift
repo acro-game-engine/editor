@@ -198,6 +198,12 @@ public final class SoundBuilderWorkspace {
     public let view: VStack
     /// The sound being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no sound is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.soundBuilder, thing: "sound", fileExtension: "sfx", newTitle: "New Sound",
+        newCommand: SoundBuildNewCommand.id, name: "soundBuilder", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(SoundBuildNewCommand.self, .init())?.asset { session.run(SoundBuildOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     public private(set) var builder: SoundBuilderView?
     public let waveform = SFXWaveformView()
     /// Whether an edit made in the form plays the sound.
@@ -252,6 +258,7 @@ public final class SoundBuilderWorkspace {
         playButton.isEnabled = true
         exportButton.isEnabled = true
         updateWaveform()
+        emptyState.sync()
         return true
     }
 
@@ -296,6 +303,7 @@ public final class SoundBuilderWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
@@ -305,14 +313,8 @@ public final class SoundBuilderWorkspace {
         waveform.peaks = []
         waveform.duration = 0
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .sfx file in the Assets panel to edit it here, or make one with the Assets panel's "
-                         + "New Sound (right-click).", role: .caption)
-        note.wraps = true
-        let new = Button("New Sound", role: .primary, name: "soundBuilderNew") { [unowned self] in
-            if let id = session.run(SoundBuildNewCommand.self, .init())?.asset { session.run(SoundBuildOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = SoundBuildNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
+        sidebar.addChild(BuilderEmptyState.sidebarNote("sound"))
+        emptyState.sync()
     }
 
     /// Applies the form's pending edit and follows changes to the file (undo, MCP, other panels). Call every frame.

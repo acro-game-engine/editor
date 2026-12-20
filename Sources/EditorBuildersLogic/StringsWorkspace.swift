@@ -22,6 +22,10 @@ public final class StringsWorkspace {
     public let view: VStack
     /// The table being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no string table is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.stringsBuilder, thing: "string table", fileExtension: "strings", newTitle: "New String Table",
+        newCommand: StringsNewCommand.id, name: "strings", hasDocument: { [unowned self] in asset != nil })
     public private(set) var table = StringTable()
     public private(set) var filterText = ""
     public private(set) var untranslatedOnly = false
@@ -70,6 +74,7 @@ public final class StringsWorkspace {
         shownRevision = session.assets?.revision(of: id) ?? 0
         title.text = session.assets?.record(id)?.fileName ?? "Strings"
         dirty = true
+        emptyState.sync()
         return true
     }
 
@@ -109,6 +114,7 @@ public final class StringsWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
@@ -116,9 +122,8 @@ public final class StringsWorkspace {
         gridHost.removeAllChildren()
         sidebar.removeAllChildren()
         countLabel.text = ""
-        let note = Label("Open a .strings file from the Assets panel (New String Table in its menu, or strings.open).", role: .caption)
-        note.wraps = true
-        gridHost.addChild(note)
+        sidebar.addChild(BuilderEmptyState.sidebarNote("string table"))
+        emptyState.sync()
     }
 
     // MARK: Per frame

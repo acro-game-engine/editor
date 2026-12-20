@@ -13,6 +13,7 @@ extension EditorApp {
         assetBrowser.sync()
         scriptEditor?.sync()
         files?.sync()
+        for tab in builderTabs { tab.emptyState?.sync() }
         syncBuilderSidebars()
         inspector.refresh()
         console.refresh()

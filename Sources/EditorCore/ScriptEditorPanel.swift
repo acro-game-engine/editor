@@ -2,7 +2,10 @@ import Engine
 import Foundation
 
 /// The script editor panel: write, edit, save and reload a game script. It sits with the Scene
-/// view; the Files panel (`FilesPanel`) picks which script it shows.
+/// view; the Files panel (`FilesPanel`) picks which script it shows. With no script open it
+/// lists the project's scripts (a click opens one) with a field and New Script (`script.new`)
+/// instead of an empty editor, and Save and Reload Game are disabled. Generated sources
+/// (ScriptRegistry.generated.swift) open read-only.
 @MainActor
 public final class ScriptEditorPanel {
     public unowned let session: EditorSession
@@ -34,6 +37,17 @@ public final class ScriptEditorPanel {
     private let goToErrorButton: Button
     /// The errors the banner shows, for Go to Error.
     public private(set) var shownDiagnostics: [GameBuildDiagnostic] = []
+
+    /// Instead of the editor while no script is open: the project's scripts and New Script.
+    let emptyState: EmptyStateView
+    /// The project's scripts in the empty state, one button each.
+    let scriptList: VStack
+    /// The new script's name in the empty state.
+    let newScriptField: TextField
+    private let newScriptButton: Button
+    /// The scripts `scriptList` shows (absolute paths).
+    private var listedScripts: [String]?
+    private var lastListScan: Double = -.infinity
 
     private var lastKnownReport: GameReloadReport?
     private var lastKnownError: String?
@@ -89,8 +103,23 @@ public final class ScriptEditorPanel {
         let editorToolbar = HStack(spacing: 6, padding: EdgeInsets(horizontal: 8, vertical: 4), [
             titleLabel, dirtyLabel, Spacer(), checkLabel, statusLabel, saveButton, reloadButton
         ])
+        scriptList = VStack(spacing: 4, alignment: .center, name: "scriptList")
+        newScriptField = TextField(placeholder: "CameraController", name: "newScriptName")
+        newScriptField.style.width = 180
+        newScriptField.style.shrink = 1
+        newScriptField.style.minWidth = 80
+        newScriptField.tooltip = "The new script's type name"
+        newScriptButton = EmptyStateView.button("New Script", icon: "file-plus", role: .primary, command: ScriptNewCommand.id,
+                                                name: "scriptEmptyNew") {}
+        newScriptButton.tooltip = "Create a Script with this name in the game's sources and open it"
+        emptyState = EmptyStateView(icon: "file-code", message: "No script open", actions: [newScriptField, newScriptButton],
+                                    name: "scriptEmpty")
+        emptyState.stack.insertChild(scriptList, at: 2)
+        emptyState.style.grow = 1
+        emptyState.style.shrink = 1
+        emptyState.isHidden = true
         let pane = VStack(spacing: 2, padding: EdgeInsets(0), name: "scriptEditorPanel", [
-            editorToolbar, errorBanner, scroll
+            editorToolbar, errorBanner, scroll, emptyState
         ])
         pane.style.grow = 1
         view = pane
@@ -122,6 +151,10 @@ public final class ScriptEditorPanel {
             self?.hideError()
         }
 
+        newScriptButton.action = { [weak self] in self?.createScript() }
+        newScriptField.onSubmit = { [weak self] _ in self?.createScript() }
+        newScriptField.onChange = { [weak self] _ in self?.updateEnabled() }
+
         updateHeader()
     }
 
@@ -147,6 +180,8 @@ public final class ScriptEditorPanel {
 
         currentScriptURL = url
         editor.text = content
+        // Rewritten before every build: edits there would be lost.
+        editor.isEditable = !ProjectFile.isGenerated(url.path)
         isDirty = false
         updateHeader()
         checker.textChanged(content, in: url, now: true)
@@ -232,15 +267,69 @@ public final class ScriptEditorPanel {
 
     private func updateHeader() {
         if let url = currentScriptURL {
-            titleLabel.text = url.lastPathComponent
+            titleLabel.text = url.lastPathComponent + (editor.isEditable ? "" : " (generated, read-only)")
             dirtyLabel.text = isDirty ? "●" : ""
         } else {
             titleLabel.text = "No script open"
             dirtyLabel.text = ""
         }
+        let open = currentScriptURL != nil
+        if scroll.isHidden == open { scroll.isHidden = !open }
+        if emptyState.isHidden != open { emptyState.isHidden = open }
+        updateEnabled()
+    }
+
+    /// Save and Reload Game act on the open script; New Script needs a name and a project.
+    private func updateEnabled() {
+        let canSave = currentScriptURL != nil && editor.isEditable
+        if saveButton.isEnabled != canSave { saveButton.isEnabled = canSave }
+        let canReload = currentScriptURL != nil && session.commands.isAvailable(GameReloadCommand.self)
+        if reloadButton.isEnabled != canReload { reloadButton.isEnabled = canReload }
+        let hasProject = session.project != nil
+        let canCreate = hasProject && !newScriptField.text.trimmingCharacters(in: .whitespaces).isEmpty
+        if newScriptButton.isEnabled != canCreate { newScriptButton.isEnabled = canCreate }
+        if newScriptField.isEnabled != hasProject { newScriptField.isEnabled = hasProject }
+    }
+
+    /// New Script in the empty state: `script.new` with the field's name (it opens the script).
+    private func createScript() {
+        let name = newScriptField.text.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, session.project != nil else { return }
+        if session.run(ScriptNewCommand.self, .init(name: name)) != nil { newScriptField.text = "" }
+        listedScripts = nil
+    }
+
+    /// The project's scripts as buttons in the empty state (rescanned every couple of seconds).
+    private func syncScriptList(now: Double) {
+        guard currentScriptURL == nil, listedScripts == nil || now - lastListScan > 2 else { return }
+        lastListScan = now
+        let hasProject = session.project != nil
+        let scripts = hasProject ? session.projectScripts().map(\.path).filter { !ProjectFile.isGenerated($0) } : []
+        guard scripts != listedScripts else { return }
+        listedScripts = scripts
+        scriptList.removeAllChildren()
+        let base = session.filesBase.path
+        for path in scripts.prefix(12) {
+            let name = (path as NSString).lastPathComponent
+            let button = Button(name, name: "openScript-" + name) { [unowned self] in
+                session.run(ScriptOpenCommand.self, .init(path: path))
+            }
+            button.icon = EditorIcons.named("file-code")
+            button.command = ScriptOpenCommand.id.rawValue
+            button.tooltip = path.hasPrefix(base + "/") ? String(path.dropFirst(base.count + 1)) : path
+            scriptList.addChild(button)
+        }
+        if scripts.count > 12 {
+            scriptList.addChild(Label("and \(scripts.count - 12) more in the Files panel", role: .caption, name: "moreScripts"))
+        }
+        scriptList.isHidden = scripts.isEmpty
+        emptyState.message = !hasProject ? "Open or create a project to write scripts"
+            : scripts.isEmpty ? "No scripts yet: name one to create it" : "No script open"
     }
 
     public func sync() {
+        syncScriptList(now: Date().timeIntervalSinceReferenceDate)
+        updateEnabled()
         checker.poll()
         if checker.version != checkVersion {
             checkVersion = checker.version

@@ -113,6 +113,9 @@ package struct EditorBuilderTab {
     /// `view`: the last child of its body row (an `HStack` named "…Body") after a vertical
     /// `Separator`. nil when the tab has none.
     package var sidebar: Widget?
+    /// What the tab shows while no file is open (`BuilderEmptyState`), found in `view`; the app
+    /// syncs it every frame.
+    package var emptyState: BuilderEmptyState?
     /// The tab's 3D view, for tabs made with `viewport` (the UI tools drive it like the Scene
     /// view: `ui.click` / `ui.drag` / `ui.scroll` with `viewport` set to the tab's panel id).
     package var viewportWidget: ViewportWidget?
@@ -128,6 +131,17 @@ package struct EditorBuilderTab {
         self.render = render
         self.connect = connect
         sidebar = Self.findSidebar(in: view)
+        emptyState = Self.findEmptyState(in: view)
+    }
+
+    /// The `BuilderEmptyState` in `root`, if any.
+    package static func findEmptyState(in root: Widget) -> BuilderEmptyState? {
+        var stack: [Widget] = [root]
+        while let node = stack.popLast() {
+            if let found = node as? BuilderEmptyState { return found }
+            stack.append(contentsOf: node.children)
+        }
+        return nil
     }
 
     /// The side panel of a builder laid out as `[main, Separator(.vertical), side]` in an

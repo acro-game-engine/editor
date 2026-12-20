@@ -196,6 +196,12 @@ public final class TimelineWorkspace {
     public let session: EditorSession
     public let view: VStack
     public private(set) var asset: AssetID?
+    /// What the tab shows while no timeline is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.timeline, thing: "timeline", fileExtension: "timeline", newTitle: "New Timeline",
+        newCommand: TimelineNewCommand.id, name: "timeline", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(TimelineNewCommand.self, .init())?.asset { session.run(TimelineOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     public private(set) var builder: TimelineBuilderView?
     /// The copy of the scene the timeline poses.
     public private(set) var world = World()
@@ -264,6 +270,7 @@ public final class TimelineWorkspace {
             sidebar.addChild(builder.view)
         }
         title.text = session.assets?.record(id)?.fileName ?? "Timeline"
+        emptyState.sync()
         return true
     }
 
@@ -377,6 +384,7 @@ public final class TimelineWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
@@ -384,15 +392,8 @@ public final class TimelineWorkspace {
         sidebar.removeAllChildren()
         strip.tracks = []
         fadeOverlay.fade = nil
-        let note = Label("Double-click a .timeline file in the Assets panel to edit it here, or make one with the Assets panel's "
-                         + "New Timeline (right-click).", role: .caption)
-        note.wraps = true
-        let new = Button("New Timeline", role: .primary, name: "timelineNew") { [unowned self] in
-            if let id = session.run(TimelineNewCommand.self, .init())?.asset { session.run(TimelineOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = TimelineNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No timeline open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("timeline"))
+        emptyState.sync()
     }
 
     // MARK: Preview

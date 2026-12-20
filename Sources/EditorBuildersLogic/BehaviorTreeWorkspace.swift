@@ -29,6 +29,10 @@ public final class BehaviorTreeWorkspace {
     public let view: VStack
     /// The tree being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no behavior tree is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.behaviorTree, thing: "behavior tree", fileExtension: "behavior", newTitle: "New Behavior Tree",
+        newCommand: BehaviorNewCommand.id, name: "behavior", hasDocument: { [unowned self] in asset != nil })
     public private(set) var tree = BehaviorTree()
     /// The selected node's id.
     public private(set) var selectedNode: String?
@@ -78,6 +82,7 @@ public final class BehaviorTreeWorkspace {
         shownRevision = session.assets?.revision(of: id) ?? 0
         title.text = session.assets?.record(id)?.fileName ?? "Behavior Tree"
         dirty = true
+        emptyState.sync()
         return true
     }
 
@@ -118,6 +123,7 @@ public final class BehaviorTreeWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
@@ -127,9 +133,8 @@ public final class BehaviorTreeWorkspace {
         framedAsset = nil
         sidebar.removeAllChildren()
         debugLabel.text = ""
-        let note = Label("Open a .behavior file from the Assets panel (New Behavior Tree in its menu, or behavior.open).", role: .caption)
-        note.wraps = true
-        sidebar.addChild(note)
+        sidebar.addChild(BuilderEmptyState.sidebarNote("behavior tree"))
+        emptyState.sync()
     }
 
     // MARK: Per frame

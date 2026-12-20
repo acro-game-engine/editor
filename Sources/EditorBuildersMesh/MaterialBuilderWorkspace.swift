@@ -329,6 +329,14 @@ public final class MaterialBuilderWorkspace {
     public let view: VStack
     /// The material being edited (nil: nothing open) and its file contents.
     public private(set) var asset: AssetID?
+    /// What the tab shows while no material is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.materialBuilder, thing: "material", fileExtension: "material", newTitle: "New Material Graph",
+        newCommand: MaterialGraphNewCommand.id, name: "material", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(MaterialGraphNewCommand.self, .init(preset: "basic"))?.asset {
+            session.run(MaterialGraphOpenCommand.self, .init(asset: AssetReference(id)))
+        }
+    }
     public private(set) var material = MaterialAsset()
     public private(set) var selectedNode: String?
     public private(set) var shape = PreviewShape.sphere
@@ -395,6 +403,7 @@ public final class MaterialBuilderWorkspace {
             canvas.frameAll()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Material Builder"
+        emptyState.sync()
         return true
     }
 
@@ -472,23 +481,15 @@ public final class MaterialBuilderWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Material Builder"
         sidebar.removeAllChildren()
         canvas.graph = MaterialGraph()
-        let note = Label("Double-click a .material file in the Assets panel (or use Open in Material Builder in its inspector) to edit "
-                         + "its node graph here, or make one:", role: .caption)
-        note.wraps = true
-        let new = Button("New Material Graph", role: .primary, name: "materialNew") { [unowned self] in
-            if let id = session.run(MaterialGraphNewCommand.self, .init(preset: "basic"))?.asset {
-                session.run(MaterialGraphOpenCommand.self, .init(asset: AssetReference(id)))
-            }
-        }
-        new.command = MaterialGraphNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No material open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("material"))
+        emptyState.sync()
     }
 
     // MARK: Form

@@ -42,6 +42,12 @@ public final class GroomBuilderWorkspace {
     public let view: VStack
     /// The groom being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no groom is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.groomBuilder, thing: "groom", fileExtension: "groom", newTitle: "New Groom",
+        newCommand: GroomNewCommand.id, name: "groom", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(GroomNewCommand.self, .init())?.asset { session.run(GroomOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     public private(set) var builder: GroomBuilderView?
     /// The preview's world: the groom's preview prefab, a light, the ground and the wind.
     public let world = World()
@@ -100,6 +106,7 @@ public final class GroomBuilderWorkspace {
             sidebar.addChild(builder.view)
         }
         title.text = session.assets?.record(id)?.fileName ?? "Groom Builder"
+        emptyState.sync()
         return true
     }
 
@@ -147,20 +154,14 @@ public final class GroomBuilderWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Groom Builder"
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .groom file in the Assets panel to edit it here, or make one with the Assets panel's "
-                         + "New Groom (right-click).", role: .caption)
-        note.wraps = true
-        let new = Button("New Groom", role: .primary, name: "groomNew") { [unowned self] in
-            if let id = session.run(GroomNewCommand.self, .init())?.asset { session.run(GroomOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = GroomNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No groom open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("groom"))
+        emptyState.sync()
     }
 
     // MARK: Strokes

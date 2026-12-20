@@ -18,6 +18,12 @@ public final class MusicBuilderWorkspace {
     public let view: VStack
     /// The song being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no song is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.musicBuilder, thing: "song", fileExtension: "music", newTitle: "New Music",
+        newCommand: MusicNewCommand.id, name: "musicBuilder", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(MusicNewCommand.self, .init())?.asset { session.run(MusicOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     public private(set) var build: MusicBuild?
     /// The section and track the piano roll shows.
     public private(set) var selectedSection: String?
@@ -71,6 +77,7 @@ public final class MusicBuilderWorkspace {
         }
         title.text = session.assets?.record(id)?.fileName ?? "Music Builder"
         refreshAll()
+        emptyState.sync()
         return true
     }
 
@@ -270,6 +277,7 @@ public final class MusicBuilderWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
@@ -279,14 +287,8 @@ public final class MusicBuilderWorkspace {
         pianoRoll.build = nil
         status.text = ""
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .music file in the Assets panel to edit it here, or make one with the Assets panel's "
-                         + "New Music (right-click).", role: .caption)
-        note.wraps = true
-        let new = Button("New Music", role: .primary, name: "musicBuilderNew") { [unowned self] in
-            if let id = session.run(MusicNewCommand.self, .init())?.asset { session.run(MusicOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = MusicNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
+        sidebar.addChild(BuilderEmptyState.sidebarNote("song"))
+        emptyState.sync()
     }
 
     private func refreshCanvases() {

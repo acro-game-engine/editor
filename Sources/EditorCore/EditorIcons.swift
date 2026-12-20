@@ -562,6 +562,7 @@ public enum EditorIcons {
         case .capsule: named(meshIconName(.capsule))
         case .cone: named(meshIconName(.cone))
         case .torus: named(meshIconName(.torus))
+        case .camera: named("video")
         }
     }
 

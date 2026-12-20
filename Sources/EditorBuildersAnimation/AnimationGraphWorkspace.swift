@@ -16,6 +16,14 @@ public final class AnimationGraphWorkspace {
     public let session: EditorSession
     public let view: VStack
     public private(set) var asset: AssetID?
+    /// What the tab shows while no animation graph is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.animationGraph, thing: "animation graph", fileExtension: "animgraph", newTitle: "New Animation Graph",
+        newCommand: AnimGraphNewCommand.id, name: "animGraph", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(AnimGraphNewCommand.self, .init())?.asset {
+            session.run(AnimGraphOpenCommand.self, .init(asset: AssetReference(id)))
+        }
+    }
     public private(set) var form: AnimationGraphView?
     public let world = World()
     public let viewport = ViewportController(camera: EditorCamera(pivot: Vec3(0, 1, 0), yaw: -0.6, pitch: 0.25, distance: 5))
@@ -89,6 +97,7 @@ public final class AnimationGraphWorkspace {
             canvasHolder.addChild(form.canvas)
         }
         title.text = session.assets?.record(id)?.fileName ?? "Animation Graph Builder"
+        emptyState.sync()
         return true
     }
 
@@ -230,23 +239,15 @@ public final class AnimationGraphWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Animation Graph Builder"
         sidebar.removeAllChildren()
         canvasHolder.removeAllChildren()
-        let note = Label("Double-click an .animgraph file in the Assets panel to edit it here, or make one with the Assets panel's "
-                         + "New Animation Graph (right-click).", role: .caption)
-        note.wraps = true
-        let new = Button("New Animation Graph", role: .primary, name: "animGraphNew") { [unowned self] in
-            if let id = session.run(AnimGraphNewCommand.self, .init())?.asset {
-                session.run(AnimGraphOpenCommand.self, .init(asset: AssetReference(id)))
-            }
-        }
-        new.command = AnimGraphNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No animation graph open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("animation graph"))
+        emptyState.sync()
     }
 
     // MARK: Per frame

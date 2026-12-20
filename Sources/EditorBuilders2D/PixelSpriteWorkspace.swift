@@ -677,6 +677,12 @@ public final class PixelSpriteWorkspace {
     public let view: VStack
     /// The sprite being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no sprite is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.spriteBuilder, thing: "sprite", fileExtension: "sprite", newTitle: "New Sprite",
+        newCommand: PixelSpriteNewCommand.id, name: "spriteBuilder", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(PixelSpriteNewCommand.self, .init())?.asset { session.run(PixelSpriteOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     public private(set) var builder: PixelSpriteBuilderView?
     public let canvas = PixelCanvasView()
     public let preview = PixelSpritePreviewView()
@@ -716,6 +722,7 @@ public final class PixelSpriteWorkspace {
             changed()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Pixel Sprite Builder"
+        emptyState.sync()
         return true
     }
 
@@ -767,20 +774,15 @@ public final class PixelSpriteWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Pixel Sprite Builder"
         previewBox.isHidden = true
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .sprite file in the Assets panel to draw it here, or make one with the Assets panel's "
-                         + "New Sprite (right-click).", role: .caption)
-        note.wraps = true
-        let new = Button("New Sprite", role: .primary, name: "spriteBuilderNew") { [unowned self] in
-            if let id = session.run(PixelSpriteNewCommand.self, .init())?.asset { session.run(PixelSpriteOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = PixelSpriteNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
+        sidebar.addChild(BuilderEmptyState.sidebarNote("sprite"))
+        emptyState.sync()
     }
 
     /// Writes the pending edit, follows changes to the file (undo, MCP, other panels) and advances

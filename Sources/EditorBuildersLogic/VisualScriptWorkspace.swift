@@ -27,6 +27,10 @@ public final class VisualScriptWorkspace {
     /// The panel's content.
     public let view: VStack
     public private(set) var asset: AssetID?
+    /// What the tab shows while no visual script is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.visualScript, thing: "visual script", fileExtension: "vscript", newTitle: "New Visual Script",
+        newCommand: VScriptNewCommand.id, name: "vscript", hasDocument: { [unowned self] in asset != nil })
     public private(set) var graph = VisualScriptGraph()
     /// The function being edited (nil: the event graph).
     public private(set) var function: String?
@@ -84,6 +88,7 @@ public final class VisualScriptWorkspace {
         title.text = session.assets?.record(id)?.fileName ?? "Visual Script"
         sidebarDirty = true
         canvasDirty = true
+        emptyState.sync()
         return true
     }
 
@@ -322,6 +327,7 @@ public final class VisualScriptWorkspace {
         view.addChildren([bar, Separator(), body])
         searchHint.wraps = true
         sidebar.addChildren([searchField, searchHint, results, debugHost, Separator(), details])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
@@ -330,7 +336,7 @@ public final class VisualScriptWorkspace {
         canvas.nodes = []
         canvas.links = []
         canvas.comments = []
-        canvas.emptyText = "Open a .vscript file from the Assets panel (New Visual Script in its menu, or vscript.open)."
+        emptyState.sync()
         results.removeAllChildren()
         details.removeAllChildren()
         debugHost.removeAllChildren()

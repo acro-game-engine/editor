@@ -32,6 +32,14 @@ public final class PostFXWorkspace {
     public let view: VStack
     /// The profile being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no post-FX profile is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.postFXBuilder, thing: "post-FX profile", fileExtension: "postfx", newTitle: "New Post-FX",
+        newCommand: PostFXNewCommand.id, name: "postFX", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(PostFXNewCommand.self, .init(preset: "cinematic"))?.asset {
+            session.run(PostFXOpenCommand.self, .init(asset: AssetReference(id)))
+        }
+    }
     public private(set) var profile = PostProcessSettings()
     /// The sample scene, apart from the project's scene.
     public let world = World()
@@ -88,6 +96,7 @@ public final class PostFXWorkspace {
             buildForm()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Post-FX"
+        emptyState.sync()
         return true
     }
 
@@ -127,22 +136,14 @@ public final class PostFXWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Post-FX"
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .postfx file in the Assets panel to edit it here, or make one with the Assets panel's "
-                         + "New Post-FX (right-click).", role: .caption)
-        note.wraps = true
-        let new = Button("New Post-FX", role: .primary, name: "postFXNew") { [unowned self] in
-            if let id = session.run(PostFXNewCommand.self, .init(preset: "cinematic"))?.asset {
-                session.run(PostFXOpenCommand.self, .init(asset: AssetReference(id)))
-            }
-        }
-        new.command = PostFXNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No post-fx profile open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("post-FX profile"))
+        emptyState.sync()
     }
 
     private func buildForm() {
