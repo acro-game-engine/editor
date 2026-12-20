@@ -36,6 +36,12 @@ public final class AbilityWorkspace {
     public let view: VStack
     /// The file being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no ability is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.abilityBuilder, thing: "ability", fileExtension: "ability", newTitle: "New Ability",
+        newCommand: AbilityNewCommand.id, name: "abilityBuilder", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(AbilityNewCommand.self, .init())?.asset { session.run(AbilityOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     public private(set) var ability: AbilityDefinition?
     public private(set) var aura: AuraDefinition?
     /// The last preview (`ability.preview`).
@@ -84,6 +90,7 @@ public final class AbilityWorkspace {
         previewButton.isEnabled = ability != nil
         layOutForm()
         runPreview()
+        emptyState.sync()
         return true
     }
 
@@ -132,6 +139,7 @@ public final class AbilityWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
@@ -139,14 +147,8 @@ public final class AbilityWorkspace {
         previewButton.isEnabled = false
         clearForm()
         main.removeAllChildren()
-        let note = Label("Double-click an .ability or .aura file in the Assets panel to edit it here, or make one with the Assets panel's "
-                         + "New Ability (right-click) or ability.new.", role: .caption)
-        note.wraps = true
-        let new = Button("New Ability", role: .primary, name: "abilityBuilderNew") { [unowned self] in
-            if let id = session.run(AbilityNewCommand.self, .init())?.asset { session.run(AbilityOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = AbilityNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
+        sidebar.addChild(BuilderEmptyState.sidebarNote("ability"))
+        emptyState.sync()
     }
 
     private func clearForm() {

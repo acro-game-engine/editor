@@ -24,6 +24,14 @@ public final class ClothWorkspace {
     public let session: EditorSession
     public let view: VStack
     public private(set) var asset: AssetID?
+    /// What the tab shows while no cloth is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.clothBuilder, thing: "cloth", fileExtension: "cloth", newTitle: "New Cloth",
+        newCommand: ClothNewCommand.id, name: "cloth", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(ClothNewCommand.self, .init())?.asset {
+            session.run(ClothOpenCommand.self, .init(asset: AssetReference(id)))
+        }
+    }
     public private(set) var profile = ClothProfile()
     /// The preview, apart from the project's scene.
     public private(set) var world = World()
@@ -135,6 +143,7 @@ public final class ClothWorkspace {
             buildForm()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Cloth"
+        emptyState.sync()
         return true
     }
 
@@ -195,22 +204,14 @@ public final class ClothWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Cloth"
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .cloth file in the Assets panel to edit it here, or make one with the Assets panel's New Cloth.",
-                         role: .caption)
-        note.wraps = true
-        let new = Button("New Cloth", name: "clothNew") { [unowned self] in
-            if let id = session.run(ClothNewCommand.self, .init())?.asset {
-                session.run(ClothOpenCommand.self, .init(asset: AssetReference(id)))
-            }
-        }
-        new.command = ClothNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No cloth open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("cloth"))
+        emptyState.sync()
     }
 
     private func buildForm() {

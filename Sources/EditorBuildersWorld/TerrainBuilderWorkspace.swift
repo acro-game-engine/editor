@@ -97,6 +97,12 @@ public final class TerrainBuilderWorkspace {
     private let title = Label("Terrain Builder", role: .heading, name: "terrainBuilderTitle")
     private let sidebar = VStack(spacing: 6, padding: EdgeInsets(top: 8, left: 10, bottom: 8, right: 10), name: "terrainBuilderSidebar")
     private let brushTool: TerrainBrushViewportTool
+    /// What the tab shows while no terrain is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.terrainBuilder, thing: "terrain", fileExtension: "terrain", newTitle: "New Terrain",
+        newCommand: TerrainNewCommand.id, name: "terrainBuilder", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(TerrainNewCommand.self, .init())?.asset { session.run(TerrainOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     private var root: Entity?
     private var shownRevision = -1
     private var needsFraming = false
@@ -140,6 +146,7 @@ public final class TerrainBuilderWorkspace {
             sidebar.addChild(builder.view)
         }
         title.text = session.assets?.record(id)?.fileName ?? "Terrain Builder"
+        emptyState.sync()
         return true
     }
 
@@ -171,20 +178,14 @@ public final class TerrainBuilderWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Terrain Builder"
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .terrain file in the Assets panel to sculpt it here, or make one with the Assets panel's "
-                         + "New Terrain (right-click).", role: .caption)
-        note.wraps = true
-        let new = Button("New Terrain", role: .primary, name: "terrainBuilderNew") { [unowned self] in
-            if let id = session.run(TerrainNewCommand.self, .init())?.asset { session.run(TerrainOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = TerrainNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No terrain open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("terrain"))
+        emptyState.sync()
     }
 
     // MARK: Per frame

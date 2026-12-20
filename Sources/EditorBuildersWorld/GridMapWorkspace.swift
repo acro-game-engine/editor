@@ -121,6 +121,12 @@ public final class GridMapWorkspace {
     public let view: VStack
     /// The map being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no grid map is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.gridMapBuilder, thing: "grid map", fileExtension: "gridmap", newTitle: "New GridMap",
+        newCommand: GridMapNewCommand.id, name: "gridMapBuilder", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(GridMapNewCommand.self, .init())?.asset { session.run(GridMapOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     /// The form beside the viewport.
     public private(set) var builder: GridMapView?
     /// The map and its lighting, apart from the scene.
@@ -188,6 +194,7 @@ public final class GridMapWorkspace {
             applyFloorFade()
         }
         title.text = session.assets?.record(id)?.fileName ?? "GridMap Builder"
+        emptyState.sync()
         return true
     }
 
@@ -219,20 +226,14 @@ public final class GridMapWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "GridMap Builder"
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .gridmap file in the Assets panel to paint it here, or make one with the Assets panel's "
-                         + "New GridMap (right-click); it comes with starter pieces.", role: .caption)
-        note.wraps = true
-        let new = Button("New GridMap", role: .primary, name: "gridMapBuilderNew") { [unowned self] in
-            if let id = session.run(GridMapNewCommand.self, .init())?.asset { session.run(GridMapOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = GridMapNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No grid map open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("grid map"))
+        emptyState.sync()
     }
 
     // MARK: Per frame

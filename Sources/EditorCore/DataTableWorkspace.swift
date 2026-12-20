@@ -22,6 +22,10 @@ public final class DataTableWorkspace {
     public let view: VStack
     /// The table being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no data table is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.dataTable, thing: "data table", fileExtension: "table", newTitle: "New Data Table",
+        newCommand: TableNewCommand.id, name: "dataTable", hasDocument: { [unowned self] in asset != nil })
     public private(set) var table = DataTable()
     public private(set) var filterText = ""
     public private(set) var sortColumn: String?
@@ -71,6 +75,7 @@ public final class DataTableWorkspace {
         shownRevision = session.assets?.revision(of: id) ?? 0
         title.text = session.assets?.record(id)?.fileName ?? "Data Table"
         dirty = true
+        emptyState.sync()
         return true
     }
 
@@ -106,6 +111,7 @@ public final class DataTableWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
@@ -113,9 +119,8 @@ public final class DataTableWorkspace {
         gridHost.removeAllChildren()
         sidebar.removeAllChildren()
         countLabel.text = ""
-        let note = Label("Open a .table file from the Assets panel (New Data Table in its menu, or table.open).", role: .caption)
-        note.wraps = true
-        gridHost.addChild(note)
+        sidebar.addChild(BuilderEmptyState.sidebarNote("data table"))
+        emptyState.sync()
     }
 
     // MARK: Per frame

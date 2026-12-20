@@ -45,6 +45,14 @@ public final class WeatherWorkspace {
     public let session: EditorSession
     public let view: VStack
     public private(set) var asset: AssetID?
+    /// What the tab shows while no weather profile is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.weatherBuilder, thing: "weather profile", fileExtension: "weather", newTitle: "New Weather",
+        newCommand: WeatherNewCommand.id, name: "weather", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(WeatherNewCommand.self, .init())?.asset {
+            session.run(WeatherOpenCommand.self, .init(asset: AssetReference(id)))
+        }
+    }
     public private(set) var profile = WeatherProfile()
     /// The sample scene, apart from the project's scene.
     public private(set) var world = World()
@@ -119,6 +127,7 @@ public final class WeatherWorkspace {
             buildForm()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Weather"
+        emptyState.sync()
         return true
     }
 
@@ -154,22 +163,14 @@ public final class WeatherWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Weather"
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .weather file in the Assets panel to edit it here, or make one with the Assets panel's New Weather.",
-                         role: .caption)
-        note.wraps = true
-        let new = Button("New Weather", name: "weatherNew") { [unowned self] in
-            if let id = session.run(WeatherNewCommand.self, .init())?.asset {
-                session.run(WeatherOpenCommand.self, .init(asset: AssetReference(id)))
-            }
-        }
-        new.command = WeatherNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No weather profile open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("weather profile"))
+        emptyState.sync()
     }
 
     private func buildForm() {

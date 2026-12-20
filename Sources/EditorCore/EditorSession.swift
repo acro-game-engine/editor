@@ -22,6 +22,8 @@ public enum PlayState: Sendable, Equatable {
 /// What the "Create" menu makes.
 public enum EntityTemplate: String, CaseIterable, Codable, Sendable {
     case empty, cube, sphere, plane, cylinder, capsule, cone, torus
+    /// A camera looking at `position` from above and in front (what the Game view shows).
+    case camera
 
     public var title: String {
         switch self {
@@ -33,6 +35,7 @@ public enum EntityTemplate: String, CaseIterable, Codable, Sendable {
         case .capsule: "Capsule"
         case .cone: "Cone"
         case .torus: "Torus"
+        case .camera: "Camera"
         }
     }
 
@@ -47,6 +50,7 @@ public enum EntityTemplate: String, CaseIterable, Codable, Sendable {
         case .capsule: return [transform, MeshRenderer(mesh: .capsule)]
         case .cone: return [transform, MeshRenderer(mesh: .cone)]
         case .torus: return [transform, MeshRenderer(mesh: .torus)]
+        case .camera: return [Transform.looking(from: position + Vec3(0, 3, 8), at: position), Camera()]
         }
     }
 }
@@ -607,6 +611,9 @@ public final class EditorSession {
         }
         guard template != nil else { return true }
         if let scene = created.scene { return open(path: scene.path) }
+        // The scene shown is already an empty, untitled one without changes (the launcher's):
+        // keep it rather than start another ("New scene" logged twice).
+        if document.url == nil, !document.isDirty, world.roots.isEmpty { return true }
         return newDocument(empty: true)
     }
 

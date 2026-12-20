@@ -17,11 +17,18 @@ import Testing
     private func center(_ rect: UIRect) -> Vec2 { Vec2(rect.x + rect.width / 2, rect.y + rect.height / 2) }
 
     @Test func everyBuilderViewPassesThePointerThrough() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("BuilderViewportPointerTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
         let app = EditorApp(options: EditorOptions(deterministic: true))
         app.setupWithoutWindow()
+        // A builder shows its view once a file is open (its empty state before that).
+        #expect(app.session.newProject(path: folder.path))
+        app.session.assets?.waitForAll()
         var checked = 0
         for (module, tab) in zip(EditorBuilderRegistry.modules, app.builderTabs) {
             guard let workspace = tab.workspace as? EditorViewportBuilder else { continue }
+            if let asset = module.asset, let id = asset.create(app.session, "") { asset.open(app.session, id) }
+            app.syncPanels()
             app.showBuilderPanel(module.panelID)
             app.ui.layoutIfNeeded()
             let view = workspace.viewportWidget

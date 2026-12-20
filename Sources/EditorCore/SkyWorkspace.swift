@@ -28,6 +28,14 @@ public final class SkyWorkspace {
     public let session: EditorSession
     public let view: VStack
     public private(set) var asset: AssetID?
+    /// What the tab shows while no sky profile is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.skyBuilder, thing: "sky profile", fileExtension: "sky", newTitle: "New Sky",
+        newCommand: SkyNewCommand.id, name: "sky", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(SkyNewCommand.self, .init())?.asset {
+            session.run(SkyOpenCommand.self, .init(asset: AssetReference(id)))
+        }
+    }
     public private(set) var profile = SkyProfile()
     /// The sample scene, apart from the project's scene.
     public private(set) var world = World()
@@ -102,6 +110,7 @@ public final class SkyWorkspace {
             buildForm()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Sky"
+        emptyState.sync()
         return true
     }
 
@@ -147,22 +156,14 @@ public final class SkyWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Sky"
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .sky file in the Assets panel to edit it here, or make one with the Assets panel's New Sky.",
-                         role: .caption)
-        note.wraps = true
-        let new = Button("New Sky", name: "skyNew") { [unowned self] in
-            if let id = session.run(SkyNewCommand.self, .init())?.asset {
-                session.run(SkyOpenCommand.self, .init(asset: AssetReference(id)))
-            }
-        }
-        new.command = SkyNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No sky profile open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("sky profile"))
+        emptyState.sync()
     }
 
     private func buildForm() {

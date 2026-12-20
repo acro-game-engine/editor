@@ -32,6 +32,12 @@ public final class MeshBuilderWorkspace {
     public let view: VStack
     /// The mesh build being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no mesh build is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.meshBuilder, thing: "mesh build", fileExtension: "meshbuild", newTitle: "New Mesh Build",
+        newCommand: MeshBuildNewCommand.id, name: "meshBuilder", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(MeshBuildNewCommand.self, .init())?.asset { session.run(MeshBuildOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     /// The parts form beside the viewport.
     public private(set) var builder: MeshBuilderView?
     /// The model and its lighting, apart from the scene.
@@ -170,6 +176,7 @@ public final class MeshBuilderWorkspace {
             sidebar.addChild(builder.view)
         }
         title.text = session.assets?.record(id)?.fileName ?? "Mesh Builder"
+        emptyState.sync()
         return true
     }
 
@@ -258,20 +265,14 @@ public final class MeshBuilderWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Mesh Builder"
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .meshbuild file in the Assets panel to edit it here, or make one with the Assets panel's "
-                         + "New Mesh Build (right-click).", role: .caption)
-        note.wraps = true
-        let new = Button("New Mesh Build", role: .primary, name: "meshBuilderNew") { [unowned self] in
-            if let id = session.run(MeshBuildNewCommand.self, .init())?.asset { session.run(MeshBuildOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = MeshBuildNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No mesh build open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("mesh build"))
+        emptyState.sync()
     }
 
     // MARK: Per frame

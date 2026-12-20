@@ -18,6 +18,12 @@ public final class VFXBuilderWorkspace {
     public let view: VStack
     /// The effect being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no effect is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.vfxBuilder, thing: "effect", fileExtension: "vfx", newTitle: "New VFX",
+        newCommand: VFXNewCommand.id, name: "vfx", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(VFXNewCommand.self, .init())?.asset { session.run(VFXOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     public private(set) var builder: VFXBuilderView?
     /// The preview's world: the effect, a light and the ground.
     public let world = World()
@@ -74,6 +80,7 @@ public final class VFXBuilderWorkspace {
             sidebar.addChild(builder.view)
         }
         title.text = session.assets?.record(id)?.fileName ?? "VFX Builder"
+        emptyState.sync()
         return true
     }
 
@@ -135,20 +142,14 @@ public final class VFXBuilderWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "VFX Builder"
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .vfx file in the Assets panel to edit it here, or make one with the Assets panel's "
-                         + "New VFX (right-click).", role: .caption)
-        note.wraps = true
-        let new = Button("New VFX", role: .primary, name: "vfxNew") { [unowned self] in
-            if let id = session.run(VFXNewCommand.self, .init())?.asset { session.run(VFXOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = VFXNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No effect open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("effect"))
+        emptyState.sync()
     }
 
     // MARK: Per frame

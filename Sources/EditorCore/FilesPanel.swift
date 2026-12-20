@@ -4,7 +4,10 @@ import Foundation
 /// The Files panel: the project's scenes and scripts as a folder tree (`files.list`). Clicking a
 /// scene opens it in the Scene view, clicking a script opens it in the Scripts editor tabbed
 /// with it (`files.open`). New Scene (`files.newScene`) and New Script (`script.new`) make files:
-/// this panel is where scenes are created and switched.
+/// this panel is where scenes are created and switched. Generated sources (ScriptRegistry.generated.swift,
+/// rewritten before every build) aren't listed. Without a project it says so with Open… and New
+/// Project…; a project without scenes or scripts gets New Scene and New Script buttons instead
+/// of an empty box, and one without scenes a New Scene row under its scripts.
 @MainActor
 public final class FilesPanel {
     public unowned let session: EditorSession
@@ -26,6 +29,16 @@ public final class FilesPanel {
     private let nameBar: HStack
     private let nameField: TextField
     private let createButton: Button
+    /// The header's New Scene, New Script and Refresh: they need a project.
+    private let headerButtons: [Button]
+    /// Instead of the tree when it would be empty: no project, or nothing in it yet.
+    let emptyState: EmptyStateView
+    private let emptyOpen: Button
+    private let emptyNewProject: Button
+    private let emptyNewScene: Button
+    private let emptyNewScript: Button
+    /// Under the scripts when the project has no scenes yet.
+    private let noScenesRow: HStack
     /// Folders the user collapsed, by shown path (new folders start expanded).
     private var collapsed = Set<String>()
     private var nodes: [String: TreeNode] = [:]
@@ -69,11 +82,35 @@ public final class FilesPanel {
         nameBar = HStack(spacing: 4, [nameField, createButton, cancelButton])
         nameBar.isHidden = true
 
+        headerButtons = [newSceneButton, newScriptButton, refreshButton]
         let header = HStack(spacing: 4, [Spacer(), newSceneButton, newScriptButton, refreshButton])
-        view = VStack(spacing: 6, padding: EdgeInsets(6), name: "filesPanel", [header, nameBar, tree])
+
+        emptyOpen = EmptyStateView.button("Open…", icon: "folder-open", command: ProjectOpenCommand.id, name: "filesOpenProject") {
+            [unowned session] in session.uiApp?.openProject()
+        }
+        emptyNewProject = EmptyStateView.button("New Project…", icon: "folder-plus", role: .primary, command: ProjectNewCommand.id,
+                                                name: "filesNewProject") { [unowned session] in session.uiApp?.newProject() }
+        emptyNewScene = EmptyStateView.button("New Scene", icon: "clapperboard", role: .primary, command: FilesNewSceneCommand.id,
+                                              name: "filesEmptyNewScene") {}
+        emptyNewScript = EmptyStateView.button("New Script", icon: "file-plus", command: ScriptNewCommand.id, name: "filesEmptyNewScript") {}
+        emptyState = EmptyStateView(icon: "folder-open", message: "", actions: [emptyNewProject, emptyOpen, emptyNewScene, emptyNewScript],
+                                    name: "filesEmpty")
+        emptyState.style.grow = 1
+        emptyState.style.shrink = 1
+        emptyState.isHidden = true
+        let noScenesText = Label("No scenes saved yet", role: .caption, name: "filesNoScenesText")
+        noScenesText.style.shrink = 1
+        noScenesText.style.minWidth = 0
+        let noScenesNew = EmptyStateView.button("New Scene", icon: "clapperboard", command: FilesNewSceneCommand.id, name: "filesNoScenesNew") {}
+        noScenesRow = HStack(spacing: 6, name: "filesNoScenes", [noScenesText, Spacer(), noScenesNew])
+        noScenesRow.isHidden = true
+        view = VStack(spacing: 6, padding: EdgeInsets(6), name: "filesPanel", [header, nameBar, tree, emptyState, noScenesRow])
 
         newSceneButton.action = { [unowned self] in startNaming(.scene) }
         newScriptButton.action = { [unowned self] in startNaming(.script) }
+        emptyNewScene.action = { [unowned self] in startNaming(.scene) }
+        noScenesNew.action = { [unowned self] in startNaming(.scene) }
+        emptyNewScript.action = { [unowned self] in startNaming(.script) }
         refreshButton.action = { [unowned self] in refresh(force: true) }
         cancelButton.action = { [unowned self] in stopNaming() }
         createButton.action = { [unowned self] in create() }
@@ -90,6 +127,23 @@ public final class FilesPanel {
     public func sync() {
         refresh(force: false)
         selectOpenFile()
+        syncEmptyState()
+    }
+
+    /// The header's buttons need a project; the tree gives way to the empty state when it
+    /// would show nothing.
+    private func syncEmptyState() {
+        let hasProject = session.project != nil
+        for button in headerButtons where button.isEnabled != hasProject { button.isEnabled = hasProject }
+        let empty = !hasProject || files.isEmpty
+        if emptyState.isHidden == empty { emptyState.isHidden = !empty }
+        if tree.isHidden != empty { tree.isHidden = empty }
+        let message = hasProject ? "No scenes or scripts yet" : "Open or create a project to see its scenes and scripts"
+        emptyState.message = message
+        for (button, shown) in [(emptyOpen, !hasProject), (emptyNewProject, !hasProject), (emptyNewScene, hasProject), (emptyNewScript, hasProject)]
+            where button.isHidden == shown { button.isHidden = !shown }
+        let noScenes = hasProject && !files.isEmpty && !files.contains { $0.kind == .scene }
+        if noScenesRow.isHidden == noScenes { noScenesRow.isHidden = !noScenes }
     }
 
     public func refresh(force: Bool) {
@@ -99,12 +153,13 @@ public final class FilesPanel {
         shownBase = base
         guard force || Date().timeIntervalSince(lastScan) > 2 else { return }
         lastScan = Date()
-        let found = session.projectFiles()
+        let found = session.projectFiles().filter { !$0.isGenerated }
         guard force || found != files else { return }
         files = found
         rebuild()
         shownSelection = nil
         selectOpenFile()
+        syncEmptyState()
     }
 
     /// Opens `file` as a click on its row does.

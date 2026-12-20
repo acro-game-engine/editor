@@ -9,7 +9,8 @@ import Engine
 /// the primary selection: Create Prefab (`prefab.create`), and for an entity of a prefab instance
 /// Select Prefab Asset (`asset.select`), Apply All, Revert All and Unpack (`prefab.apply`,
 /// `prefab.revert`, `prefab.unpack`). A right-click opens the editor's object menu on a row
-/// (selecting it) or the Create items below the rows (EditorContextMenus.swift).
+/// (selecting it) or the Create items below the rows (EditorContextMenus.swift). An empty scene
+/// shows "This scene is empty" over the tree with Add Camera, Add Cube and More… (the Create menu).
 ///
 /// Sync: `sync()` (every frame) compares the world's structure (ids, parents, order, names)
 /// with what the tree shows and rebuilds the nodes only when it differs, e.g. after undo, redo,
@@ -33,6 +34,9 @@ public final class HierarchyPanel {
     private var createButton: Button!
     private var duplicateButton: Button!
     private var deleteButton: Button!
+    /// Over the tree while the scene has no entities: "This scene is empty" with Add Camera, Add
+    /// Cube and the rest of the Create menu.
+    let emptyState: EmptyStateView
 
     struct Row: Equatable {
         var id: EntityID
@@ -54,6 +58,7 @@ public final class HierarchyPanel {
         tree.background = .clear
         tree.style.grow = 1
         tree.style.shrink = 1
+        emptyState = EmptyStateView(icon: "list-tree", message: "This scene is empty", name: "hierarchyEmpty")
 
         createButton = Button("Create", name: "create") { [unowned self] in showCreateMenu() }
         duplicateButton = Button("Duplicate", name: "duplicate") { [unowned session] in session.run(EntityDuplicateCommand.self, .init()) }
@@ -79,7 +84,27 @@ public final class HierarchyPanel {
         deleteButton.action = { [unowned self] in
             if let onDelete { onDelete() } else { session.run(EntityDeleteCommand.self, .init()) }
         }
-        view.addChildren([buttons, tree])
+        // The empty state lies over the tree, which still takes drops and right-clicks around it.
+        let addCamera = EmptyStateView.button("Add Camera", icon: "video", role: .primary, command: EntityCreateCommand.id,
+                                              name: "hierarchyAddCamera") { [unowned self] in create(.camera) }
+        addCamera.tooltip = "Create a camera looking at the Scene view's pivot (the Game view shows what it sees)"
+        let addCube = EmptyStateView.button("Add Cube", icon: "box", command: EntityCreateCommand.id, name: "hierarchyAddCube") { [unowned self] in
+            create(.cube)
+        }
+        addCube.tooltip = "Create a cube at the Scene view's pivot"
+        let more = EmptyStateView.button("More…", command: EntityCreateCommand.id, name: "hierarchyAddMore") { [unowned self] in
+            showCreateMenu()
+        }
+        more.tooltip = "The Create menu: other shapes, an empty entity"
+        emptyState.buttons.addChildren([addCamera, addCube, more])
+        emptyState.buttons.isHidden = false
+        emptyState.style.position = .absolute(.fill())
+        emptyState.isHidden = true
+        let treeArea = Widget(name: "hierarchyTreeArea")
+        treeArea.style.grow = 1
+        treeArea.style.shrink = 1
+        treeArea.addChildren([tree, emptyState])
+        view.addChildren([buttons, treeArea])
 
         tree.onSelectionChange = { [unowned self] _ in pushSelectionFromTree() }
         tree.onDoubleClick = { [unowned self] node in
@@ -123,6 +148,12 @@ public final class HierarchyPanel {
         guard force || structure != shownStructure else { return }
         shownStructure = structure
         rebuild(structure)
+        if emptyState.isHidden != !structure.isEmpty { emptyState.isHidden = !structure.isEmpty }
+    }
+
+    /// Creates `template` at the spawn position (the empty state's buttons, the Create menu).
+    private func create(_ template: EntityTemplate) {
+        session.run(EntityCreateCommand.self, .init(template: template, position: spawnPosition()))
     }
 
     /// The world's tree as depth-first rows.
@@ -225,9 +256,7 @@ public final class HierarchyPanel {
     private func showCreateMenu() {
         guard let context = view.context else { return }
         var items: [(String, CommandID, () -> Void)] = EntityTemplate.allCases.map { template in
-            (template.title, EntityCreateCommand.id, { [unowned self] in
-                session.run(EntityCreateCommand.self, .init(template: template, position: spawnPosition()))
-            })
+            (template.title, EntityCreateCommand.id, { [unowned self] in create(template) })
         }
         let templateIcons = EntityTemplate.allCases.map { Optional(EditorIcons.template($0)) }
         items += prefabMenuItems()

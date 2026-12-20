@@ -31,6 +31,29 @@ package final class BuilderToolbar: Widget {
     /// The narrowest the title gets before the controls move to a row of their own (points; a
     /// shorter title keeps its own width): the icon and several letters.
     package static let minimumTitleWidth: Float = 96
+    /// False while the builder has no file open: every control and Close are disabled (there is
+    /// nothing for them to act on) and enabled again once a file opens. Controls the builder
+    /// disabled itself stay as it left them. `BuilderEmptyState` sets it every frame, which
+    /// also catches controls the builder adds while nothing is open.
+    package var hasDocument = true {
+        didSet { applyDocumentState() }
+    }
+    /// The controls `hasDocument = false` disabled, to enable again.
+    private var disabledForNoDocument: [Widget] = []
+
+    /// Disables the controls and Close while there is no document (see `hasDocument`), or
+    /// enables the ones it disabled.
+    private func applyDocumentState() {
+        if hasDocument {
+            for widget in disabledForNoDocument where !widget.isEnabled { widget.isEnabled = true }
+            disabledForNoDocument.removeAll()
+            return
+        }
+        for widget in controls.children + [closeButton].compactMap({ $0 }) where widget.isEnabled {
+            widget.isEnabled = false
+            disabledForNoDocument.append(widget)
+        }
+    }
 
     /// `panelID` (an `EditorLayout` id) picks the title's icon.
     package init(panelID: String, title: Label, spacing: Float = 6, name: String) {

@@ -40,6 +40,12 @@ public final class WeaponWorkspace {
     public let view: VStack
     /// The file being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no weapon is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.weaponBuilder, thing: "weapon", fileExtension: "weapon", newTitle: "New Weapon",
+        newCommand: WeaponNewCommand.id, name: "weaponBuilder", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(WeaponNewCommand.self, .init())?.asset { session.run(WeaponOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     public private(set) var weapon: WeaponDefinition?
     /// The last simulation the plot shows.
     public private(set) var simulation: WeaponPreviewSimulation?
@@ -85,6 +91,7 @@ public final class WeaponWorkspace {
         movingToggle.isEnabled = true
         layOutForm()
         runPreview()
+        emptyState.sync()
         return true
     }
 
@@ -141,6 +148,7 @@ public final class WeaponWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
@@ -149,14 +157,8 @@ public final class WeaponWorkspace {
         movingToggle.isEnabled = false
         clearForm()
         main.removeAllChildren()
-        let note = Label("Double-click a .weapon file in the Assets panel to edit it here, or make one with the Assets panel's "
-                         + "New Weapon (right-click) or weapon.new.", role: .caption)
-        note.wraps = true
-        let new = Button("New Weapon", role: .primary, name: "weaponBuilderNew") { [unowned self] in
-            if let id = session.run(WeaponNewCommand.self, .init())?.asset { session.run(WeaponOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = WeaponNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
+        sidebar.addChild(BuilderEmptyState.sidebarNote("weapon"))
+        emptyState.sync()
     }
 
     private func clearForm() {

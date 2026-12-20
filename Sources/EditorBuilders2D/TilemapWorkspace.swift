@@ -327,6 +327,12 @@ public final class TilemapWorkspace {
     public let view: VStack
     /// The tilemap being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no tilemap is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.tilemapBuilder, thing: "tilemap", fileExtension: "tilemap", newTitle: "New Tilemap",
+        newCommand: TilemapNewCommand.id, name: "tilemap", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(TilemapNewCommand.self, .init())?.asset { session.run(TilemapOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     /// The map as shown (the file's contents plus a stroke in progress).
     public private(set) var map: Tilemap?
     public var tool = TilemapTool.pencil { didSet { if tool != oldValue { rebuildToolbar() } } }
@@ -406,6 +412,7 @@ public final class TilemapWorkspace {
         reloadTexture()
         needsSidebar = true
         rebuildSidebar()
+        emptyState.sync()
         return true
     }
 
@@ -433,6 +440,7 @@ public final class TilemapWorkspace {
         body.style.shrink = 1
         view.addChildren([toolbar, Separator(), body])
         rebuildToolbar()
+        emptyState.install(in: body, toolbar: toolbar)
     }
 
     private func rebuildToolbar() {
@@ -468,14 +476,8 @@ public final class TilemapWorkspace {
         title.text = "Tilemap Builder"
         title.tooltip = nil
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .tilemap file in the Assets panel to paint it here, or make one with the Assets panel's "
-                         + "New Tilemap (right-click).", role: .caption)
-        note.wraps = true
-        let new = Button("New Tilemap", role: .primary, name: "tilemapNew") { [unowned self] in
-            if let id = session.run(TilemapNewCommand.self, .init())?.asset { session.run(TilemapOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = TilemapNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
+        sidebar.addChild(BuilderEmptyState.sidebarNote("tilemap"))
+        emptyState.sync()
     }
 
     func rebuildSidebar() {

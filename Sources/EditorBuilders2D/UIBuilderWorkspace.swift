@@ -24,6 +24,10 @@ public final class UIBuilderWorkspace {
     public let view: VStack
     /// The layout being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no UI layout is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.uiBuilder, thing: "UI layout", fileExtension: "ui", newTitle: "New UI Layout",
+        newCommand: UINewCommand.id, name: "uiBuilder", hasDocument: { [unowned self] in asset != nil })
     public private(set) var build = UIBuild()
     /// The selected widget's id.
     public private(set) var selected: String?
@@ -97,6 +101,7 @@ public final class UIBuilderWorkspace {
         title.text = session.assets?.record(id)?.fileName ?? "UI Builder"
         takePreviewRequest()
         dirty = true
+        emptyState.sync()
         return true
     }
 
@@ -171,6 +176,7 @@ public final class UIBuilderWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
@@ -179,8 +185,8 @@ public final class UIBuilderWorkspace {
         sidebar.removeAllChildren()
         status.text = ""
         canvas.preview.load(UIBuild(widgets: []))
-        let note = note("Open a .ui file from the Assets panel (New UI Layout in its menu, or uiLayout.open).")
-        leftBar.addChild(note)
+        sidebar.addChild(BuilderEmptyState.sidebarNote("UI layout"))
+        emptyState.sync()
     }
 
     // MARK: Per frame

@@ -98,6 +98,12 @@ public final class PathBuilderWorkspace {
     public let view: VStack
     /// The path being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no path is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.pathBuilder, thing: "path", fileExtension: "path", newTitle: "New Path",
+        newCommand: PathNewCommand.id, name: "pathBuilder", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(PathNewCommand.self, .init())?.asset { session.run(PathOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     /// The form beside the viewport.
     public private(set) var builder: PathBuilderView?
     /// The path, its terrain, the handles and the lighting, apart from the scene.
@@ -175,6 +181,7 @@ public final class PathBuilderWorkspace {
             sidebar.addChild(builder.view)
         }
         title.text = session.assets?.record(id)?.fileName ?? "Path Builder"
+        emptyState.sync()
         return true
     }
 
@@ -220,20 +227,14 @@ public final class PathBuilderWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Path Builder"
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .path file in the Assets panel to edit it here, or make one with the Assets panel's "
-                         + "New Path (right-click).", role: .caption)
-        note.wraps = true
-        let new = Button("New Path", role: .primary, name: "pathBuilderNew") { [unowned self] in
-            if let id = session.run(PathNewCommand.self, .init())?.asset { session.run(PathOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = PathNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No path open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("path"))
+        emptyState.sync()
     }
 
     // MARK: Per frame

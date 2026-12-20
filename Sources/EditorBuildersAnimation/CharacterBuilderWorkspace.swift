@@ -19,6 +19,14 @@ public final class CharacterBuilderWorkspace {
     public let view: VStack
     /// The character being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no character is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.characterBuilder, thing: "character", fileExtension: "character", newTitle: "New Character",
+        newCommand: CharacterNewCommand.id, name: "characterBuilder", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(CharacterNewCommand.self, .init())?.asset {
+            session.run(CharacterOpenCommand.self, .init(asset: AssetReference(id)))
+        }
+    }
     /// The form beside the viewport.
     public private(set) var builder: CharacterBuilderView?
     /// The character, a ground plane and lighting, apart from the scene.
@@ -154,6 +162,7 @@ public final class CharacterBuilderWorkspace {
             play(requested)
         }
         title.text = session.assets?.record(id)?.fileName ?? "Character Builder"
+        emptyState.sync()
         return true
     }
 
@@ -211,22 +220,14 @@ public final class CharacterBuilderWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Character Builder"
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .character file in the Assets panel to edit it here, or make one with the Assets panel's "
-                         + "New Character (right-click).", role: .caption)
-        note.wraps = true
-        let new = Button("New Character", role: .primary, name: "characterBuilderNew") { [unowned self] in
-            if let id = session.run(CharacterNewCommand.self, .init())?.asset {
-                session.run(CharacterOpenCommand.self, .init(asset: AssetReference(id)))
-            }
-        }
-        new.command = CharacterNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No character open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("character"))
+        emptyState.sync()
     }
 
     // MARK: Per frame

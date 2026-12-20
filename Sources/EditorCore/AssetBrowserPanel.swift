@@ -187,12 +187,8 @@ final class AssetGridView: Widget {
     // MARK: Drawing
 
     override func draw(_ list: UIDrawList, theme: UITheme) {
-        guard !entries.isEmpty else {
-            let layout = context?.textLayout("Empty", size: theme.fontSize) ?? TextLayout("Empty", font: theme.font, size: theme.fontSize)
-            list.drawText(layout, font: theme.font, at: Vec2(snap(contentRect.x + 8), snap(contentRect.y + 8)),
-                          color: theme.secondaryTextColor)
-            return
-        }
+        // An empty folder shows the panel's empty state over the grid (`AssetBrowserPanel.emptyFolder`).
+        guard !entries.isEmpty else { return }
         let clip = list.clipBounds ?? frame
         let hovered = isHovered && dragging == nil ? context.flatMap { index(at: $0.pointerPosition) } : nil
         for index in entries.indices {
@@ -312,7 +308,15 @@ public final class AssetBrowserPanel {
     let importField = TextField(placeholder: "Path to a file or folder", name: "assetImportPath")
     private let importBar: HStack
     private let viewToggle: Button
-    private let noProject = Label("Open or create a project to see its assets", role: .secondary, name: "noProject")
+    /// Without a project: "Open or create a project to see its assets" with Open… and New Project….
+    let noProject: EmptyStateView
+    /// Over the grid while the folder (or the search) has nothing: Import… and New… in an empty
+    /// folder, "Nothing matches" for a search.
+    let emptyFolder: EmptyStateView
+    /// Rename and Delete act on the selected file or folder; the others need a project.
+    private let renameButton: Button
+    private let deleteButton: Button
+    private let projectButtons: [(Button, CommandID)]
     private let content: Widget
     private var shownVersion = -1
     private var shownFolders: [String]?
@@ -330,6 +334,10 @@ public final class AssetBrowserPanel {
         let rename = Button("Rename", name: "renameAsset")
         let delete = Button("Delete", name: "deleteAsset")
         viewToggle = Button("List", name: "assetViewMode")
+        renameButton = rename
+        deleteButton = delete
+        projectButtons = [(importButton, AssetImportCommand.id), (newFolder, AssetNewFolderCommand.id),
+                          (newMaterial, AssetNewMaterialCommand.id)]
         importButton.tooltip = EditorShortcuts().tooltip(
             "Copy files or folders from your computer into the current folder and import them", for: .importAsset)
         newFolder.tooltip = "Create a folder in the current folder"
@@ -381,20 +389,42 @@ public final class AssetBrowserPanel {
         importBar.isHidden = true
 
         let gridScroll = ScrollView(grid, name: "assetGridScroll")
-        gridScroll.style.grow = 1
-        gridScroll.style.shrink = 1
+        let emptyImport = EmptyStateView.button("Import…", icon: "file-down", role: .primary, command: AssetImportCommand.id,
+                                                name: "emptyImport") {}
+        emptyImport.tooltip = "Copy files or folders from your computer into this folder"
+        let emptyNew = EmptyStateView.button("New…", icon: "plus", command: AssetNewFolderCommand.id, name: "emptyNewAsset") {}
+        emptyNew.tooltip = "Make a folder, a material, a scene's sound, a mesh build… here"
+        emptyFolder = EmptyStateView(icon: "folder-open", message: "This folder is empty", actions: [emptyImport, emptyNew],
+                                     name: "assetEmptyFolder")
+        emptyFolder.style.position = .absolute(.fill())
+        emptyFolder.isHidden = true
+        // The grid fills the area (it still takes drops and right-clicks); the empty state lies over it.
+        let gridArea = Widget(name: "assetGridArea")
+        gridArea.style.grow = 1
+        gridArea.style.shrink = 1
+        gridArea.addChildren([gridScroll, emptyFolder])
         let right = VStack(spacing: 6, padding: EdgeInsets(top: 0, left: 6, bottom: 0, right: 0), name: "assetContents",
-                           [toolbar, importBar, renameBar, gridScroll])
+                           [toolbar, importBar, renameBar, gridArea])
         folderTree.background = .clear
         folderTree.allowsDragAndDrop = false
         let split = SplitView(.horizontal, panes: [folderTree, right], fractions: [0.22, 0.78], minSizes: [100, 200], name: "assetSplit")
         split.style.grow = 1
         content = split
+        let openProject = EmptyStateView.button("Open…", icon: "folder-open", command: ProjectOpenCommand.id, name: "assetsOpenProject") {
+            [unowned session] in session.uiApp?.openProject()
+        }
+        let newProject = EmptyStateView.button("New Project…", icon: "folder-plus", role: .primary, command: ProjectNewCommand.id,
+                                               name: "assetsNewProject") { [unowned session] in session.uiApp?.newProject() }
+        noProject = EmptyStateView(icon: "folder-open", message: "Open or create a project to see its assets",
+                                   actions: [newProject, openProject], name: "noProject")
+        noProject.style.grow = 1
         noProject.isHidden = true
         let root = VStack(spacing: 6, padding: EdgeInsets(6), name: "assetsPanel", [split, noProject])
         view = root
 
         importButton.action = { [unowned self] in beginImport() }
+        emptyImport.action = { [unowned self] in beginImport() }
+        emptyNew.action = { [unowned self] in showNewMenu(anchor: emptyNew) }
         importOK.action = { [unowned self] in commitImport() }
         importCancel.action = { [unowned self] in importBar.isHidden = true }
         importField.onSubmit = { [unowned self] _ in commitImport() }
@@ -443,6 +473,7 @@ public final class AssetBrowserPanel {
         let crumb = crumbBase + (pending > 0 ? " · importing \(pending)…" : "")
         if breadcrumb.text != crumb { breadcrumb.text = crumb }
         if folders != shownFolders { rebuildTree(folders) }
+        syncEnabled(hasProject: hasProject, empty: entries.isEmpty)
         // The inspector went back to an entity (or the asset went away): the cell isn't
         // highlighted any more, so the highlight never disagrees with the inspector.
         if model.session.inspectedAsset == nil, model.selection != nil { model.selection = nil }
@@ -459,6 +490,24 @@ public final class AssetBrowserPanel {
             if folderTree.selectedNode !== node { folderTree.select(node) }
         }
         applyingTree = false
+    }
+
+    /// Rename and Delete need a selected file or folder, the others a project; the empty state
+    /// shows over an empty folder or a search without results.
+    private func syncEnabled(hasProject: Bool, empty: Bool) {
+        let canEdit = hasProject && model.selectedPath != nil
+        for button in [renameButton, deleteButton] where button.isEnabled != canEdit { button.isEnabled = canEdit }
+        for (button, command) in projectButtons {
+            let enabled = model.session.commands.isAvailable(command)
+            if button.isEnabled != enabled { button.isEnabled = enabled }
+        }
+        let showEmpty = hasProject && empty
+        if emptyFolder.isHidden == showEmpty { emptyFolder.isHidden = !showEmpty }
+        guard showEmpty else { return }
+        let searching = !model.search.isEmpty
+        emptyFolder.message = searching ? "No assets match \u{201C}\(model.search)\u{201D}"
+            : model.folder.isEmpty ? "No assets yet: import files or make new ones" : "This folder is empty"
+        if emptyFolder.buttons.isHidden != searching { emptyFolder.buttons.isHidden = searching }
     }
 
     private func rebuildTree(_ folders: [String]) {
@@ -562,9 +611,19 @@ public final class AssetBrowserPanel {
         dialog.present(in: context)
     }
 
-    private func showContextMenu(for entry: AssetBrowserEntry?, at position: Vec2) {
+    /// The empty folder's New…: the context menu's New entries, under the button.
+    private func showNewMenu(anchor: Widget) {
         guard let context = view.context else { return }
-        // (title, the command it runs or the tool that gives an agent the same, action)
+        let items = newItems().filter { $0.1 != AssetImportCommand.id }
+        let menu = PopupMenu(items: items.map(\.0), anchor: anchor, name: "assetNewMenu")
+        menu.itemCommandIDs = items.map { $0.1.rawValue }
+        menu.onSelect = { index in items[index].2() }
+        context.presentOverlay(menu)
+    }
+
+    /// Import… and the New entries (folder, material, procedural texture, each builder's file),
+    /// as (title, the command it runs or the tool that gives an agent the same, action).
+    private func newItems() -> [(String, CommandID, () -> Void)] {
         var items: [(String, CommandID, () -> Void)] = [
             ("Import…", AssetImportCommand.id, { [unowned self] in beginImport() }),
             ("New Folder", AssetNewFolderCommand.id, { [unowned self] in model.newFolder(); sync() }),
@@ -577,6 +636,12 @@ public final class AssetBrowserPanel {
                 items.append((title, command, { [unowned self] in beginImport(fileExtensions: asset.importExtensions, title: title) }))
             }
         }
+        return items
+    }
+
+    private func showContextMenu(for entry: AssetBrowserEntry?, at position: Vec2) {
+        guard let context = view.context else { return }
+        var items = newItems()
         if let entry {
             if case .folder = entry.item {
                 items.append(("Open", AssetListCommand.id, { [unowned self] in model.activate(entry); sync() }))

@@ -171,6 +171,8 @@ public final class EditorApp: Game, EditorHost {
     let viewportWidget = ViewportWidget()
     /// The Game panel's content: what the scene's camera sees.
     let gameWidget = ViewportWidget(name: "gameViewport", label: "Game view")
+    /// The Scene view's empty-scene bar and the Game view's Add Camera (EditorEmptyScene.swift).
+    private(set) var emptySceneHints: EmptySceneHints!
     private(set) var toolbar: Toolbar!
     /// The start screen with the recent projects (LauncherPanel.swift), shown in place of the
     /// toolbar and the dock.
@@ -657,6 +659,11 @@ public final class EditorApp: Game, EditorHost {
         gameWidget.addChild(gameDialogue)
         session.dialoguePresenter = gameDialogue
         session.visualScriptUILayer = gameWidget
+        emptySceneHints = EmptySceneHints(session: session) { [unowned self] template in
+            session.run(EntityCreateCommand.self, .init(template: template, position: hierarchy.spawnPosition()))
+        }
+        viewportWidget.addChild(emptySceneHints.sceneHint)
+        gameWidget.addChild(emptySceneHints.gameState)
         builderTabs = EditorBuilderRegistry.modules.map { $0.makeTab(self) }
         files.onOpen = { [unowned self] file in openFile(file) }
         files.onNewScene = { [unowned self] name in newScene(named: name) }
@@ -1437,8 +1444,8 @@ public final class EditorApp: Game, EditorHost {
             + (scenePostFX.caption(session.scenePostFX).map { " · \($0)" } ?? "")
         setCaption(scene, of: viewportWidget, panel: EditorLayout.viewport)
         setCaption(gameCaption(), of: gameWidget, panel: EditorLayout.game)
-        gameWidget.placeholder = RenderPrep.findCamera(in: session.gameWorld) == nil
-            ? "No Camera entity in the scene: add one to see the game here" : nil
+        // The Game view without a camera says so with Add Camera (`EmptySceneHints`), not as a placeholder.
+        emptySceneHints?.sync(gameHasCamera: RenderPrep.findCamera(in: session.gameWorld) != nil)
     }
 
     private func setCaption(_ caption: String, of widget: ViewportWidget, panel id: String) {
@@ -2354,7 +2361,10 @@ final class Toolbar {
     private var viewButton: Button!
     /// Buttons enabled by their command's availability.
     private var commandButtons: [(CommandID, Button)] = []
-    private let titleLabel = Label("", role: .secondary, name: "documentTitle")
+    /// The open scene's name, after the project's ("Project › Scene"), with `dirtyDot` after it.
+    private let titleLabel = Label("", role: .body, name: "documentTitle")
+    /// "●" while the scene has unsaved changes.
+    private let dirtyDot = Label("●", role: .caption, name: "documentDirty")
 
     init(app: EditorApp) {
         self.app = app
@@ -2448,9 +2458,13 @@ final class Toolbar {
         // Squeezed to a few letters ("U…") it says nothing: then it hides (the window title and
         // the label's tooltip still name the document).
         titleLabel.minimumTruncatedWidth = 64
-        // Project on the left, Play in the middle, the tools after it, the document and View on the right.
+        // "Project › Scene ●" together on the left, Play in the middle, the tools after it, View on the right.
+        let chevron = Label("›", role: .secondary, name: "documentChevron")
+        dirtyDot.color = UIColor(hex: 0xffa657)
+        dirtyDot.tooltip = shortcuts.tooltip("Unsaved changes: save the scene", for: .save)
+        dirtyDot.isHidden = true
         view.addChildren([
-            projectLabel, closeProjectButton, codeEditorButton, buildGameButton, webButton,
+            projectLabel, chevron, titleLabel, dirtyDot, closeProjectButton, codeEditorButton, buildGameButton, webButton,
             separator(),
             saveButton, undoButton, redoButton,
             Spacer(),
@@ -2459,7 +2473,6 @@ final class Toolbar {
         ] + toolButtons.map(\.1) + [
             snapButton,
             Spacer(),
-            titleLabel,
             viewButton,
         ])
         self.viewButton = viewButton
@@ -2696,8 +2709,10 @@ final class Toolbar {
             let role: Button.Role = tool == session.tool ? .primary : .normal
             if button.role != role { button.role = role }
         }
-        let title = session.document.title + (session.isPlaying ? " (playing)" : "")
+        let title = session.document.displayName + (session.isPlaying ? " (playing)" : "")
         if titleLabel.text != title { titleLabel.text = title }
+        let dirty = session.document.isDirty
+        if dirtyDot.isHidden == dirty { dirtyDot.isHidden = !dirty }
     }
 
     /// "0.5×", "1×", "2×".

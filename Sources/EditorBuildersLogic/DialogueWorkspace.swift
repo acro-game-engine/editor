@@ -23,6 +23,10 @@ public final class DialogueWorkspace {
     /// The panel's content.
     public let view: VStack
     public private(set) var asset: AssetID?
+    /// What the tab shows while no dialogue is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.dialogueBuilder, thing: "dialogue", fileExtension: "dialogue", newTitle: "New Dialogue",
+        newCommand: DialogueNewCommand.id, name: "dialogue", hasDocument: { [unowned self] in asset != nil })
     public private(set) var dialogue = DialogueAsset()
     public private(set) var selectedNode: String?
     public let graph = DialogueGraphView()
@@ -78,6 +82,7 @@ public final class DialogueWorkspace {
             resetPreview()
         }
         dirty = true
+        emptyState.sync()
         return true
     }
 
@@ -151,6 +156,7 @@ public final class DialogueWorkspace {
 
         previewBox.onAdvance = { [unowned self] in previewMoved() }
         previewBox.onChoose = { [unowned self] _ in previewMoved() }
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
@@ -158,7 +164,8 @@ public final class DialogueWorkspace {
         sidebar.removeAllChildren()
         variablesHost.removeAllChildren()
         graph.dialogue = DialogueAsset()
-        sidebar.addChild(note("Open a .dialogue file from the Assets panel (New Dialogue in its menu, or dialogue.open)."))
+        sidebar.addChild(BuilderEmptyState.sidebarNote("dialogue"))
+        emptyState.sync()
     }
 
     // MARK: Per frame

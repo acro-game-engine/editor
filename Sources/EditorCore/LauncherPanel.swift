@@ -330,11 +330,12 @@ final class LauncherView {
         noMatches.isHidden = true
         let emptyIcon = IconView(EditorIcons.named("folder-plus"), size: 44, name: "emptyIcon")
         let emptyTitle = Label("Create your first project", role: .heading, name: "emptyTitle")
-        let emptyText = Label("A project keeps your scenes, assets and game code together in one folder. "
+        // Two even lines at 420 points (a narrower column left "already have." alone on a third).
+        let emptyText = Label("A project keeps your scenes, assets and game code in one folder. "
                               + "Start from a template, or open a project you already have.", role: .secondary, name: "emptyText")
         emptyText.wraps = true
         emptyText.alignment = .center
-        emptyText.style.maxWidth = 380
+        emptyText.style.maxWidth = 420
         let emptyNew = Button("New Project…", role: .primary, name: "emptyNew")
         let emptyOpen = Button("Open…", name: "emptyOpen")
         emptyNew.icon = EditorIcons.named("folder-plus")
@@ -549,6 +550,9 @@ final class LauncherView {
         list.entries = entries
         let none = recent.entries.isEmpty
         if emptyState.isHidden != !none { emptyState.isHidden = !none }
+        // One New Project and one Open: the empty state's while there are no recent projects,
+        // the sidebar's beside a list. Reopen Last Project only means something once there is one.
+        for widget in [newButton, openButton, reopenCheckbox] as [Widget] where widget.isHidden != none { widget.isHidden = none }
         if listHeader.isHidden != none { listHeader.isHidden = none }
         let hideList = none || entries.isEmpty
         if list.isHidden != hideList { list.isHidden = hideList }

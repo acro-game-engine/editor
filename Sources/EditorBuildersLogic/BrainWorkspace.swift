@@ -68,6 +68,12 @@ public final class BrainWorkspace {
     public let view: VStack
     /// The file being edited (nil: nothing open).
     public private(set) var asset: AssetID?
+    /// What the tab shows while no brain is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.brainBuilder, thing: "brain", fileExtension: "brain", newTitle: "New Brain",
+        newCommand: BrainNewCommand.id, name: "brainBuilder", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(BrainNewCommand.self, .init(preset: .guardian))?.asset { session.run(BrainOpenCommand.self, .init(asset: AssetReference(id))) }
+    }
     public private(set) var brain: Brain?
     /// The NPC the debugger showed last (nil: not playing, or none runs this brain).
     public private(set) var debugged: Entity?
@@ -105,6 +111,7 @@ public final class BrainWorkspace {
         title.text = assets.record(id)?.fileName ?? "Brain"
         layOutForm()
         showMain()
+        emptyState.sync()
         return true
     }
 
@@ -155,21 +162,15 @@ public final class BrainWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Brain"
         clearForm()
         main.removeAllChildren()
-        let note = Label("Double-click a .brain file in the Assets panel to edit it here, or make one with the Assets panel's New Brain "
-                         + "(right-click) or brain.new.", role: .caption)
-        note.wraps = true
-        let new = Button("New Brain", role: .primary, name: "brainBuilderNew") { [unowned self] in
-            if let id = session.run(BrainNewCommand.self, .init(preset: .guardian))?.asset { session.run(BrainOpenCommand.self, .init(asset: AssetReference(id))) }
-        }
-        new.command = BrainNewCommand.id.rawValue
-        new.tooltip = "A utility guard: patrol, investigate, search, chase and attack"
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
+        sidebar.addChild(BuilderEmptyState.sidebarNote("brain"))
+        emptyState.sync()
     }
 
     private func clearForm() {

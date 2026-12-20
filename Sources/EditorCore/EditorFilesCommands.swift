@@ -25,6 +25,13 @@ public struct ProjectFile: Codable, Equatable, Sendable {
         self.absolutePath = absolutePath
         self.kind = kind
     }
+    /// Written by the editor, not by hand: "….generated.swift" (the game's ScriptRegistry,
+    /// rewritten before every build). The Files panel leaves it out; the Scripts tab opens it
+    /// read-only.
+    public var isGenerated: Bool { Self.isGenerated(absolutePath) }
+
+    /// Whether the file at `path` is a generated source ("….generated.swift").
+    public static func isGenerated(_ path: String) -> Bool { path.hasSuffix(".generated.swift") }
 }
 
 extension EditorSession {

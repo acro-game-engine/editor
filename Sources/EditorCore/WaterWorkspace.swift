@@ -37,6 +37,14 @@ public final class WaterWorkspace {
     public let session: EditorSession
     public let view: VStack
     public private(set) var asset: AssetID?
+    /// What the tab shows while no water profile is open.
+    private lazy var emptyState = BuilderEmptyState(
+        session: session, panelID: EditorLayout.waterBuilder, thing: "water profile", fileExtension: "water", newTitle: "New Water",
+        newCommand: WaterNewCommand.id, name: "water", hasDocument: { [unowned self] in asset != nil }) { [unowned self] in
+        if let id = session.run(WaterNewCommand.self, .init())?.asset {
+            session.run(WaterOpenCommand.self, .init(asset: AssetReference(id)))
+        }
+    }
     public private(set) var profile = WaterProfile()
     /// The sample scene, apart from the project's scene.
     public private(set) var world = World()
@@ -119,6 +127,7 @@ public final class WaterWorkspace {
             buildForm()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Water"
+        emptyState.sync()
         return true
     }
 
@@ -145,22 +154,14 @@ public final class WaterWorkspace {
         body.style.grow = 1
         body.style.shrink = 1
         view.addChildren([bar, Separator(), body])
+        emptyState.install(in: body, toolbar: bar)
     }
 
     private func showEmpty() {
         title.text = "Water"
         sidebar.removeAllChildren()
-        let note = Label("Double-click a .water file in the Assets panel to edit it here, or make one with the Assets panel's New Water.",
-                         role: .caption)
-        note.wraps = true
-        let new = Button("New Water", name: "waterNew") { [unowned self] in
-            if let id = session.run(WaterNewCommand.self, .init())?.asset {
-                session.run(WaterOpenCommand.self, .init(asset: AssetReference(id)))
-            }
-        }
-        new.command = WaterNewCommand.id.rawValue
-        sidebar.addChildren([note, HStack(spacing: 6, [new, Spacer()])])
-        viewportWidget.placeholder = "No water profile open"
+        sidebar.addChild(BuilderEmptyState.sidebarNote("water profile"))
+        emptyState.sync()
     }
 
     private func buildForm() {
