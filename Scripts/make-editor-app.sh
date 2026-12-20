@@ -12,9 +12,12 @@
 # Build Game, game modules and the Game Module template keep working from Finder, where the
 # working directory is /; with Vulkan enabled it links Homebrew's libvulkan / libglfw. Game
 # modules are built in the app's configuration.
-# PORTABLE=1 leaves out the checkout paths (ACRO_ENGINE, EDITOR_SAMPLE_PROJECT): users point
-# ACRO_ENGINE at their own engine checkout to build game modules. Build it with
+# PORTABLE=1 leaves out the checkout paths (ACRO_ENGINE, EDITOR_SAMPLE_PROJECT). Build it with
 # ENGINE_DISABLE_VULKAN=1 so it doesn't link Homebrew libraries.
+# Either way the app carries the engine's compiled modules in Contents/Resources/EngineModules
+# (Editor --export-engine-modules; GameModuleHost.swift in the engine): game code is compiled
+# against them with the Swift toolchain alone, no engine checkout and no SwiftPM build of the
+# engine (games the direct compile can't handle still need ACRO_ENGINE or the engine's release).
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -46,6 +49,9 @@ for bundle in "$BIN"/Acro_Engine*.bundle "$BIN"/AcroEditor_Editor*.bundle; do
     [ -e "$bundle" ] && cp -R "$bundle" "$APP/Contents/Resources/"
 done
 [ -f "$ROOT/logos/AppIcon.icns" ] && cp "$ROOT/logos/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+# The engine's compiled modules (Engine.swiftmodule, what it imports, the C modules' maps and
+# headers), which game code is compiled against.
+"$BIN/$NAME" --export-engine-modules "$APP/Contents/Resources/EngineModules" --from "$BIN" >/dev/null
 
 if [ -n "${PORTABLE:-}" ]; then
     CHECKOUT_ENV=

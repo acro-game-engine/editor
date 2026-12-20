@@ -403,9 +403,19 @@ private func temporaryDirectory() -> URL {
         #expect(again.target == nil && again.skipped != nil)
         #expect(try String(contentsOf: project.root.appendingPathComponent(".gitignore"), encoding: .utf8) == ignore)
 
-        // No engine: no package, and why.
+        // No engine checkout but the editor's compiled modules (an installed editor): a package
+        // depending on the engine's release, which only SwiftPM would fetch.
+        var installed = try Project.create(at: folder.appendingPathComponent("Installed"))
+        let modules = GameModuleHost(modules: folder.path, enginePackage: nil, compilerArguments: [])
+        let release = try ProjectScaffold.write(into: &installed, engine: nil, editor: nil, editorPackage: nil, modules: modules)
+        #expect(release.target == "Installed" && installed.settings.game?.target == "Installed")
+        let releaseManifest = try String(contentsOf: installed.root.appendingPathComponent("Package.swift"), encoding: .utf8)
+        #expect(releaseManifest.contains("https://github.com/acro-game-engine/engine") && releaseManifest.contains("exact: \"\(EngineVersion.current)\""))
+        #expect(releaseManifest.contains("ACRO_ENGINE"))
+
+        // No engine and no modules: no package, and why.
         var bare = try Project.create(at: folder.appendingPathComponent("Bare"))
-        let skipped = try ProjectScaffold.write(into: &bare, engine: nil, editor: nil, editorPackage: nil)
+        let skipped = try ProjectScaffold.write(into: &bare, engine: nil, editor: nil, editorPackage: nil, modules: nil)
         #expect(skipped.target == nil && skipped.skipped?.contains("ACRO_ENGINE") == true && bare.settings.game == nil)
         #expect(!FileManager.default.fileExists(atPath: bare.root.appendingPathComponent("Package.swift").path))
         // …but CLAUDE.md still, and no .mcp.json with nothing to launch.
