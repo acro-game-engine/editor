@@ -2,7 +2,11 @@ import Engine
 import Foundation
 
 // Network play in the editor (card 671, phase 6): one process, the scene's world as the server
-// plus N client worlds, joined by a `LoopbackNetwork` (like the `net` demo scene).
+// plus N client worlds, joined by a `LoopbackNetwork` (like the `net` demo scene). With
+// out-of-process play that process is the game's (the play host, docs/PlayHost.md): the net.*
+// tools run there, the editor's world mirrors the server's, the client world the Game view
+// shows is mirrored too (`EditorPlayHost.viewedWorld`) and the Network menu, panel and overlay
+// read `EditorPlayHost.net`. A crash on any side ends play there, so it ends network play.
 //
 // `net.start {clients: 2}` enters play mode (if it isn't already) and makes each client world a
 // copy of the scene as play started, i.e. every client loaded the same scene: its entities are
@@ -425,13 +429,14 @@ public final class EditorNetPlay {
 extension EditorSession {
     /// The world the Game View shows: a network play client's when one is picked (`net.view`),
     /// else the scene's.
-    public var gameWorld: World { netPlay?.viewedWorld ?? world }
+    public var gameWorld: World { netPlay?.viewedWorld ?? playHost?.viewedWorld ?? world }
 
     /// Starts network play: play mode (if not playing) plus `clients` client worlds.
     @discardableResult
     func startNetPlay(clients: Int, conditions: LinkConditions, replication: EditorNetPlay.Replication, players: [Entity] = [],
                       avatars: Bool = false) -> EditorNetPlay {
         if netPlay != nil { endNetPlay(reason: nil) }
+        // Out-of-process play runs this in the game's process (net.* commands are forwarded).
         if !isPlaying { play() }
         let scene = playSnapshot ?? world.snapshot()
         let net = EditorNetPlay(session: self, scene: scene, clients: clients, conditions: conditions, replication: replication, players: players, avatars: avatars)
@@ -511,31 +516,34 @@ enum EditorNetMenu {
             commands.append(command.rawValue)
             actions.append(action)
         }
-        let net = session.netPlay
+        // Here, or (out-of-process play) as the game's process last reported it.
+        let state = session.isNetPlaying ? session.netPlayState : nil
+        let viewed = session.netPlay.map { $0.viewedClient } ?? session.playHost?.net?.viewedClient
+        let showsOverlay = session.netPlay?.showsOverlay ?? session.playHost?.net?.state.overlay ?? false
         for count in 1...4 {
-            add("Play with \(count) Client\(count == 1 ? "" : "s")", NetStartCommand.id, checked: net?.clients.count == count) {
+            add("Play with \(count) Client\(count == 1 ? "" : "s")", NetStartCommand.id, checked: state?.clients.count == count) {
                 session.run(NetStartCommand.self, .init(clients: count))
             }
         }
-        if let net {
+        if let state {
             add("Stop Network Play", NetStopCommand.id) { session.run(NetStopCommand.self) }
-            add("Game View: Server", NetViewCommand.id, checked: net.viewedClient == nil) {
+            add("Game View: Server", NetViewCommand.id, checked: viewed == nil) {
                 session.run(NetViewCommand.self, .init(target: "server"))
             }
-            for client in net.clients {
-                add("Game View: Client \(client.index)", NetViewCommand.id, checked: net.viewedClient == client.index) {
+            for client in state.clients {
+                add("Game View: Client \(client.index)", NetViewCommand.id, checked: viewed == client.index) {
                     session.run(NetViewCommand.self, .init(target: "client \(client.index)"))
                 }
             }
             for (title, conditions) in presets {
-                let all = net.clients.allSatisfy { $0.up == conditions && $0.down == conditions }
                 let link = NetLinkConditions(conditions)
+                let all = state.clients.allSatisfy { $0.up == link && $0.down == link }
                 add(title, NetSetConditionsCommand.id, checked: all) {
                     session.run(NetSetConditionsCommand.self, .init(latencyMs: link.latencyMs, jitterMs: link.jitterMs, loss: link.loss,
                                                                     duplicate: link.duplicate))
                 }
             }
-            add("Stats Overlay", NetOverlayCommand.id, checked: net.showsOverlay) { session.run(NetOverlayCommand.self, .init()) }
+            add("Stats Overlay", NetOverlayCommand.id, checked: showsOverlay) { session.run(NetOverlayCommand.self, .init()) }
         }
         let menu = PopupMenu(items: items, anchor: anchor, name: "networkMenu")
         menu.itemCommandIDs = commands

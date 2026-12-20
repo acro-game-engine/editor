@@ -140,12 +140,13 @@ public final class NetworkDebuggerPanel {
 
     /// The client the tables show (1...).
     var selectedClient: Int {
-        guard let net = session.netPlay, net.clients.indices.contains(clientPicker.selectedIndex) else { return 1 }
-        return net.clients[clientPicker.selectedIndex].index
+        let clients = session.netPlayState.clients
+        guard clients.indices.contains(clientPicker.selectedIndex) else { return 1 }
+        return clients[clientPicker.selectedIndex].index
     }
 
     private func toggleRecording() {
-        if session.netPlay?.desync?.recording == true {
+        if desyncState?.recording == true {
             session.run(NetDesyncStopCommand.self)
         } else {
             session.run(NetDesyncStartCommand.self, .init(client: selectedClient))
@@ -160,11 +161,17 @@ public final class NetworkDebuggerPanel {
         lastRefresh = -.infinity
     }
 
+    /// Desync replay's state: here, or as the game's process reported it (out-of-process play).
+    private var desyncState: NetDesyncStateResult? {
+        if let net = session.netPlay { return net.desync.map { NetDesyncStateResult($0) } }
+        return session.playHost?.net?.desync
+    }
+
     /// Re-reads the tools' numbers (every `interval` seconds; `force` now).
     public func refresh(time: Double, force: Bool = false) {
         guard force || time - lastRefresh >= interval else { return }
         lastRefresh = time
-        guard let net = session.netPlay else {
+        guard session.isNetPlaying, let stats = try? session.commands.run(NetStatsCommand.self) else {
             if body.isHidden == false { body.isHidden = true }
             idle.parent?.isHidden = false
             lastDesync = nil
@@ -172,23 +179,26 @@ public final class NetworkDebuggerPanel {
         }
         idle.parent?.isHidden = true
         body.isHidden = false
-        let options = net.clients.map { "Client \($0.index)" }
+        let clients = session.netPlayState.clients.map(\.index)
+        let options = clients.map { "Client \($0)" }
         if clientPicker.options != options {
             let keep = clientPicker.selectedIndex
             clientPicker.options = options
             clientPicker.select(min(max(keep, 0), max(options.count - 1, 0)))
         }
-        let stats = net.statsResult
         let down = stats.server.reduce(0) { $0 + $1.bytesOutPerSecond } * 8 / 1000
-        summary.text = "\(net.clients.count) client\(net.clients.count == 1 ? "" : "s") · " + String(format: "%.1f kbit/s down", down)
-            + (net.server.relevance.map { String(format: " · relevance %.0f m", $0.radius) } ?? "")
-            + (net.server.bandwidthLimit.map { " · budget \($0) B/s" } ?? "")
+        let relevance = session.netPlay.map { $0.server.relevance?.radius } ?? session.playHost?.net?.relevanceRadius
+        let budget = session.netPlay.map { $0.server.bandwidthLimit } ?? session.playHost?.net?.bandwidthLimit
+        summary.text = "\(clients.count) client\(clients.count == 1 ? "" : "s") · " + String(format: "%.1f kbit/s down", down)
+            + (relevance.map { String(format: " · relevance %.0f m", $0) } ?? "")
+            + (budget.map { " · budget \($0) B/s" } ?? "")
         var clientLines: [(cells: [String], fraction: Double?)] = [(["Client", "RTT", "Loss", "Down kbit/s", "Relevant", "Budget drops", "Last snapshot"], nil)]
-        for client in net.clients {
-            let server = net.serverReport(client)
-            let own = net.report(client)
+        for index in clients {
+            // net.stats names them "server → client N" and "client N".
+            let server = stats.server.first { $0.name == "server → client \(index)" }
+            guard let own = stats.clients.first(where: { $0.name == "client \(index)" }) else { continue }
             clientLines.append(([
-                "Client \(client.index)" + (own.connected ? "" : " (connecting)"),
+                "Client \(index)" + (own.connected ? "" : " (connecting)"),
                 own.rttMs.map { String(format: "%.0f ms", $0) } ?? "-",
                 String(format: "%.1f%%", own.lossPercent),
                 String(format: "%.1f", (server?.bytesOutPerSecond ?? 0) * 8 / 1000),
@@ -214,12 +224,12 @@ public final class NetworkDebuggerPanel {
             entitiesTable.show([])
         }
 
-        let desync = net.desync
+        let desync = desyncState.flatMap { $0.client == nil ? nil : $0 }
         recordButton.title = desync?.recording == true ? "Stop Recording" : "Record Desync"
         compareButton.isEnabled = desync != nil
         var text = desync.map { d in
-            (d.recording ? "Recording client \(d.client): " : "Recorded client \(d.client): ")
-                + "\(d.server.frames.count) server and \(d.recorder.frames.count) client frames"
+            (d.recording ? "Recording client \(d.client ?? 0): " : "Recorded client \(d.client ?? 0): ")
+                + "\(d.serverFrames) server and \(d.clientFrames) client frames"
         } ?? "Not recording: Record Desync, play, then Compare."
         if let lastDesync { text += "\n" + lastDesync.summary }
         if desyncLabel.text != text { desyncLabel.text = text }

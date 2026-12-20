@@ -159,6 +159,8 @@ public struct EditorStatsSnapshot: Sendable {
     /// The graphics backend ("metal", "vulkan") and the GPU's name.
     public var backend = ""
     public var deviceName = ""
+    /// Out-of-process play: the game process's numbers (its pid and `PlayHostProfile`).
+    public var gameProcess: (pid: Int32, profile: PlayHostProfile)?
 
     public init() {}
 
@@ -180,8 +182,13 @@ public struct EditorStatsSnapshot: Sendable {
             ("Entities", "\(entityCount)", false),
             ("Viewport", "\(viewportSize.width)×\(viewportSize.height) px · \(viewportDrawn) drawn, \(viewportCulled) culled", false),
             ("Undo", "\(undoDepth) steps · redo \(redoDepth)", false),
-            ("Mode", isPlaying ? "Playing" : "Editing", false),
+            ("Mode", isPlaying ? (gameProcess == nil ? "Playing" : "Playing (separate process)") : "Editing", false),
         ]
+        if let (pid, game) = gameProcess {
+            rows.append(("Game process", String(format: "pid %d · frame %.2f ms (max %.2f) · mirror %.2f ms", pid, game.frameMS, game.maxFrameMS, game.mirrorMS)
+                         + (game.residentMB.map { String(format: " · %.0f MB", $0) } ?? ""), false))
+            for system in game.systems.prefix(5) { rows.append((system.name, String(format: "%.3f ms", system.ms), true)) }
+        }
         if !backend.isEmpty { rows.append(("GPU device", deviceName.isEmpty ? backend : "\(deviceName) (\(backend))", false)) }
         return rows.map { (label: $0.0, value: $0.1, isDetail: $0.2) }
     }

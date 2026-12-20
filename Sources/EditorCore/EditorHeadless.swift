@@ -16,6 +16,10 @@ public enum EditorHeadless {
         }
         let session = app.session
         app.setupWithoutWindow()
+        // Agents get crash isolation too: Play runs the game in `Editor --play-host` (the editor
+        // setting `playInSeparateProcess`, default on); a crash ends play with the report in the
+        // Console and play.state's `lastCrash`, never the editor and its MCP connection.
+        session.playHostLauncher = PlayHostLauncher.currentExecutable
         guard options.mcp.stdio || mcp.http != nil else {
             session.log.error("Headless mode needs an MCP transport (--mcp, or HTTP)")
             return 1

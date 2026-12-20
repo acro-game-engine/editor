@@ -181,6 +181,8 @@ public final class EditorApp: Game, EditorHost {
     public private(set) var isLauncherShown = false
     /// Close Project from the UI: the project's thumbnail renders this frame, the project closes next frame.
     private var launcherPending = false
+    /// A game crash in out-of-process play, waiting for the dialog (shown when no overlay is up).
+    var pendingPlayCrash: PlayCrashReport?
     /// `session.failedSceneOpenCount` when the last "Couldn't open" dialog was shown.
     private var shownSceneOpenFailures = 0
     /// The launcher page to show once a pending launcher appears (`requestCloseProject(then:)`).
@@ -275,6 +277,10 @@ public final class EditorApp: Game, EditorHost {
         // Linux: the app launcher's entry (with New Window when right-clicked).
         EditorDesktopEntry.installIfNeeded(log: session.log)
         session.audioProvider = { [unowned engine] in engine.audio }
+        // Play runs the game in a child process (this executable, `--play-host`) when the editor
+        // setting says so; a crash there shows a report instead of closing the editor.
+        session.playHostLauncher = PlayHostLauncher.currentExecutable
+        session.onPlayCrash = { [weak self] report in self?.pendingPlayCrash = report }
         sceneRenderer = try SceneRenderer(device: engine.device, quality: engine.quality)
         // Probes bake on request (lighting.bake); cached bakes load from the project's Library.
         sceneRenderer.bakesProbesAutomatically = false
@@ -1058,6 +1064,8 @@ public final class EditorApp: Game, EditorHost {
         if session.document.isDirty { notes.append("the scene had unsaved changes") }
         let line = "Editor: quitting (\(quitReason ?? "the main loop ended"))" + (notes.isEmpty ? "" : ": " + notes.joined(separator: "; "))
         FileHandle.standardError.write(Data((line + "\n").utf8))
+        // No game process outlives the editor (out-of-process play).
+        session.playHost?.terminateNow()
         savePrefs()
         session.recovery?.finish(quitReason: quitReason)
     }
@@ -1192,6 +1200,10 @@ public final class EditorApp: Game, EditorHost {
             shownSceneOpenFailures = session.failedSceneOpenCount
             showFailedSceneOpen()
         }
+        if let crash = pendingPlayCrash, ui.overlays.isEmpty, !isLauncherShown {
+            pendingPlayCrash = nil
+            showPlayCrash(crash)
+        }
         // Requests from MCP clients run here, between frames, before the UI reads the session.
         if let mcp {
             mcp.pump()
@@ -1244,6 +1256,7 @@ public final class EditorApp: Game, EditorHost {
         snapshot.undoDepth = session.undo.undoDepth
         snapshot.redoDepth = session.undo.redoDepth
         snapshot.isPlaying = session.isPlaying
+        if let host = session.playHost, let profile = host.profile { snapshot.gameProcess = (host.process.processIdentifier, profile) }
         snapshot.uiPaintTime = ui.stats.paintTime
         snapshot.backend = engine.device.backend.rawValue
         snapshot.deviceName = engine.device.deviceName
@@ -1265,7 +1278,7 @@ public final class EditorApp: Game, EditorHost {
         viewportWidget.texture = scenePostFX.texture(for: target, settings: session.scenePostFX) ?? target.texture
         viewportWidget.billboards = transformTool.billboards
         gameWidget.texture = gameCurrentView != nil ? gameTarget.texture : nil
-        gameWidget.overlayLines = session.netPlay.map { $0.showsOverlay ? $0.overlayLines() : [] } ?? []
+        gameWidget.overlayLines = session.netPlay.map { $0.showsOverlay ? $0.overlayLines() : [] } ?? session.playHost?.net?.overlay ?? []
         updateViewportCaption()
         viewportWidget.isPlaying = session.isPlaying
         gameWidget.isPlaying = session.isPlaying
@@ -1304,6 +1317,25 @@ public final class EditorApp: Game, EditorHost {
     /// A scene didn't open: the scene shown is the one from before (often the untitled starter
     /// scene, which looks like a project's own), so say so in a dialog, not only in the Console.
     /// Retry reloads the game code (its components may not match the file yet) and opens it again.
+    /// Out-of-process play ended because the game crashed or hung (EditorPlayHost.swift): the
+    /// scene is back; says why, where in the game code, and offers the whole report.
+    func showPlayCrash(_ crash: PlayCrashReport) {
+        var message = crash.reason.prefix(1).uppercased() + crash.reason.dropFirst() + "."
+        if let text = crash.message { message += "\n\n\(text)" }
+        if !crash.gameFrames.isEmpty {
+            message += "\n\nIn the game code:\n" + crash.gameFrames.prefix(4).map { "  \($0)" }.joined(separator: "\n")
+        }
+        message += "\n\nThe editor is fine: play stopped at frame \(crash.frame) and the scene is as it was at Play. The report is also in the Console."
+        let dialog = ConfirmDialog(title: "Game crashed", message: message, confirmTitle: "OK", name: "playCrashDialog")
+        dialog.cancelButton.isHidden = true
+        let text = crash.text
+        dialog.addAlternative("Copy Report", name: "copyCrashReport") { [unowned self] in
+            ui.clipboard.string = text
+            session.log.info("Crash report copied")
+        }
+        dialog.present(in: ui)
+    }
+
     func showFailedSceneOpen() {
         guard let failed = session.failedSceneOpen else { return }
         let name = (failed.path as NSString).lastPathComponent
@@ -1482,7 +1514,8 @@ public final class EditorApp: Game, EditorHost {
     private func gameCaption() -> String {
         let world = session.gameWorld
         guard let camera = RenderPrep.findCamera(in: world)?.entity else { return "No camera" }
-        let source = session.netPlay.map { $0.viewedClient.map { "Client \($0) · " } ?? "Server · " } ?? ""
+        let viewed = session.netPlay.map { $0.viewedClient } ?? session.playHost?.net.map { $0.viewedClient }
+        let source = viewed.map { $0.map { "Client \($0) · " } ?? "Server · " } ?? ""
         let name = world === session.world ? session.displayName(of: camera) : world.get(Name.self, for: camera)?.value ?? "Camera"
         // The camera rig driving it while playing (unless it is the camera itself, or named the same).
         let rigName = session.isPlaying ? world.liveCameraRig.map { world.get(Name.self, for: $0)?.value ?? "Camera Rig" } : nil
@@ -2398,7 +2431,10 @@ final class Toolbar {
         undoButton = Button("Undo", name: "undo") { session.run(EditUndoCommand.self) }
         redoButton = Button("Redo", name: "redo") { session.run(EditRedoCommand.self) }
         playButton = Button("Play", name: "play") { session.run(PlayToggleCommand.self) }
-        pauseButton = Button("Pause", name: "pause") { session.run(PlayPauseCommand.self, .init()) }
+        pauseButton = Button("Pause", name: "pause") {
+            // Debug Play waiting for a debugger: the button is Continue.
+            if session.commands.isAvailable(PlayContinueCommand.self) { session.run(PlayContinueCommand.self) } else { session.run(PlayPauseCommand.self, .init()) }
+        }
         stepButton = Button("Step", name: "step") { session.run(PlayStepCommand.self, .init()) }
         gameViewButton = Button("Game", name: "gameView") { session.run(ViewGameCameraCommand.self, .init()) }
         touchButton = Button("Touch", name: "touchSimulation") { session.run(PlayTouchSimulationCommand.self, .init()) }
@@ -2580,6 +2616,10 @@ final class Toolbar {
                       shortcut: shortcuts.shortcutText(for: .goToObject), startsGroup: true) { [unowned app] in app.showGoToObject() },
             MenuEntry(title: ViewHomeCommand.title, command: ViewHomeCommand.id, icon: "orbit",
                       shortcut: shortcuts.shortcutText(for: .returnHome)) { session.run(ViewHomeCommand.self, .init()) },
+            // Out-of-process Play whose game process waits for a debugger (play.start {debug: true}).
+            MenuEntry(title: "Debug Play (wait for debugger)", command: PlayStartCommand.id, icon: "terminal") {
+                session.run(PlayStartCommand.self, .init(debug: true))
+            },
             MenuEntry(title: ViewAnimateInEditModeCommand.title, command: ViewAnimateInEditModeCommand.id, icon: "person-standing",
                       checked: session.editAnimation.isEnabled) { session.run(ViewAnimateInEditModeCommand.self, .init()) },
             MenuEntry(title: "Scene Post-FX", command: ViewScenePostFXCommand.id, icon: "sparkles", submenu: {
@@ -2697,15 +2737,18 @@ final class Toolbar {
         redoButton.tooltip = shortcuts.tooltip(undo.redoTitle, for: .redo)
         playButton.tooltip = shortcuts.tooltip(session.isPlaying ? "Stop and restore the scene" : "Play the scene", for: .togglePlay)
         playButton.role = session.isPlaying ? .primary : .normal
-        set(pauseButton, title: session.isPaused ? "Resume" : "Pause", enabled: session.isPlaying)
+        let waitingForDebugger = session.playHost?.waitingForDebugger == true
+        set(pauseButton, title: waitingForDebugger ? "Continue" : session.isPaused ? "Resume" : "Pause", enabled: session.isPlaying)
         set(stepButton, title: stepButton.title, enabled: session.isPlaying)
-        pauseButton.tooltip = shortcuts.tooltip(session.isPaused ? "Resume the game" : "Pause the game", for: .togglePause)
+        pauseButton.tooltip = waitingForDebugger
+            ? "The game's process is waiting for a debugger (lldb -p \(session.playHost!.process.processIdentifier)): Continue lets it play"
+            : shortcuts.tooltip(session.isPaused ? "Resume the game" : "Pause the game", for: .togglePause)
         stepButton.tooltip = shortcuts.tooltip("Pause and run one frame", for: .step)
         let gameRole: Button.Role = session.showsGameCamera ? .primary : .normal
         if gameViewButton.role != gameRole { gameViewButton.role = gameRole }
         let touchRole: Button.Role = session.simulatesTouch ? .primary : .normal
         if touchButton.role != touchRole { touchButton.role = touchRole }
-        let netRole: Button.Role = session.netPlay != nil ? .primary : .normal
+        let netRole: Button.Role = session.isNetPlaying ? .primary : .normal
         if netButton.role != netRole { netButton.role = netRole }
         if let index = Self.timeScales.firstIndex(of: session.timeScale), timeScale.selectedIndex != index { timeScale.select(index) }
         let game = session.gameModule

@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 550 tools.
+named by its id (see README › Use the editor › AI control). 551 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -73,7 +73,7 @@ optional arguments.
 | `path` | [`path.edit`](#pathedit), [`path.flattenTerrain`](#pathflattenterrain), [`path.get`](#pathget), [`path.new`](#pathnew), [`path.open`](#pathopen), [`path.sample`](#pathsample), [`path.set`](#pathset) |
 | `physics` | [`physics.materialAt`](#physicsmaterialat) |
 | `physicsMaterial` | [`physicsMaterial.edit`](#physicsmaterialedit), [`physicsMaterial.get`](#physicsmaterialget), [`physicsMaterial.list`](#physicsmateriallist), [`physicsMaterial.new`](#physicsmaterialnew), [`physicsMaterial.set`](#physicsmaterialset) |
-| `play` | [`play.pause`](#playpause), [`play.setTimeScale`](#playsettimescale), [`play.start`](#playstart), [`play.state`](#playstate), [`play.step`](#playstep), [`play.stop`](#playstop), [`play.toggle`](#playtoggle), [`play.touchSimulation`](#playtouchsimulation) |
+| `play` | [`play.continue`](#playcontinue), [`play.pause`](#playpause), [`play.setTimeScale`](#playsettimescale), [`play.start`](#playstart), [`play.state`](#playstate), [`play.step`](#playstep), [`play.stop`](#playstop), [`play.toggle`](#playtoggle), [`play.touchSimulation`](#playtouchsimulation) |
 | `playtest` | [`playtest.assert`](#playtestassert), [`playtest.result`](#playtestresult), [`playtest.run`](#playtestrun), [`playtest.save`](#playtestsave), [`playtest.start`](#playteststart), [`playtest.stop`](#playteststop) |
 | `postfx` | [`postfx.assign`](#postfxassign), [`postfx.edit`](#postfxedit), [`postfx.get`](#postfxget), [`postfx.new`](#postfxnew), [`postfx.open`](#postfxopen), [`postfx.set`](#postfxset) |
 | `prefab` | [`prefab.apply`](#prefabapply), [`prefab.create`](#prefabcreate), [`prefab.createVariant`](#prefabcreatevariant), [`prefab.overrides`](#prefaboverrides), [`prefab.revert`](#prefabrevert), [`prefab.unpack`](#prefabunpack) |
@@ -4029,7 +4029,7 @@ Arguments:
 Result:
 
 - `actionInputPending`: integer
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], frame: integer, gameCamera: boolean, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, stepped?: integer, time: number, timeScale: number}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], crashes?: integer, debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], lastCrash?: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}, paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
 
 ### `input.actions`
 
@@ -4143,18 +4143,26 @@ Arguments: none.
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `input.gamepad`
 
@@ -4173,7 +4181,7 @@ Arguments:
 Result:
 
 - `actionInputPending`: integer
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], frame: integer, gameCamera: boolean, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, stepped?: integer, time: number, timeScale: number}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], crashes?: integer, debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], lastCrash?: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}, paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
 
 ### `input.inject`
 
@@ -4189,7 +4197,7 @@ Arguments:
 Result:
 
 - `seconds`: number
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], frame: integer, gameCamera: boolean, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, stepped?: integer, time: number, timeScale: number}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], crashes?: integer, debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], lastCrash?: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}, paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
 
 ### `input.state`
 
@@ -6300,7 +6308,7 @@ Result:
 
 **Play with Clients**
 
-Plays the scene as a server with `clients` client worlds (1-8, default 2) in this process, on a simulated network (`latencyMs` one way, `jitterMs`, `loss` and `duplicate` fractions; default perfect). Starts play mode if needed; each client loaded the scene as play started, so entities are matched by id, and what the server does reaches them as snapshots (30 Hz, interpolated 100 ms behind). Clients only display: systems, physics and input run on the server. `replicate`: "marked" sends entities with a Replicated component; "all" gives every entity with a Transform one (Transform, MeshRenderer, Name), also ones spawned later; "auto" (default) is "marked" when the scene has Replicated components, else "all". `relevanceRadius` turns on interest management (each client gets the entities within that many meters of its viewpoint, its player or the scene's camera unless net.relevance sets one; 20/10/5 Hz by distance); `bandwidth` caps snapshot bytes per second per client. Restarts network play when it runs. Typed messages and the networked gameplay services (abilities, targeting, inventory, loot, vendors, quests) run on both sides as on a dedicated server (the game module's protocol, handlers and `netGameplay` configuration). Each client gets a player entity on the server as it connects: `players` (entity ids, in client order), else the scene's entities with an Inventory in order, else with `avatars: true` a spawned "Player N" cube (else it has none); the server adds the Inventory, Attributes, Caster, Target and Health it lacks. Tools act as a client with their `client` argument (quest.state, inventory.move, inventory.equip, target.set, ability.cast, vendor.trade). Then: net.view, net.setConditions, net.stats, net.relevance; play.stop ends it.
+Plays the scene as a server with `clients` client worlds (1-8, default 2) in the game's process (the editor's own with in-process play), on a simulated network (`latencyMs` one way, `jitterMs`, `loss` and `duplicate` fractions; default perfect). Starts play mode if needed; each client loaded the scene as play started, so entities are matched by id, and what the server does reaches them as snapshots (30 Hz, interpolated 100 ms behind). Clients only display: systems, physics and input run on the server. `replicate`: "marked" sends entities with a Replicated component; "all" gives every entity with a Transform one (Transform, MeshRenderer, Name), also ones spawned later; "auto" (default) is "marked" when the scene has Replicated components, else "all". `relevanceRadius` turns on interest management (each client gets the entities within that many meters of its viewpoint, its player or the scene's camera unless net.relevance sets one; 20/10/5 Hz by distance); `bandwidth` caps snapshot bytes per second per client. Restarts network play when it runs. Typed messages and the networked gameplay services (abilities, targeting, inventory, loot, vendors, quests) run on both sides as on a dedicated server (the game module's protocol, handlers and `netGameplay` configuration). Each client gets a player entity on the server as it connects: `players` (entity ids, in client order), else the scene's entities with an Inventory in order, else with `avatars: true` a spawned "Player N" cube (else it has none); the server adds the Inventory, Attributes, Caster, Target and Health it lacks. Tools act as a client with their `client` argument (quest.state, inventory.move, inventory.equip, target.set, ability.cast, vendor.trade). Then: net.view, net.setConditions, net.stats, net.relevance; play.stop ends it.
 
 Arguments:
 
@@ -6756,6 +6764,38 @@ Result:
 
 ## play
 
+### `play.continue`
+
+**Continue (Debug Play)**
+
+Debug Play: lets the game's process, waiting for a debugger since play.start {debug: true}, load the scene and play (attach first with the `lldb -p <pid>` the console gave). Returns the play state.
+
+Arguments: none.
+
+Result:
+
+- `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
+- `frame`: integer
+- `gameCamera`: boolean
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
+- `inputPending`: integer
+- `inputSeconds`: number
+- `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
+- `paused`: boolean
+- `physics`: boolean
+- `playing`: boolean
+- `reason?`: string
+- `separateProcess?`: boolean
+- `stepped?`: integer
+- `time`: number
+- `timeScale`: number
+- `waitingForDebugger?`: boolean
+
 ### `play.pause`
 
 **Pause**
@@ -6769,18 +6809,26 @@ Arguments:
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `play.setTimeScale`
 
@@ -6795,44 +6843,61 @@ Arguments:
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `play.start`
 
 **Play** · _idempotent_
 
-Snapshots the scene and runs its systems (with physics when it has colliders); edits while playing apply to the live world and are discarded on stop. `paused` starts paused, for play.step.
+Snapshots the scene and runs its systems (with physics when it has colliders); edits while playing apply to the live world (in the game's process when it has its own) and are discarded on stop. `paused` starts paused, for play.step. `debug` (Debug Play) starts the game's process waiting for a debugger: the console and play.state give its pid and an `lldb -p <pid>` line; play.continue lets it go on.
 
 Arguments:
 
+- `debug?`: boolean
 - `paused?`: boolean
 
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `play.state`
 
@@ -6845,18 +6910,26 @@ Arguments: none.
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `play.step`
 
@@ -6874,18 +6947,26 @@ Arguments:
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `play.stop`
 
@@ -7017,7 +7098,7 @@ Result:
 
 **Start Playtest**
 
-Starts a playtest session: Play from the scene as saved in the editor (stopping play first if it runs), paused at frame 0, recording (unless `record` is false) every input.action, input.gamepad, input.inject, input.clear, play.step and playtest.assert for playtest.save. `actions` adds input actions (name → sources such as "key.space", "pad.south", "axis.leftStickX") to the scene's visual scripts' ones. Assertions collect in playtest.result.
+Starts a playtest session: Play from the scene as saved in the editor (stopping play first if it runs), paused at frame 0, recording (unless `record` is false) every input.action, input.gamepad, input.inject, input.clear, play.step and playtest.assert for playtest.save. `actions` adds input actions (name → sources such as "key.space", "pad.south", "axis.leftStickX") to the scene's visual scripts' ones. Assertions collect in playtest.result. With out-of-process play (the default in the editor) the session runs in the game's process; a crash ends it with the crash report in the result.
 
 Arguments:
 
@@ -7028,18 +7109,26 @@ Arguments:
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `playtest.stop`
 
@@ -8105,7 +8194,7 @@ Arguments: none.
 Result:
 
 - `appearance?`: {effectiveUIScale: number, theme: string, themes: [string], uiScale: number}
-- `editor`: {cameraFieldOfView?: number, cameraFlySpeed?: number, checkForUpdates?: boolean, codeEditor?: string (7 cases), codeEditorCommand?: string, reloadGameOnSave?: boolean, snapRotateDegrees?: number, snapScale?: number, snapTranslate?: number}
+- `editor`: {cameraFieldOfView?: number, cameraFlySpeed?: number, checkForUpdates?: boolean, codeEditor?: string (7 cases), codeEditorCommand?: string, playInSeparateProcess?: boolean, playWatchdogSeconds?: number, reloadGameOnSave?: boolean, snapRotateDegrees?: number, snapScale?: number, snapTranslate?: number}
 - `gameTargets?`: [string]
 - `project?`: {build?: {android?: object, enginePackage?: string, include?: [string], ios?: object, mobile?: object, name?: string, output?: string, scenes?: [string], steam?: object, textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported", web?: object}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {achievements?: object, network?: object, physics?: object, steam?: object, ui?: object, window?: object}, version?: integer}
 - `projectPath?`: string
@@ -8115,7 +8204,7 @@ Result:
 
 **Editor Settings** · _idempotent_
 
-Changes the user's editor settings (the Settings window's Editor tab) and saves them in the prefs: gizmo snap steps (`snapTranslate`, `snapRotateDegrees`, `snapScale`; tool.snapping turns snapping on) and the viewport camera (`cameraFlySpeed`, `cameraFieldOfView`) and the code editor file.openInCodeEditor uses (`codeEditor`; `codeEditorCommand` for custom, which AI clients can't change), and whether saving the game's Swift sources reloads the game code (`reloadGameOnSave`, default true), and whether the editor looks for a newer engine release once a day at startup (`checkForUpdates`, default true). Only the fields given change; `reset: true` goes back to the defaults first. A value outside its range is refused. Returns all of them.
+Changes the user's editor settings (the Settings window's Editor tab) and saves them in the prefs: gizmo snap steps (`snapTranslate`, `snapRotateDegrees`, `snapScale`; tool.snapping turns snapping on) and the viewport camera (`cameraFlySpeed`, `cameraFieldOfView`) and the code editor file.openInCodeEditor uses (`codeEditor`; `codeEditorCommand` for custom, which AI clients can't change), and whether saving the game's Swift sources reloads the game code (`reloadGameOnSave`, default true), and whether the editor looks for a newer engine release once a day at startup (`checkForUpdates`, default true), and whether play mode runs the game in a separate process (`playInSeparateProcess`, default true: a crash in game code ends play, not the editor) and how long it may stop answering before it is stopped (`playWatchdogSeconds`, 1-600, default 10). Only the fields given change; `reset: true` goes back to the defaults first. A value outside its range is refused. Returns all of them.
 
 Arguments:
 
@@ -8124,6 +8213,8 @@ Arguments:
 - `checkForUpdates?`: boolean
 - `codeEditor?`: "system" \| "vscode" \| "cursor" \| "xcode" \| "zed" \| "sublime" \| "custom"
 - `codeEditorCommand?`: string
+- `playInSeparateProcess?`: boolean
+- `playWatchdogSeconds?`: number
 - `reloadGameOnSave?`: boolean
 - `reset?`: boolean
 - `snapRotateDegrees?`: number
@@ -8137,6 +8228,8 @@ Result:
 - `checkForUpdates?`: boolean
 - `codeEditor?`: "system" \| "vscode" \| "cursor" \| "xcode" \| "zed" \| "sublime" \| "custom"
 - `codeEditorCommand?`: string
+- `playInSeparateProcess?`: boolean
+- `playWatchdogSeconds?`: number
 - `reloadGameOnSave?`: boolean
 - `snapRotateDegrees?`: number
 - `snapScale?`: number

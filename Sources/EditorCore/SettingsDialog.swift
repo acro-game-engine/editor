@@ -182,6 +182,10 @@ public final class SettingsDialog: Widget {
                  tooltip: "Saving the game's Swift files in any editor rebuilds and reloads it; a project's own setting wins",
                  get: { [unowned self] in session.editorSettings.reloadGameOnSave },
                  set: { [unowned self] on in session.run(SettingsSetEditorCommand.self, .init(reloadGameOnSave: on)) })
+        checkbox("Run play mode in a separate process", name: "settingsPlayInSeparateProcess", command: SettingsSetEditorCommand.id,
+                 tooltip: "Play runs the game in its own process: a crash or hang in game code ends play and shows a report instead of closing the editor (from the next Play)",
+                 get: { [unowned self] in session.editorSettings.playInSeparateProcess },
+                 set: { [unowned self] on in session.run(SettingsSetEditorCommand.self, .init(playInSeparateProcess: on)) })
 
         section("Startup")
         checkbox("Reopen the last project at launch", name: "settingsReopen", command: LauncherSettingsCommand.id,

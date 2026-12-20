@@ -381,6 +381,20 @@ public final class EditorGameModule {
         session.changed()
     }
 
+    /// The editor's play host (EditorPlayHostChild.swift): maps the library the editor has
+    /// loaded (`url`, the editor's own copy: no second copy, so backtraces name the same file)
+    /// and registers it, as a prebuilt module that never rebuilds or watches.
+    func loadForPlayHost(_ url: URL) throws -> GameReloadReport {
+        let settings = GameModuleSettings(library: url.path)
+        commandLineSettings = settings
+        // A reload keeps the base: the same game (its willUnload state carries over).
+        configure(settings, base: loaded == nil ? url.deletingLastPathComponent() : baseURL)
+        let new = try GameModuleLoader.load(url, copy: false)
+        let report = try swap(to: new)
+        lastReport = report
+        return report
+    }
+
     /// Called every frame: finishes a background build, and starts one for watched changes.
     func poll() {
         if let job, job.isDone {
@@ -541,6 +555,8 @@ public final class EditorGameModule {
     private func swap(to new: LoadedGameModule) throws -> GameReloadReport {
         let start = Date()
         session.onWillReplaceWorld?()
+        // Out-of-process play: edits made here go to the game before its types change.
+        session.playHost?.sendEdits()
         // New code is about to run: unsaved work goes to disk first.
         session.recovery?.checkpoint()
         defer { session.recovery?.invalidate() }
@@ -675,6 +691,12 @@ public final class EditorGameModule {
 
     /// Play started: the module's systems join the world.
     func addSystems() {
+        // Out-of-process play: the game's process has the systems; a reload while playing
+        // swaps the new code in there too.
+        if let host = session.playHost {
+            if let loaded { session.reloadPlayHostModule(host, loaded.loadedURL) }
+            return
+        }
         guard let loaded, !systemsInWorld else { return }
         session.recovery?.checkpoint()
         for warning in loaded.module.addSystems(to: session.world, context: context) { session.log.warning("Game: \(warning)") }

@@ -39,11 +39,59 @@ public struct PlayStateResult: Codable, Equatable, Sendable {
     /// Set by play.step: the frames it ran, and why it stopped ("frames", "stopped", "maxFrames" or "entity removed").
     public var stepped: Int?
     public var reason: String?
+    /// Whether the game runs in its own process (the editor setting "Run play mode in a separate
+    /// process"); nil for in-process play.
+    public var separateProcess: Bool?
+    /// Out-of-process play: the child's process id and the session's IPC numbers (frames, bytes,
+    /// round trips), nil otherwise.
+    public var hostPID: Int32?
+    public var host: PlayHostStats?
+    /// Debug Play: the game process waits for a debugger (`play.continue` lets it go on), and
+    /// whether a debugger is attached to it.
+    public var debug: Bool?
+    public var waitingForDebugger: Bool?
+    public var debuggerAttached: Bool?
+    /// The last time the game crashed or hung in its own process this session (play ended
+    /// then), and how many times; nil when it never did.
+    public var lastCrash: PlayCrashReport?
+    public var crashes: Int?
 }
 
 extension EditorSession {
     public var playStateResult: PlayStateResult {
-        PlayStateResult(playing: isPlaying, paused: isPaused, timeScale: timeScale, frame: playFrame, time: playTime,
+        var state = currentPlayState
+        if let crash = lastPlayCrash {
+            state.lastCrash = crash
+            state.crashes = playCrashCount
+        }
+        return state
+    }
+
+    private var currentPlayState: PlayStateResult {
+        if let playHost, var state = playHost.state {
+            // The child's frame, time, input and physics; this side's pause, scale and view.
+            state.playing = true
+            state.paused = isPaused
+            state.timeScale = timeScale
+            state.gameCamera = showsGameCamera
+            state.separateProcess = true
+            state.hostPID = playHost.process.processIdentifier
+            state.host = playHost.stats
+            if playHost.debug || playHost.waitingForDebugger {
+                state.debug = true
+                state.waitingForDebugger = playHost.waitingForDebugger
+                state.debuggerAttached = playHost.isBeingDebugged
+            }
+            return state
+        }
+        if let playHost {
+            // Debug Play before the game started: nothing from it yet.
+            return PlayStateResult(playing: true, paused: isPaused, timeScale: timeScale, frame: 0, time: 0, inputPending: 0, inputSeconds: 0,
+                                   keys: [], buttons: [], gameCamera: showsGameCamera, physics: false, separateProcess: true,
+                                   hostPID: playHost.process.processIdentifier, host: playHost.stats, debug: playHost.debug ? true : nil,
+                                   waitingForDebugger: playHost.waitingForDebugger, debuggerAttached: playHost.isBeingDebugged)
+        }
+        return PlayStateResult(playing: isPlaying, paused: isPaused, timeScale: timeScale, frame: playFrame, time: playTime,
                         inputPending: inputPlayer.pendingCount, inputSeconds: inputPlayer.remaining,
                         keys: Key.allCases.filter { gameInput.isDown($0) }, buttons: MouseButton.allCases.filter { gameInput.isDown($0) },
                         gameCamera: showsGameCamera, physics: physics != nil)

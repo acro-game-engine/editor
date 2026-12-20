@@ -8,6 +8,10 @@ import Foundation
 // 120 frames (median, p95, share) and a Capture button (`profiler.capture`). Pause freezes the
 // view; hovering a frame shows its passes.
 //
+// While the game runs in its own process (out-of-process play), a line above the table gives that
+// process's frame time, mirror cost, memory and its most expensive systems (`PlayHostProfile`,
+// sent with the frames every half second): the timeline and passes are the editor's rendering.
+//
 // Memory: `memory.get` as a table (CPU and GPU MB per entry) with a bar per budgeted entry for the
 // platform picked, and Check Project (`memory.check`) for the whole project's estimate.
 
@@ -157,6 +161,8 @@ public final class ProfilerPanel {
     private let pause = Checkbox("Pause", name: "profilerPause")
     private let captureButton = Button("Capture 120 Frames", name: "profilerCapture")
     private let summary = Label("", role: .caption, name: "profilerSummary")
+    /// The game process's timings (out-of-process play).
+    private let gameLine = Label("", role: .caption, name: "profilerGameProcess")
     private let rows = VStack(spacing: 2, padding: EdgeInsets(top: 4, left: 8, bottom: 4, right: 8), name: "profilerRows")
     private var lastRefresh = -Double.infinity
     private var shownRevision = -1
@@ -195,13 +201,32 @@ public final class ProfilerPanel {
         header.padding = EdgeInsets(horizontal: 8, vertical: 0)
         for (cell, text) in zip(header.children.dropFirst(), ["Pass", "Median", "p95", "Share"]) { (cell as? Label)?.text = text }
         tableHeader = header
-        view.addChildren([bar, timeline, header, scroll])
+        gameLine.wraps = true
+        gameLine.isHidden = true
+        view.addChildren([bar, gameLine, timeline, header, scroll])
+    }
+
+    /// The game process's line: its frame, the mirror, memory and the top systems.
+    static func gameProcessText(_ profile: PlayHostProfile, pid: Int32) -> String {
+        var text = String(format: "Game process (pid %d): frame %.2f ms (max %.2f) · mirror %.2f ms · %d entities", pid, profile.frameMS,
+                          profile.maxFrameMS, profile.mirrorMS, profile.entities)
+        if let mb = profile.residentMB { text += String(format: " · %.0f MB", mb) }
+        let top = profile.systems.prefix(5).map { String(format: "%@ %.3f", $0.name, $0.ms) }
+        if !top.isEmpty { text += " · systems (ms): " + top.joined(separator: ", ") }
+        return text
     }
 
     private var tableHeader: HStack?
 
     /// Redraws from the engine's recorder a few times per second (not while paused).
     public func refresh(time: Double) {
+        if let host = session.playHost, let profile = host.profile, !pause.isOn {
+            let text = Self.gameProcessText(profile, pid: host.process.processIdentifier)
+            if gameLine.text != text { gameLine.text = text }
+            gameLine.isHidden = false
+        } else if session.playHost == nil, !gameLine.isHidden {
+            gameLine.isHidden = true
+        }
         guard time - lastRefresh >= interval, !pause.isOn, let recorder = session.host?.gpuProfiler else {
             if session.host?.gpuProfiler == nil, summary.text.isEmpty { summary.text = "Needs the editor window" }
             return
