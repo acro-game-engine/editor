@@ -714,7 +714,6 @@ public final class PixelSpriteWorkspace {
             changed()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Pixel Sprite Builder"
-        title.icon = EditorIcons.asset(.texture)
         return true
     }
 
@@ -735,19 +734,16 @@ public final class PixelSpriteWorkspace {
     }
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "spriteBuilderToolbar")
-        title.style.shrink = 1
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.spriteBuilder, title: title, name: "spriteBuilderToolbar")
         let fit = Button("Fit", name: "spriteBuilderFit") { [unowned self] in
             canvas.zoom = 1
             canvas.pan = .zero
         }
         fit.tooltip = "Fit the canvas in the view (the wheel zooms, middle-drag pans)"
-        bar.addChild(fit)
+        bar.controls.addChild(fit)
         let closeButton = Button("Close", name: "spriteBuilderClose") { [unowned self] in self.close() }
         closeButton.tooltip = "Stop editing this sprite"
-        bar.addChild(closeButton)
+        bar.closeButton = closeButton
 
         playButton.action = { [unowned self] in
             preview.isPlaying.toggle()
@@ -771,7 +767,6 @@ public final class PixelSpriteWorkspace {
 
     private func showEmpty() {
         title.text = "Pixel Sprite Builder"
-        title.icon = EditorIcons.asset(.texture)
         previewBox.isHidden = true
         sidebar.removeAllChildren()
         let note = Label("Double-click a .sprite file in the Assets panel to draw it here, or make one with the Assets panel's "

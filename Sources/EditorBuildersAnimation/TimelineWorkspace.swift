@@ -259,7 +259,6 @@ public final class TimelineWorkspace {
             sidebar.addChild(builder.view)
         }
         title.text = session.assets?.record(id)?.fileName ?? "Timeline"
-        title.icon = EditorIcons.named("clapperboard")
         return true
     }
 
@@ -315,29 +314,26 @@ public final class TimelineWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "timelineToolbar")
-        title.style.shrink = 1
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.timeline, title: title, name: "timelineToolbar")
         playButton.action = { [unowned self] in setPlaying(!isPlaying) }
         playButton.tooltip = "Play or pause the preview from the playhead"
-        bar.addChild(playButton)
+        bar.controls.addChild(playButton)
         let stop = Button("Stop", name: "timelineStop") { [unowned self] in scrub(to: 0) }
         stop.tooltip = "Stop and go back to the start"
-        bar.addChild(stop)
+        bar.controls.addChild(stop)
         loopToggle.isOn = true
         loopToggle.onChange = { [unowned self] on in setLooping(on) }
         loopToggle.tooltip = "Play the preview in a loop"
-        bar.addChild(loopToggle)
+        bar.controls.addChild(loopToggle)
         cameraToggle.isOn = true
         cameraToggle.onChange = { [unowned self] on in usesTimelineCamera = on }
         cameraToggle.tooltip = "Look through the timeline's camera (off: a free camera; right-drag orbits, the wheel zooms)"
-        bar.addChild(cameraToggle)
+        bar.controls.addChild(cameraToggle)
         let reload = Button("Reload Scene", name: "timelineReloadScene") { [unowned self] in rebuildPreview() }
         reload.tooltip = "Copy the open scene into the preview again"
-        bar.addChild(reload)
+        bar.controls.addChild(reload)
         let closeButton = Button("Close", name: "timelineClose") { [unowned self] in close() }
-        bar.addChild(closeButton)
+        bar.closeButton = closeButton
 
         strip.onScrub = { [unowned self] t in scrub(to: t) }
         strip.onSelect = { [unowned self] track, key in
@@ -382,7 +378,6 @@ public final class TimelineWorkspace {
 
     private func showEmpty() {
         title.text = "Timeline"
-        title.icon = EditorIcons.named("clapperboard")
         sidebar.removeAllChildren()
         strip.tracks = []
         fadeOverlay.fade = nil

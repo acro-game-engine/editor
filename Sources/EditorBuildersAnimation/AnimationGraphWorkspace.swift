@@ -201,23 +201,19 @@ public final class AnimationGraphWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "animGraphToolbar")
-        title.style.shrink = 1
-        title.icon = EditorIcons.asset(.animationGraph)
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.animationGraph, title: title, name: "animGraphToolbar")
         let restartButton = Button("Restart", name: "animGraphRestart") { [unowned self] in restart() }
         restartButton.tooltip = "Play the graph again from its initial state, parameters at their defaults"
-        bar.addChild(restartButton)
+        bar.controls.addChild(restartButton)
         let frameButton = Button("Frame", name: "animGraphFrame") { [unowned self] in frameModel() }
         frameButton.tooltip = "Fit the preview camera to the model"
-        bar.addChild(frameButton)
+        bar.controls.addChild(frameButton)
         pauseToggle.onChange = { [unowned self] on in isPaused = on }
         pauseToggle.tooltip = "Freeze the preview"
-        bar.addChild(pauseToggle)
+        bar.controls.addChild(pauseToggle)
         let closeButton = Button("Close", name: "animGraphClose") { [unowned self] in close() }
         closeButton.tooltip = "Stop editing this graph"
-        bar.addChild(closeButton)
+        bar.closeButton = closeButton
 
         canvasHolder.style.grow = 1
         canvasHolder.style.shrink = 1

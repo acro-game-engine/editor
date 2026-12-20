@@ -88,7 +88,6 @@ public final class PostFXWorkspace {
             buildForm()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Post-FX"
-        title.icon = EditorIcons.named("sparkles")
         return true
     }
 
@@ -110,18 +109,15 @@ public final class PostFXWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "postFXToolbar")
-        title.style.shrink = 1
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.postFXBuilder, title: title, name: "postFXToolbar")
         splitToggle.onChange = { [unowned self] on in splitEnabled = on }
         splitToggle.tooltip = "Before / after: the plain scene on the left of the line, the look on the right"
         splitSlider.style.width = 120
         splitSlider.onChange = { [unowned self] value in splitPosition = value }
-        bar.addChildren([splitToggle, splitSlider])
+        bar.controls.addChildren([splitToggle, splitSlider])
         let closeButton = Button("Close", name: "postFXClose") { [unowned self] in self.close() }
         closeButton.tooltip = "Stop editing this profile"
-        bar.addChild(closeButton)
+        bar.closeButton = closeButton
 
         viewportWidget.style.grow = 1
         viewportWidget.style.shrink = 1
@@ -135,7 +131,6 @@ public final class PostFXWorkspace {
 
     private func showEmpty() {
         title.text = "Post-FX"
-        title.icon = EditorIcons.named("sparkles")
         sidebar.removeAllChildren()
         let note = Label("Double-click a .postfx file in the Assets panel to edit it here, or make one with the Assets panel's "
                          + "New Post-FX (right-click).", role: .caption)

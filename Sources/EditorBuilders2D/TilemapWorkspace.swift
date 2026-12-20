@@ -361,7 +361,7 @@ public final class TilemapWorkspace {
     let palette = TilesetPalette()
     private(set) var builder: TilemapBuilderView?
     private let title = Label("Tilemap Builder", role: .heading, name: "tilemapTitle")
-    private let toolbar = HStack(spacing: 4, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "tilemapToolbar")
+    private lazy var toolbar = BuilderToolbar(panelID: EditorLayout.tilemapBuilder, title: title, spacing: 4, name: "tilemapToolbar")
     private let sidebar = VStack(spacing: 6, padding: EdgeInsets(top: 8, left: 10, bottom: 8, right: 10), name: "tilemapSidebar")
     private var file: Tilemap?
     private var shownRevision = -1
@@ -424,8 +424,6 @@ public final class TilemapWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        title.style.shrink = 1
-        title.icon = EditorIcons.asset(.texture)
         canvas.style.grow = 1
         canvas.style.shrink = 1
         let scroll = ScrollView(sidebar, name: "tilemapSidebarScroll")
@@ -433,21 +431,18 @@ public final class TilemapWorkspace {
         let body = HStack(spacing: 0, alignment: .stretch, name: "tilemapBody", [canvas, Separator(.vertical), scroll])
         body.style.grow = 1
         body.style.shrink = 1
-        toolbar.wraps = true
         view.addChildren([toolbar, Separator(), body])
         rebuildToolbar()
     }
 
     private func rebuildToolbar() {
-        toolbar.removeAllChildren()
-        toolbar.addChild(title)
-        toolbar.addChild(Spacer())
+        toolbar.controls.removeAllChildren()
         for t in TilemapTool.allCases {
             let button = Button(t.title, role: t == tool ? .primary : .normal, name: "tilemapTool.\(t.rawValue)") { [unowned self] in tool = t }
             button.tooltip = t.tooltip
-            toolbar.addChild(button)
+            toolbar.controls.addChild(button)
         }
-        toolbar.addChild(Separator(.vertical))
+        toolbar.controls.addChild(Separator(.vertical))
         let fx = Button("Flip X", role: flipX ? .primary : .normal, name: "tilemapFlipX") { [unowned self] in flipX.toggle(); rebuildToolbar() }
         let fy = Button("Flip Y", role: flipY ? .primary : .normal, name: "tilemapFlipY") { [unowned self] in flipY.toggle(); rebuildToolbar() }
         let rot = Button("Rotate \(rotation * 90)°", role: rotation != 0 ? .primary : .normal, name: "tilemapRotate") { [unowned self] in
@@ -465,7 +460,8 @@ public final class TilemapWorkspace {
         let fit = Button("Fit", name: "tilemapFit") { [unowned self] in canvas.fit() }
         fit.tooltip = "Zoom to show the whole map (0)"
         let close = Button("Close", name: "tilemapClose") { [unowned self] in self.close() }
-        toolbar.addChildren([fx, fy, rot, grid, fit, close])
+        toolbar.controls.addChildren([fx, fy, rot, grid, fit])
+        toolbar.closeButton = close
     }
 
     private func showEmpty() {

@@ -175,7 +175,6 @@ public final class PathBuilderWorkspace {
             sidebar.addChild(builder.view)
         }
         title.text = session.assets?.record(id)?.fileName ?? "Path Builder"
-        title.icon = EditorIcons.asset(.model)
         return true
     }
 
@@ -201,20 +200,17 @@ public final class PathBuilderWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "pathBuilderToolbar")
-        title.style.shrink = 1
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.pathBuilder, title: title, name: "pathBuilderToolbar")
         addPointsToggle.tooltip = "Click the ground to add a point at the end (before the first when it's selected), "
             + "or the curve to insert one there. Hold Ctrl to do this without the toggle."
         addPointsToggle.onChange = { [unowned self] on in pointTool.isOn = on }
-        bar.addChild(addPointsToggle)
+        bar.controls.addChild(addPointsToggle)
         let frame = Button("Frame", name: "pathBuilderFrame") { [unowned self] in framePath() }
         frame.tooltip = "Fit the whole path in the view"
-        bar.addChild(frame)
+        bar.controls.addChild(frame)
         let closeButton = Button("Close", name: "pathBuilderClose") { [unowned self] in self.close() }
         closeButton.tooltip = "Stop editing this path"
-        bar.addChild(closeButton)
+        bar.closeButton = closeButton
 
         viewportWidget.style.grow = 1
         viewportWidget.style.shrink = 1
@@ -228,7 +224,6 @@ public final class PathBuilderWorkspace {
 
     private func showEmpty() {
         title.text = "Path Builder"
-        title.icon = EditorIcons.asset(.model)
         sidebar.removeAllChildren()
         let note = Label("Double-click a .path file in the Assets panel to edit it here, or make one with the Assets panel's "
                          + "New Path (right-click).", role: .caption)

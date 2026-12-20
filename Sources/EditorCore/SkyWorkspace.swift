@@ -102,7 +102,6 @@ public final class SkyWorkspace {
             buildForm()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Sky"
-        title.icon = EditorIcons.named("cloud-sun")
         return true
     }
 
@@ -127,10 +126,7 @@ public final class SkyWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "skyToolbar")
-        title.style.shrink = 1
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.skyBuilder, title: title, name: "skyToolbar")
         hourSlider.style.width = 220
         hourSlider.tooltip = "Time of day: scrub the sun and moon across the sky"
         hourSlider.onChange = { [unowned self] value in setHour(value) }
@@ -138,7 +134,10 @@ public final class SkyWorkspace {
         playToggle.onChange = { [unowned self] on in playing = on }
         let closeButton = Button("Close", name: "skyClose") { [unowned self] in self.close() }
         closeButton.tooltip = "Stop editing this profile"
-        bar.addChildren([Label("Time", role: .secondary), hourSlider, hourLabel, playToggle, closeButton])
+        // The label stays with its slider when the controls wrap.
+        bar.controls.addChildren([HStack(spacing: 6, name: "skyTime", [Label("Time", role: .secondary), hourSlider, hourLabel]),
+                                  playToggle])
+        bar.closeButton = closeButton
 
         viewportWidget.style.grow = 1
         viewportWidget.style.shrink = 1
@@ -152,7 +151,6 @@ public final class SkyWorkspace {
 
     private func showEmpty() {
         title.text = "Sky"
-        title.icon = EditorIcons.named("cloud-sun")
         sidebar.removeAllChildren()
         let note = Label("Double-click a .sky file in the Assets panel to edit it here, or make one with the Assets panel's New Sky.",
                          role: .caption)

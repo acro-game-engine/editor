@@ -273,8 +273,6 @@ public final class VisualScriptWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        title.style.shrink = 1
-        title.icon = EditorIcons.asset(.text)
         statusLabel.style.grow = 1
         let attach = Button("Attach to Selection", name: "vscriptAttach") { [unowned self] in
             guard let asset, let id = session.selection.ids.first else {
@@ -286,8 +284,9 @@ public final class VisualScriptWorkspace {
         attach.command = VScriptAttachCommand.id.rawValue
         attach.tooltip = "Put a VisualScript running this graph on the selected entity"
         let closeButton = Button("Close", name: "vscriptClose") { [unowned self] in close() }
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "vscriptToolbar",
-                         [title, statusLabel, attach, closeButton])
+        let bar = BuilderToolbar(panelID: EditorLayout.visualScript, title: title, name: "vscriptToolbar")
+        bar.controls.addChildren([statusLabel, attach])
+        bar.closeButton = closeButton
         canvas.style.grow = 1
         canvas.style.shrink = 1
         canvas.onSelect = { [unowned self] ids in

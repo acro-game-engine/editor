@@ -135,7 +135,6 @@ public final class ClothWorkspace {
             buildForm()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Cloth"
-        title.icon = EditorIcons.named("cloth")
         return true
     }
 
@@ -171,25 +170,22 @@ public final class ClothWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "clothToolbar")
-        title.style.shrink = 1
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.clothBuilder, title: title, name: "clothToolbar")
         let windSlider = Slider(value: wind, in: 0...3, step: 0, name: "clothWind")
         windSlider.onChange = { [unowned self] value in setWind(value) }
         windSlider.accessibilityLabel = "Wind"
         windSlider.tooltip = "The preview's wind strength (the scene's wind: 0 calm, 1 windy, 2 a gale)"
         windSlider.style.width = 120
-        bar.addChild(Label("Wind", role: .caption))
-        bar.addChild(windSlider)
+        // The label stays with its slider when the controls wrap.
+        bar.controls.addChild(HStack(spacing: 6, name: "clothWindControl", [Label("Wind", role: .caption), windSlider]))
         pauseToggle.onChange = { [unowned self] on in isPaused = on }
-        bar.addChild(pauseToggle)
+        bar.controls.addChild(pauseToggle)
         let restart = Button("Restart", name: "clothRestart") { [unowned self] in rebuildWorld() }
         restart.tooltip = "Drop the cloth from its rest shape again"
-        bar.addChild(restart)
+        bar.controls.addChild(restart)
         let closeButton = Button("Close", name: "clothClose") { [unowned self] in self.close() }
         closeButton.tooltip = "Stop editing this cloth"
-        bar.addChild(closeButton)
+        bar.closeButton = closeButton
 
         viewportWidget.style.grow = 1
         viewportWidget.style.shrink = 1
@@ -203,7 +199,6 @@ public final class ClothWorkspace {
 
     private func showEmpty() {
         title.text = "Cloth"
-        title.icon = EditorIcons.named("cloth")
         sidebar.removeAllChildren()
         let note = Label("Double-click a .cloth file in the Assets panel to edit it here, or make one with the Assets panel's New Cloth.",
                          role: .caption)

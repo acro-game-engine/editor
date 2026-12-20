@@ -140,7 +140,6 @@ public final class TerrainBuilderWorkspace {
             sidebar.addChild(builder.view)
         }
         title.text = session.assets?.record(id)?.fileName ?? "Terrain Builder"
-        title.icon = EditorIcons.asset(.model)
         return true
     }
 
@@ -156,16 +155,13 @@ public final class TerrainBuilderWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "terrainBuilderToolbar")
-        title.style.shrink = 1
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.terrainBuilder, title: title, name: "terrainBuilderToolbar")
         let frame = Button("Frame", name: "terrainBuilderFrame") { [unowned self] in frameTerrain() }
         frame.tooltip = "Fit the whole terrain in the view"
-        bar.addChild(frame)
+        bar.controls.addChild(frame)
         let closeButton = Button("Close", name: "terrainBuilderClose") { [unowned self] in self.close() }
         closeButton.tooltip = "Stop editing this terrain"
-        bar.addChild(closeButton)
+        bar.closeButton = closeButton
 
         viewportWidget.style.grow = 1
         viewportWidget.style.shrink = 1
@@ -179,7 +175,6 @@ public final class TerrainBuilderWorkspace {
 
     private func showEmpty() {
         title.text = "Terrain Builder"
-        title.icon = EditorIcons.asset(.model)
         sidebar.removeAllChildren()
         let note = Label("Double-click a .terrain file in the Assets panel to sculpt it here, or make one with the Assets panel's "
                          + "New Terrain (right-click).", role: .caption)

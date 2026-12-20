@@ -82,8 +82,6 @@ public final class StringsWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        title.style.shrink = 1
-        title.icon = EditorIcons.named("globe")
         filterField.style.grow = 1
         filterField.onChange = { [unowned self] text in
             filterText = text
@@ -98,8 +96,9 @@ public final class StringsWorkspace {
         addKey.command = StringsEditCommand.id.rawValue
         addKey.tooltip = "Add a key with empty text"
         let closeButton = Button("Close", name: "stringsClose") { [unowned self] in self.close() }
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "stringsToolbar",
-                         [title, filterField, untranslatedToggle, countLabel, addKey, closeButton])
+        let bar = BuilderToolbar(panelID: EditorLayout.stringsBuilder, title: title, name: "stringsToolbar")
+        bar.controls.addChildren([filterField, untranslatedToggle, countLabel, addKey])
+        bar.closeButton = closeButton
         let scroll = ScrollView(gridHost, name: "stringsScroll")
         scroll.scrollsHorizontally = true
         scroll.style.grow = 1
@@ -286,37 +285,37 @@ public final class StringsWorkspace {
     private static let keyWidth: Float = 170
     private static let cellWidth: Float = 190
 
+    /// The grid's columns: the rows' Delete and Edit buttons, the key, then a column per language.
+    private func gridColumns(_ languages: [String]) -> BuilderGridColumns {
+        BuilderGridColumns([BuilderGridColumns.rowButtonWidth, BuilderGridColumns.rowButtonWidth, Self.keyWidth]
+                           + languages.map { _ in Self.cellWidth })
+    }
+
     private func headerRow(_ languages: [String]) -> Widget {
-        let delete = Spacer()
-        delete.style.width = 28 + 2 + 24
-        let key = Label("key", role: .secondary)
-        key.style.width = Self.keyWidth
-        var widgets: [Widget] = [delete, key]
+        let delete = BuilderGridColumns.blankHeader(tooltip: "Delete a key with its button")
+        let edit = BuilderGridColumns.blankHeader(tooltip: "Edit a key's comment and plural forms in the sidebar with its button")
+        var widgets: [Widget] = [delete, edit, Label("key", role: .secondary)]
         for (language, done) in zip(languages, table.progress.map(\.translated)) {
             let isBase = language == table.baseLanguage
-            let label = Label("\(language)\(isBase ? " (base)" : "")  \(done)/\(table.strings.count)", role: .secondary, name: "stringsHeader.\(language)")
-            label.style.width = Self.cellWidth
-            widgets.append(label)
+            widgets.append(Label("\(language)\(isBase ? " (base)" : "")  \(done)/\(table.strings.count)", role: .secondary,
+                                 name: "stringsHeader.\(language)"))
         }
-        return HStack(spacing: 2, widgets)
+        return gridColumns(languages).row(widgets, name: "stringsHeader")
     }
 
     private func gridRow(_ entry: StringTableEntry, _ languages: [String]) -> Widget {
         let key = entry.key
-        let remove = Button("×", name: "stringsDelete.\(key)") { [unowned self] in deleteKey(key) }
-        remove.style.width = 28
-        remove.tooltip = "Delete this key"
+        let remove = BuilderGridColumns.rowButton("Delete Key", icon: "trash-2", name: "stringsDelete.\(key)",
+                                                  tooltip: "Delete this key") { [unowned self] in deleteKey(key) }
         let keyField = TextField(text: key, name: "stringsKey.\(key)")
-        keyField.style.width = Self.keyWidth
         keyField.tooltip = entry.comment.isEmpty ? "The key (rename it here; Dialogue, UI and Timeline files aren't updated)" : entry.comment
         keyField.onEndEditing = { [unowned self] text in renameKey(key, to: text) }
         keyField.onSubmit = { [unowned self] text in renameKey(key, to: text) }
-        let select = Button("›", name: "stringsSelect.\(key)") { [unowned self] in
+        let select = BuilderGridColumns.rowButton("Edit Key", icon: "pencil", name: "stringsSelect.\(key)",
+                                                  tooltip: "Edit this key in the sidebar (comment, plural forms)") { [unowned self] in
             selectedKey = key
             dirty = true
         }
-        select.style.width = 24
-        select.tooltip = "Edit this key in the sidebar (comment, plural forms)"
         var widgets: [Widget] = [remove, select, keyField]
         let base = entry.values[table.baseLanguage]?.displayText ?? ""
         for language in languages {
@@ -343,11 +342,10 @@ public final class StringsWorkspace {
                 field.tooltip = translated ? language : "Not translated into \(language): the game shows the \(table.baseLanguage) text"
                 cell = field
             }
-            cell.style.width = Self.cellWidth
             if !translated { cell.borderColor = UIColor(0.85, 0.3, 0.3, 1) }
             widgets.append(cell)
         }
-        let row = HStack(spacing: 2, name: "stringsRow.\(key)", widgets)
+        let row = gridColumns(languages).row(widgets, name: "stringsRow.\(key)")
         if key == selectedKey { row.background = UIColor(1, 1, 1, 0.05) }
         return row
     }

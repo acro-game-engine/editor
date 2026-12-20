@@ -125,8 +125,6 @@ public final class UIBuilderWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        title.style.shrink = 1
-        title.icon = EditorIcons.named("layout-dashboard")
         sizePicker.tooltip = "The screen size the preview shows the layout at"
         sizePicker.onChange = { [unowned self] index in
             presetIndex = index
@@ -141,8 +139,9 @@ public final class UIBuilderWorkspace {
         let closeButton = Button("Close", name: "uiBuilderClose") { [unowned self] in self.close() }
         let playButton = Button("Play", name: "uiBuilderPlayTransitions") { [unowned self] in playTransitions() }
         playButton.tooltip = "Play the layout's hide transition, then its show transition, in the preview"
-        let bar = HStack(spacing: 8, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "uiBuilderToolbar",
-                         [title, Spacer(), status, playButton, interact, highContrast, sizePicker, closeButton])
+        let bar = BuilderToolbar(panelID: EditorLayout.uiBuilder, title: title, spacing: 8, name: "uiBuilderToolbar")
+        bar.controls.addChildren([status, playButton, interact, highContrast, sizePicker])
+        bar.closeButton = closeButton
 
         tree.allowsDragAndDrop = true
         tree.style.height = 260

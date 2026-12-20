@@ -119,7 +119,6 @@ public final class WeatherWorkspace {
             buildForm()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Weather"
-        title.icon = EditorIcons.named("cloud-rain")
         return true
     }
 
@@ -143,13 +142,10 @@ public final class WeatherWorkspace {
     // MARK: Chrome
 
     private func layOutChrome() {
-        let bar = HStack(spacing: 6, padding: EdgeInsets(top: 6, left: 10, bottom: 6, right: 10), name: "weatherToolbar")
-        title.style.shrink = 1
-        bar.addChild(title)
-        bar.addChild(Spacer())
+        let bar = BuilderToolbar(panelID: EditorLayout.weatherBuilder, title: title, name: "weatherToolbar")
         let closeButton = Button("Close", name: "weatherClose") { [unowned self] in self.close() }
         closeButton.tooltip = "Stop editing this profile"
-        bar.addChild(closeButton)
+        bar.closeButton = closeButton
         viewportWidget.style.grow = 1
         viewportWidget.style.shrink = 1
         let scroll = ScrollView(sidebar, name: "weatherSidebarScroll")
@@ -162,7 +158,6 @@ public final class WeatherWorkspace {
 
     private func showEmpty() {
         title.text = "Weather"
-        title.icon = EditorIcons.named("cloud-rain")
         sidebar.removeAllChildren()
         let note = Label("Double-click a .weather file in the Assets panel to edit it here, or make one with the Assets panel's New Weather.",
                          role: .caption)
