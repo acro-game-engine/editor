@@ -406,8 +406,8 @@ public final class DataTableWorkspace {
             editor.style.grow = 1
             editor.onEndEditing = set
             editor.onSubmit = set
-            let caption = Label(label, role: .caption)
-            caption.style.width = 70
+            let caption = Label(label, role: .secondary)
+            caption.style.width = 80
             sidebar.addChild(HStack(spacing: 6, [caption, editor]))
         }
         let name = column.name
@@ -417,8 +417,8 @@ public final class DataTableWorkspace {
         type.onChange = { [unowned self] k in
             updateColumn(name, label: "Change Column Type") { $0.type = DataTableColumnType.allCases[k] }
         }
-        let typeCaption = Label("Type", role: .caption)
-        typeCaption.style.width = 70
+        let typeCaption = Label("Type", role: .secondary)
+        typeCaption.style.width = 80
         sidebar.addChild(HStack(spacing: 6, [typeCaption, type, Spacer()]))
         field("Default", column.defaultValue.map { DataTableValues.text(of: $0, type: column.type) } ?? "",
               placeholder: DataTableValues.text(of: column.effectiveDefault, type: column.type), name: "default") { [unowned self] text in

@@ -68,6 +68,9 @@ public final class VFXBuilderView {
         view = VStack(spacing: 6, name: "vfxBuilder")
         let remembered = Self.selections[asset]
         selectedEmitter = build.emitters.contains { $0.name == remembered } ? remembered : build.emitters.first?.name
+        // The preset picker starts at the preset the file is (a new file is the smoke preset), so it
+        // doesn't name an effect other than the one on screen.
+        presetIndex = Self.presetIndex(matching: build) ?? 0
         emitterList.style.height = 120
         emitterList.onSelect = { [unowned self] row in
             guard let row, listed.indices.contains(row), listed[row] != selectedEmitter else { return }
@@ -103,7 +106,7 @@ public final class VFXBuilderView {
         view.removeAllChildren()
         let title = Label("VFX Builder", role: .heading)
         title.icon = EditorIcons.asset(.model)
-        let place = Button("Place in Scene", role: .primary, name: "vfxPlace") { [unowned self] in
+        let place = BuilderSceneAction.place.button(name: "vfxPlace") { [unowned self] in
             session.run(AssetInstantiateCommand.self, .init(asset: AssetReference(asset)))
         }
         place.command = AssetInstantiateCommand.id.rawValue
@@ -235,6 +238,11 @@ public final class VFXBuilderView {
         let label = Label(text, role: .caption, name: "vfxNote")
         label.wraps = true
         return label
+    }
+
+    /// The index in `VFXBuild.presetNames` of the preset whose emitters `build` has, if any.
+    static func presetIndex(matching build: VFXBuild) -> Int? {
+        VFXBuild.presetNames.firstIndex { VFXBuild.preset($0)?.emitters == build.emitters }
     }
 
     static func presetTitle(_ name: String) -> String {

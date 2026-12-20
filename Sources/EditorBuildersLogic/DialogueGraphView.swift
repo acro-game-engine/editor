@@ -14,7 +14,9 @@ public final class DialogueGraphView: Widget {
     /// The node the preview is at (highlighted).
     public var current: String? { didSet { setNeedsDisplay() } }
     /// Graph point at the view's top-left.
-    public var pan = Vec2(-40, -40) { didSet { setNeedsDisplay() } }
+    public var pan = Vec2(-40, -40) { didSet { framing.viewChanged(); setNeedsDisplay() } }
+    /// Frames the graph as the canvas settles after a file opens (`requestFraming`).
+    private let framing = CanvasFraming()
     public var onSelect: ((String?) -> Void)?
     /// A node was dragged to a new position (graph points).
     public var onMove: ((String, Vec2) -> Void)?
@@ -70,10 +72,25 @@ public final class DialogueGraphView: Widget {
         }
     }
 
-    /// Pans so the whole graph's top-left is in view.
+    /// Centers the graph when it fits; otherwise pans so its top-left is in view.
     public func frameAll() {
         let xs = dialogue.nodes.map { origin(of: $0).x }, ys = dialogue.nodes.map { origin(of: $0).y }
-        pan = Vec2((xs.min() ?? 0) - 40, (ys.min() ?? 0) - 40)
+        let lo = Vec2(xs.min() ?? 0, ys.min() ?? 0), hi = Vec2(xs.max() ?? 0, ys.max() ?? 0) + Self.nodeSize
+        let size = hi - lo
+        pan = Vec2(size.x + 80 <= frame.width ? (lo.x + hi.x - frame.width) / 2 : lo.x - 40,
+                   size.y + 80 <= frame.height ? (lo.y + hi.y - frame.height) / 2 : lo.y - 40)
+    }
+
+    /// Frames the graph (`frameAll`) now if the canvas has a size, and again as it settles (a
+    /// tab opening lays it out at a provisional size first) until the user pans or presses in it.
+    public func requestFraming() {
+        framing.request()
+        framing.layout(size: Vec2(frame.width, frame.height)) { frameAll() }
+    }
+
+    public override func layoutChildren() {
+        super.layoutChildren()
+        framing.layout(size: Vec2(frame.width, frame.height)) { frameAll() }
     }
 
     // MARK: Input
@@ -81,6 +98,7 @@ public final class DialogueGraphView: Widget {
     public override func handleEvent(_ event: UIEvent) -> Bool {
         switch event {
         case .pointerDown(let p):
+            framing.stop()
             if let node = dialogue.nodes.last(where: { distance(port(of: $0), p.position) <= Self.portRadius + 4 }), node.type != .end {
                 drag = .link(from: node.id, to: p.position)
                 return true

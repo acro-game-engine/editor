@@ -380,7 +380,7 @@ public final class BehaviorTreeWorkspace {
             canvas.pan = Vec2(-30, -30)
             canvas.zoom = 1
             if let b = canvas.layout.bounds { canvas.pan = Vec2(b.x - 30, b.y - 30) }
-            if canvas.frame.width > 0 { canvas.frameStart() } else { canvas.framesAtNextLayout = true }
+            canvas.requestFraming()
         }
         layOutSidebar()
     }
@@ -416,7 +416,7 @@ public final class BehaviorTreeWorkspace {
         let commitText: (String) -> Void = { new in if new != text { set(new) } }
         editor.onEndEditing = commitText
         editor.onSubmit = commitText
-        let caption = Label(label, role: .caption)
+        let caption = Label(label, role: .secondary)
         caption.style.width = 96
         caption.tooltip = tooltip
         sidebar.addChild(HStack(spacing: 6, [caption, editor]))
@@ -432,7 +432,7 @@ public final class BehaviorTreeWorkspace {
         let type = Dropdown(options: kinds.map { "\($0.rawValue) (\($0.category.rawValue))" }, selectedIndex: kind.flatMap { kinds.firstIndex(of: $0) } ?? 0,
                             name: "behaviorField.type")
         type.onChange = { [unowned self] k in setType(kinds[k]) }
-        let typeCaption = Label("Type", role: .caption)
+        let typeCaption = Label("Type", role: .secondary)
         typeCaption.style.width = 96
         sidebar.addChild(HStack(spacing: 6, [typeCaption, type, Spacer()]))
         for spec in kind?.params ?? [] { addParamField(spec, node) }
@@ -468,7 +468,7 @@ public final class BehaviorTreeWorkspace {
             picker.tooltip = spec.doc
             let options = spec.options
             picker.onChange = { [unowned self] k in setParamValue(name, .string(options[k])) }
-            let caption = Label(name, role: .caption)
+            let caption = Label(name, role: .secondary)
             caption.style.width = 96
             sidebar.addChild(HStack(spacing: 6, [caption, picker, Spacer()]))
         default:
@@ -508,7 +508,7 @@ public final class BehaviorTreeWorkspace {
             let commitText: (String) -> Void = { [unowned self] text in if text != shown { setBlackboard(key, text: text) } }
             value.onEndEditing = commitText
             value.onSubmit = commitText
-            let caption = Label(key, role: .caption)
+            let caption = Label(key, role: .secondary)
             caption.style.width = 96
             let remove = Button("×", name: "behaviorBlackboardRemove.\(key)") { [unowned self] in removeBlackboard(key) }
             remove.tooltip = "Remove \(key)"

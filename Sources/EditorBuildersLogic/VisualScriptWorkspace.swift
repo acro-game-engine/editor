@@ -76,6 +76,7 @@ public final class VisualScriptWorkspace {
             selection = []
             canvas.pan = Vec2(40, 40)
             canvas.zoom = 1
+            canvas.requestFraming()
         }
         self.graph = graph
         if let name = function, graph.function(name) == nil { function = nil }
@@ -274,7 +275,7 @@ public final class VisualScriptWorkspace {
 
     private func layOutChrome() {
         statusLabel.style.grow = 1
-        let attach = Button("Attach to Selection", name: "vscriptAttach") { [unowned self] in
+        let attach = BuilderSceneAction.applyToSelection.button(name: "vscriptAttach") { [unowned self] in
             guard let asset, let id = session.selection.ids.first else {
                 session.log.warning("Attach: select an entity first")
                 return
@@ -592,7 +593,7 @@ public final class VisualScriptWorkspace {
 
     private func addNodeForm(_ node: VisualScriptNode) {
         let definition = VisualScriptNodes.definition(node.type)
-        details.addChild(Label(definition?.title ?? node.type, role: .heading))
+        details.addChild(Label(definition?.title ?? node.type, role: .secondary))
         let doc = Label("\(node.id) · \(node.type)" + (definition.map { "\n" + $0.doc } ?? "\nUnknown node type"), role: .caption)
         doc.wraps = true
         details.addChild(doc)
@@ -650,7 +651,7 @@ public final class VisualScriptWorkspace {
     }
 
     private func addSelectionForm(_ nodes: [VisualScriptNode]) {
-        details.addChild(Label("\(nodes.count) nodes selected", role: .heading))
+        details.addChild(Label("\(nodes.count) nodes selected", role: .secondary))
         let collapse = Button("Collapse to Function", name: "vscriptCollapse") { [unowned self] in collapseSelection() }
         collapse.tooltip = "Move these nodes into a new function and call it from here"
         let comment = Button("Group", name: "vscriptCommentBox") { [unowned self] in
@@ -669,7 +670,7 @@ public final class VisualScriptWorkspace {
     /// The event graph's groups (comment boxes): rename, select their nodes, remove (the nodes stay).
     private func addGroupsForm() {
         guard function == nil, !graph.comments.isEmpty else { return }
-        details.addChild(Label("Groups", role: .heading))
+        details.addChild(Label("Groups", role: .secondary))
         for comment in graph.comments {
             let text = TextField(text: comment.text, placeholder: "Group name", name: "vscriptGroupText.\(comment.id)")
             text.style.grow = 1
@@ -698,7 +699,7 @@ public final class VisualScriptWorkspace {
     }
 
     private func addVariablesForm() {
-        details.addChild(Label("Variables", role: .heading))
+        details.addChild(Label("Variables", role: .secondary))
         for variable in graph.variables {
             let types = VisualScriptType.allCases.filter { $0 != .exec }.map(\.rawValue)
             let type = Dropdown(options: types, selectedIndex: types.firstIndex(of: variable.type.rawValue) ?? 0, name: "vscriptVarType.\(variable.name)") { [unowned self] i in
@@ -750,7 +751,7 @@ public final class VisualScriptWorkspace {
     }
 
     private func addFunctionsForm() {
-        details.addChild(Label("Functions", role: .heading))
+        details.addChild(Label("Functions", role: .secondary))
         for function in graph.functions {
             let label = Label((function.macro ? "macro " : "") + "\(function.name)(\(function.inputs.map(\.name).joined(separator: ", "))) → \(function.outputs.map(\.name).joined(separator: ", "))")
             label.style.grow = 1
@@ -881,7 +882,7 @@ public final class VisualScriptWorkspace {
 
     private func addProblems() {
         let shown = issues.filter { $0.severity != .info }
-        details.addChild(Label(shown.isEmpty ? "No problems" : "Problems (\(shown.count))", role: .heading))
+        details.addChild(Label(shown.isEmpty ? "No problems" : "Problems (\(shown.count))", role: .secondary))
         for issue in shown.prefix(40) {
             let button = Button("\(issue.severity == .error ? "Error" : "Warning"): \(issue.description)", name: "vscriptIssue") { [unowned self] in
                 function = issue.function

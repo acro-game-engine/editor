@@ -300,7 +300,7 @@ public final class CharacterBuilderView {
         gridEntities.removeAll()
         grids.removeAll()
 
-        let place = Button("Place in Scene", role: .primary, name: "characterPlace") { [unowned self] in
+        let place = BuilderSceneAction.place.button(name: "characterPlace") { [unowned self] in
             session.run(AssetInstantiateCommand.self, .init(asset: AssetReference(asset)))
         }
         place.command = AssetInstantiateCommand.id.rawValue

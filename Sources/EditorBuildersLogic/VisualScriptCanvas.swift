@@ -31,7 +31,13 @@ final class VisualScriptCanvas: Widget {
     static let headerHeight: Float = 24
     static let rowHeight: Float = 20
 
-    var nodes: [VisualScriptCanvasNode] = [] { didSet { index = Dictionary(nodes.indices.map { (nodes[$0].id, $0) }, uniquingKeysWith: { a, _ in a }) } }
+    var nodes: [VisualScriptCanvasNode] = [] {
+        didSet {
+            index = Dictionary(nodes.indices.map { (nodes[$0].id, $0) }, uniquingKeysWith: { a, _ in a })
+            // The graph arrived after the canvas framed an empty one.
+            if framing.isActive, oldValue.isEmpty, !nodes.isEmpty, frame.width > 0, frame.height > 0 { frameAll() }
+        }
+    }
     var links: [VisualScriptLink] = []
     var comments: [VisualScriptComment] = []
     var issues: [String: [VisualScriptIssue]] = [:]
@@ -42,8 +48,10 @@ final class VisualScriptCanvas: Widget {
     var values: [String: String] = [:]
     /// The node play is paused at while stepping after a breakpoint (outlined in green, with an arrow).
     var pausedAt: String?
-    var pan = Vec2(40, 40)
-    var zoom: Float = 1
+    var pan = Vec2(40, 40) { didSet { framing.viewChanged() } }
+    var zoom: Float = 1 { didSet { framing.viewChanged() } }
+    /// Frames the graph as the canvas settles after a file opens (`requestFraming`).
+    private let framing = CanvasFraming()
     var emptyText = ""
 
     var onSelect: ((Set<String>) -> Void)?
@@ -175,6 +183,7 @@ final class VisualScriptCanvas: Widget {
     override func handleEvent(_ event: UIEvent) -> Bool {
         switch event {
         case .pointerDown(let e):
+            framing.stop()
             context?.focus(self)
             if e.button == .left {
                 if e.clickCount >= 2, pin(at: e.position) == nil, node(at: e.position) == nil, let link = link(at: e.position) {
@@ -332,6 +341,34 @@ final class VisualScriptCanvas: Widget {
         super.draw(list, theme: theme)
         // Nodes and wires panned past the edges stay inside the canvas (not over the toolbar or sidebar).
         list.withClip(frame) { drawContent(list, theme: theme) }
+    }
+
+    /// Fits the graph in view (zooming out to half size at most, never in past full size) and
+    /// centers it.
+    func frameAll() {
+        guard let first = nodes.first, frame.width > 0, frame.height > 0 else { return }
+        var lo = first.position, hi = first.position + first.size
+        for node in nodes.dropFirst() {
+            lo = Vec2(min(lo.x, node.position.x), min(lo.y, node.position.y))
+            hi = Vec2(max(hi.x, node.position.x + node.size.x), max(hi.y, node.position.y + node.size.y))
+        }
+        let size = hi - lo
+        zoom = min(1, max(0.5, min((frame.width - 80) / max(size.x, 1), (frame.height - 80) / max(size.y, 1))))
+        pan = Vec2(frame.width, frame.height) / (2 * zoom) - (lo + hi) / 2
+        setNeedsDisplay()
+    }
+
+    /// Frames the graph (`frameAll`) at the next layout with a size, and again as the canvas
+    /// settles (a tab opening lays it out at a provisional size first), until the user pans,
+    /// zooms or presses in it.
+    func requestFraming() {
+        framing.request()
+        framing.layout(size: Vec2(frame.width, frame.height)) { frameAll() }
+    }
+
+    override func layoutChildren() {
+        super.layoutChildren()
+        framing.layout(size: Vec2(frame.width, frame.height)) { frameAll() }
     }
 
     /// Pans so node `id` is in view (centered) when it isn't already.

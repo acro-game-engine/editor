@@ -20,6 +20,8 @@ public final class AnimationGraphWorkspace {
     public let world = World()
     public let viewport = ViewportController(camera: EditorCamera(pivot: Vec3(0, 1, 0), yaw: -0.6, pitch: 0.25, distance: 5))
     public private(set) var isPaused = false
+    /// The preview is shrunk to a note (no preview model to play the graph on).
+    private var previewCollapsed = false
     /// The preview's animator (nil without a preview model).
     public private(set) var animator: Animator?
     /// The preview model's root.
@@ -291,16 +293,32 @@ public final class AnimationGraphWorkspace {
         let aspect = rect.height > 0 ? rect.width / rect.height : 1
         currentView = viewport.view(aspect: target?.aspectRatio ?? aspect, clearColor: Vec4(0.02, 0.025, 0.03, 1))
         gizmos.removeAll()
-        viewportWidget.texture = target?.texture
+        // No model to play the graph on: a one-line note, and the graph gets the room.
+        setPreviewCollapsed(target != nil && previewRoot == nil)
+        viewportWidget.texture = previewCollapsed ? nil : target?.texture
         if target == nil {
             viewportWidget.placeholder = "The Animation Graph Builder needs the GPU to draw"
         } else if previewRoot == nil {
-            viewportWidget.placeholder = "Pick a preview model in the sidebar"
+            viewportWidget.placeholder = "No preview model: pick one under Preview Model to watch the graph play"
         } else {
             viewportWidget.placeholder = nil
         }
+        if previewCollapsed {
+            currentView = nil
+            viewportWidget.caption = ""
+            return
+        }
         let state = animator?.currentState.map { "\($0)\(animator?.isInTransition == true ? " (blending)" : "")" } ?? "no state"
         viewportWidget.caption = (isPaused ? "Paused · " : "") + state + " · Right-drag orbits · wheel zooms"
+    }
+
+    /// Shrinks the preview to a short note (the graph canvas gets the height) or restores it.
+    private func setPreviewCollapsed(_ collapsed: Bool) {
+        guard collapsed != previewCollapsed else { return }
+        previewCollapsed = collapsed
+        viewportWidget.style.grow = collapsed ? 0 : 1
+        viewportWidget.style.height = collapsed ? 44 : nil
+        view.setNeedsLayout()
     }
 
     /// Renders the view; call in `renderOffscreen`.

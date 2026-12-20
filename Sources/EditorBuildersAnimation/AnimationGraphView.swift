@@ -22,7 +22,12 @@ public enum AnimGraphSelection: Equatable, Sendable {
 /// The node editor.
 @MainActor
 public final class AnimGraphCanvas: Widget {
-    public var graph = AnimationGraph() { didSet { setNeedsDisplay() } }
+    public var graph = AnimationGraph() {
+        didSet {
+            if framedCenter == nil { framedCenter = nodesCenter }
+            setNeedsDisplay()
+        }
+    }
     public var selection: AnimGraphSelection = .none { didSet { setNeedsDisplay() } }
     /// The state the preview is playing, and how far through its cycle (0...1).
     public var activeState: String? { didSet { if activeState != oldValue { setNeedsDisplay() } } }
@@ -31,6 +36,9 @@ public final class AnimGraphCanvas: Widget {
     public var clipName: (String) -> String = { $0 }
     /// Scroll of the graph (points).
     public private(set) var pan = Vec2(0, 0)
+    /// The graph point at the canvas's center when `pan` is zero: the middle of the nodes when the
+    /// graph was first shown or last framed (`frameAll`), so a graph opens centered at any size.
+    private var framedCenter: Vec2?
 
     public var onSelect: ((AnimGraphSelection) -> Void)?
     /// A node was dragged: its name (nil for the Any State node) and new graph position.
@@ -66,7 +74,17 @@ public final class AnimGraphCanvas: Widget {
 
     private var origin: Vec2 {
         let r = contentRect
-        return Vec2(r.x + 40, r.y + r.height / 2 - Self.nodeSize.y / 2) + pan
+        return Vec2(r.x + r.width / 2, r.y + r.height / 2) - (framedCenter ?? nodesCenter) + pan
+    }
+
+    /// The middle of the level's nodes (Any State included), in graph points.
+    var nodesCenter: Vec2 {
+        var lo = graph.anyStatePosition, hi = graph.anyStatePosition + Vec2(Self.nodeSize.x, 30)
+        for state in graph.states {
+            lo = Vec2(min(lo.x, state.position.x), min(lo.y, state.position.y))
+            hi = Vec2(max(hi.x, state.position.x + Self.nodeSize.x), max(hi.y, state.position.y + Self.nodeSize.y))
+        }
+        return (lo + hi) / 2
     }
 
     private func position(of name: String?) -> Vec2 {
@@ -294,6 +312,7 @@ public final class AnimGraphCanvas: Widget {
 
     /// Centers the view on the nodes.
     public func frameAll() {
+        framedCenter = nodesCenter
         pan = .zero
         setNeedsDisplay()
     }
@@ -578,6 +597,7 @@ public final class AnimationGraphView {
         selection = .none
         Self.selections[asset] = selection
         sanitizeSelection()
+        canvas.frameAll()
         layout()
     }
 
@@ -591,6 +611,7 @@ public final class AnimationGraphView {
         selection = graph.state(named: left) != nil ? .state(left) : .none
         Self.selections[asset] = selection
         sanitizeSelection()
+        canvas.frameAll()
         layout()
     }
 
@@ -741,7 +762,7 @@ public final class AnimationGraphView {
         grids.removeAll()
         liveControls.removeAll()
 
-        let assign = Button("Put on Selection", role: .primary, name: "animGraphAssign") { [unowned self] in onAssign?() }
+        let assign = BuilderSceneAction.applyToSelection.button(name: "animGraphAssign") { [unowned self] in onAssign?() }
         assign.command = AnimGraphAssignCommand.id.rawValue
         assign.tooltip = "Give the entity selected in the scene (a placed model's root) an Animator playing this graph"
         view.addChild(HStack(spacing: 6, [assign, Spacer()]))
@@ -758,7 +779,16 @@ public final class AnimationGraphView {
         addIKSection()
         view.addChild(Separator())
         addHitboxSection()
-        let problems = session.animationGraphProblems(fileGraph)
+        let (steps, problems) = Self.nextSteps(in: session.animationGraphProblems(fileGraph), hasPreview: fileGraph.preview != nil)
+        if !steps.isEmpty {
+            view.addChild(Separator())
+            view.addChild(Label("Next steps", role: .secondary))
+            for step in steps {
+                let label = Label("• " + step, role: .caption, name: "animGraphNextStep")
+                label.wraps = true
+                view.addChild(label)
+            }
+        }
         if !problems.isEmpty {
             view.addChild(Separator())
             view.addChild(Label("Problems", role: .secondary))
@@ -768,6 +798,21 @@ public final class AnimationGraphView {
                 view.addChild(label)
             }
         }
+    }
+
+    /// Splits `problems` into what only says the graph isn't finished yet (a state still without
+    /// a clip, as a new graph's Idle is: shown as next steps) and real problems.
+    static func nextSteps(in problems: [String], hasPreview: Bool) -> (steps: [String], problems: [String]) {
+        var steps: [String] = [], rest: [String] = []
+        for problem in problems {
+            if problem.hasPrefix("state '"), problem.hasSuffix("' has no clip") {
+                let state = problem.dropLast(" has no clip".count)
+                steps.append(hasPreview ? "Select \(state) and pick its clip" : "Pick a Preview Model, then select \(state) and pick its clip")
+            } else {
+                rest.append(problem)
+            }
+        }
+        return (steps, rest)
     }
 
     /// Where the canvas is: the top level or a sub-state machine, with a way back up.

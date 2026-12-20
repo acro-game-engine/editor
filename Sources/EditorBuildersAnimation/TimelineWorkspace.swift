@@ -201,6 +201,11 @@ public final class TimelineWorkspace {
     public private(set) var world = World()
     public let viewport = ViewportController(camera: EditorCamera(pivot: Vec3(0, 1, 0), yaw: -0.6, pitch: 0.35, distance: 14))
     public let strip = TimelineStripView()
+    private lazy var stripScroll = ScrollView(strip, name: "timelineStripScroll")
+    /// The preview and its overlays (fade, subtitles, dialogue box).
+    private let stage = Widget(name: "timelineStage")
+    /// The preview is shrunk to a note (Camera View with no camera to look through).
+    private var previewCollapsed = false
     public private(set) var playhead: Float = 0
     public private(set) var isPlaying = false
     public private(set) var isLooping = true
@@ -345,7 +350,6 @@ public final class TimelineWorkspace {
         strip.onAddKey = { [unowned self] track, t in builder?.addKey(to: track, at: (t * 20).rounded() / 20) }
         strip.padding = EdgeInsets(top: 4, left: 6, bottom: 6, right: 6)
 
-        let stage = Widget(name: "timelineStage")
         dialogueBox.style.position = .absolute(UIAnchor.bottom.anchors(offset: Vec2(0, 12)))
         dialogueBox.style.width = 480
         dialogueBox.continueHint = "Click to continue"
@@ -363,7 +367,6 @@ public final class TimelineWorkspace {
         stage.addChildren([viewportWidget, fadeOverlay, subtitleLabel, dialogueBox])
         stage.style.grow = 1
         stage.style.shrink = 1
-        let stripScroll = ScrollView(strip, name: "timelineStripScroll")
         stripScroll.style.height = 150
         let left = VStack(spacing: 0, alignment: .stretch, name: "timelineLeft", [stage, Separator(), stripScroll])
         left.style.grow = 1
@@ -516,7 +519,17 @@ public final class TimelineWorkspace {
         }
         let aspect = target?.aspectRatio ?? (rect.height > 0 ? rect.width / rect.height : 1)
         world.propagateTransforms()
-        if usesTimelineCamera, let camera = timelineCamera(), let view = SceneView(camera: camera, in: world, aspect: aspect) {
+        let camera = usesTimelineCamera ? timelineCamera() : nil
+        // Camera View with no camera has nothing to show: a one-line note, and the strip gets the room.
+        setPreviewCollapsed(usesTimelineCamera && camera == nil)
+        if previewCollapsed {
+            currentView = nil
+            viewportWidget.texture = nil
+            viewportWidget.placeholder = "No camera in the scene to look through: add a Camera, or turn off Camera View to orbit"
+            viewportWidget.caption = String(format: "%.2f / %.2f s", playhead, timeline.duration)
+            return
+        }
+        if let camera, let view = SceneView(camera: camera, in: world, aspect: aspect) {
             currentView = view
         } else {
             currentView = viewport.view(aspect: aspect, clearColor: Vec4(0.05, 0.055, 0.07, 1))
@@ -525,6 +538,18 @@ public final class TimelineWorkspace {
         viewportWidget.placeholder = target == nil ? "The Timeline preview needs the GPU to draw" : nil
         let mode = usesTimelineCamera ? (timelineCamera() == nil ? "No camera in the scene" : "Camera view") : "Free camera · right-drag orbits"
         viewportWidget.caption = String(format: "%.2f / %.2f s", playhead, timeline.duration) + " · " + mode
+    }
+
+    /// Shrinks the preview to a short note (and gives the track strip the height) or restores it.
+    private func setPreviewCollapsed(_ collapsed: Bool) {
+        guard collapsed != previewCollapsed else { return }
+        previewCollapsed = collapsed
+        stage.style.grow = collapsed ? 0 : 1
+        stage.style.height = collapsed ? 56 : nil
+        stripScroll.style.height = collapsed ? nil : 150
+        stripScroll.style.grow = collapsed ? 1 : 0
+        stripScroll.style.shrink = collapsed ? 1 : 0
+        view.setNeedsLayout()
     }
 
     /// Renders the view; call in `renderOffscreen`.

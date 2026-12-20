@@ -114,7 +114,7 @@ public final class MeshBuilderView {
         view.removeAllChildren()
         let title = Label("Mesh Builder", role: .heading)
         title.icon = EditorIcons.asset(.model)
-        let place = Button("Place in Scene", role: .primary, name: "meshBuildPlace") { [unowned self] in
+        let place = BuilderSceneAction.place.button(name: "meshBuildPlace") { [unowned self] in
             session.run(AssetInstantiateCommand.self, .init(asset: AssetReference(asset)))
         }
         place.command = AssetInstantiateCommand.id.rawValue

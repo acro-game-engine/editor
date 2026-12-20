@@ -74,7 +74,7 @@ public final class DialogueWorkspace {
         if switched {
             selectedNode = dialogue.startNode
             graph.dialogue = dialogue
-            graph.frameAll()
+            graph.requestFraming()
             resetPreview()
         }
         dirty = true
@@ -135,7 +135,8 @@ public final class DialogueWorkspace {
         let variablesScroll = ScrollView(variablesHost, name: "dialoguePreviewVariablesScroll")
         variablesScroll.style.width = 240
         let previewRow = HStack(spacing: 10, alignment: .stretch, [previewHost, variablesScroll])
-        previewRow.style.height = 230
+        // Room for the box's line and a few choices; the graph gets the rest.
+        previewRow.style.height = 150
         let preview = VStack(spacing: 6, padding: EdgeInsets(top: 8, left: 10, bottom: 8, right: 10), name: "dialoguePreview",
                              [previewButtons, previewRow])
 
@@ -143,7 +144,7 @@ public final class DialogueWorkspace {
         left.style.grow = 1
         left.style.shrink = 1
         let side = ScrollView(sidebar, name: "dialogueSidebarScroll")
-        side.style.width = 330
+        side.style.width = 360
         let body = HStack(spacing: 0, alignment: .stretch, name: "dialogueBody", [left, Separator(.vertical), side])
         body.style.grow = 1
         body.style.shrink = 1
@@ -377,13 +378,14 @@ public final class DialogueWorkspace {
 
     private func rebuildVariables() {
         variablesHost.removeAllChildren()
-        variablesHost.addChild(Label("Variables", role: .secondary))
+        // The live values the preview runs with (the file's declarations are the Inspector's Variables).
+        variablesHost.addChild(Label("Preview values", role: .secondary))
         guard let runner else { return }
         let names = runner.variables.keys.sorted()
         if names.isEmpty { variablesHost.addChild(note("None declared.")) }
         for name in names {
             let value = runner.variables[name] ?? .bool(false)
-            let caption = Label(name, role: .caption)
+            let caption = Label(name, role: .secondary)
             caption.style.width = 90
             let field = TextField(text: value.description, name: "dialoguePreviewVar.\(name)")
             field.style.grow = 1
@@ -426,8 +428,8 @@ public final class DialogueWorkspace {
     }
 
     private func row(_ label: String, _ widget: Widget) {
-        let caption = Label(label, role: .caption)
-        caption.style.width = 70
+        let caption = Label(label, role: .secondary)
+        caption.style.width = 80
         widget.style.grow = 1
         sidebar.addChild(HStack(spacing: 6, [caption, widget]))
     }
@@ -657,7 +659,8 @@ public final class DialogueWorkspace {
         for (k, speaker) in dialogue.speakers.enumerated() {
             func text(_ value: String, _ placeholder: String, _ name: String, width: Float? = nil, _ set: @escaping (inout DialogueSpeaker, String) -> Void) -> TextField {
                 let f = TextField(text: value, placeholder: placeholder, name: "dialogueSpeaker.\(k).\(name)")
-                if let width { f.style.width = width } else { f.style.grow = 1 }
+                // Growing fields start from no width, so the row fits the sidebar instead of pushing × off it.
+                if let width { f.style.width = width } else { f.style.width = 0; f.style.grow = 1 }
                 let commitText: (String) -> Void = { [unowned self] t in
                     guard t != value else { return }
                     edit("Edit Speaker") { d in
@@ -677,8 +680,8 @@ public final class DialogueWorkspace {
             }
             sidebar.addChild(HStack(spacing: 4, [text(speaker.id, "id", "id", width: 70) { $0.id = $1 },
                                                  text(speaker.name, "Name", "name") { $0.name = $1 },
-                                                 text(speaker.color, "#RRGGBB", "color", width: 70) { $0.color = $1 }, remove]))
-            sidebar.addChild(HStack(spacing: 4, [Label("portrait", role: .caption),
+                                                 text(speaker.color, "#RRGGBB", "color", width: 80) { $0.color = $1 }, remove]))
+            sidebar.addChild(HStack(spacing: 4, [Label("Portrait", role: .secondary),
                                                  text(speaker.portrait, "Art/face.png", "portrait") { $0.portrait = $1 }]))
         }
         let add = Button("Add Speaker", name: "dialogueAddSpeaker") { [unowned self] in
@@ -696,6 +699,7 @@ public final class DialogueWorkspace {
         let types = DialogueVariableType.allCases
         for (k, variable) in dialogue.variables.enumerated() {
             let name = TextField(text: variable.name, placeholder: "name", name: "dialogueVariable.\(k).name")
+            name.style.width = 0
             name.style.grow = 1
             let setName: (String) -> Void = { [unowned self] t in
                 let t = t.trimmingCharacters(in: .whitespaces)

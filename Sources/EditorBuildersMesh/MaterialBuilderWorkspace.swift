@@ -16,7 +16,12 @@ import Foundation
 /// Draws a material graph: a box per node with its inputs, the outputs box, and a wire per link.
 @MainActor
 public final class MaterialGraphCanvas: Widget {
-    public var graph = MaterialGraph() { didSet { setNeedsDisplay() } }
+    public var graph = MaterialGraph() {
+        didSet {
+            if framedCenter == nil { framedCenter = contentCenter }
+            setNeedsDisplay()
+        }
+    }
     public var selected: String? { didSet { setNeedsDisplay() } }
     /// Clicked a node (nil: the background).
     public var onSelect: ((String?) -> Void)?
@@ -29,7 +34,11 @@ public final class MaterialGraphCanvas: Widget {
 
     static let columnWidth: Float = 150, rowHeight: Float = 64, boxWidth: Float = 128
     static let headerHeight: Float = 18, lineHeight: Float = 13
-    private var pan = Vec2(16, 12)
+    private var pan = Vec2.zero
+    /// The point (in unpanned canvas points from the graph's origin) at the canvas's center when
+    /// `pan` is zero: the middle of the nodes and outputs when the graph was first shown or last
+    /// framed (`frameAll`), so a graph opens centered at any size.
+    private var framedCenter: Vec2?
     private var drag: (id: String?, start: Vec2, origin: Vec2, moved: Bool)?
     private var dragOffset = Vec2.zero
     /// A link being dragged: its source, the pointer, and the input it was taken off.
@@ -74,8 +83,33 @@ public final class MaterialGraphCanvas: Widget {
     private var outputColumn: Float { (layout().values.map(\.x).max() ?? -1) + 1 }
 
     private func rect(at grid: Vec2, rows: Int) -> UIRect {
-        let origin = Vec2(contentRect.x, contentRect.y) + pan + Vec2(grid.x * Self.columnWidth, grid.y * Self.rowHeight)
-        return UIRect(x: origin.x, y: origin.y, width: Self.boxWidth, height: Self.headerHeight + Float(max(rows, 1)) * Self.lineHeight + 4)
+        let r = contentRect
+        let center = Vec2(r.x + r.width / 2, r.y + r.height / 2)
+        let origin = center - (framedCenter ?? contentCenter) + pan + Vec2(grid.x * Self.columnWidth, grid.y * Self.rowHeight)
+        return UIRect(x: origin.x, y: origin.y, width: Self.boxWidth, height: Self.boxHeight(rows: rows))
+    }
+
+    private static func boxHeight(rows: Int) -> Float { headerHeight + Float(max(rows, 1)) * lineHeight + 4 }
+
+    /// The middle of the nodes and the outputs box, in unpanned points from the graph's origin.
+    var contentCenter: Vec2 {
+        let positions = layout()
+        var boxes = graph.nodes.map { (positions[$0.id] ?? .zero, inputs(of: $0).count) }
+        boxes.append((Vec2(outputColumn, 0), MaterialGraph.outputs.count))
+        var lo = Vec2(Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude), hi = -lo
+        for (grid, rows) in boxes {
+            let p = Vec2(grid.x * Self.columnWidth, grid.y * Self.rowHeight)
+            lo = Vec2(min(lo.x, p.x), min(lo.y, p.y))
+            hi = Vec2(max(hi.x, p.x + Self.boxWidth), max(hi.y, p.y + Self.boxHeight(rows: rows)))
+        }
+        return (lo + hi) / 2
+    }
+
+    /// Centers the view on the graph.
+    public func frameAll() {
+        framedCenter = contentCenter
+        pan = .zero
+        setNeedsDisplay()
     }
 
     private func inputs(of node: MaterialGraphNode) -> [String] {
@@ -358,6 +392,7 @@ public final class MaterialBuilderWorkspace {
             self.material = material
             canvas.selected = nil
             buildForm()
+            canvas.frameAll()
         }
         title.text = session.assets?.record(id)?.fileName ?? "Material Builder"
         return true
@@ -424,6 +459,8 @@ public final class MaterialBuilderWorkspace {
         }
         viewportWidget.style.grow = 1
         viewportWidget.style.shrink = 1
+        // The preview gets a readable share even when the graph below wants the room.
+        viewportWidget.style.minHeight = 260
         canvas.style.grow = 1
         canvas.style.shrink = 1
         let left = VStack(spacing: 0, alignment: .stretch, name: "materialLeft", [viewportWidget, Separator(), canvas])

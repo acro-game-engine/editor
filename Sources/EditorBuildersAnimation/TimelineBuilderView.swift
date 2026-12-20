@@ -192,7 +192,7 @@ public final class TimelineBuilderView {
         grids.removeAll()
         for entity in gridWorld.roots { gridWorld.despawn(entity) }
 
-        let addPlayer = Button("Add Player to Scene", role: .primary, name: "timelineAddPlayer") { [unowned self] in
+        let addPlayer = BuilderSceneAction.place.button(name: "timelineAddPlayer") { [unowned self] in
             session.addTimelinePlayer(for: asset)
         }
         addPlayer.tooltip = "Add an entity with a TimelinePlayer for this timeline to the scene (it plays when the game runs)"

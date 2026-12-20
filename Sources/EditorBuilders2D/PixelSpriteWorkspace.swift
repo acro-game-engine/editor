@@ -685,6 +685,8 @@ public final class PixelSpriteWorkspace {
     private let sidebar = VStack(spacing: 6, padding: EdgeInsets(top: 8, left: 10, bottom: 8, right: 10), name: "spriteBuilderSidebar")
     private let previewBox = VStack(spacing: 4, padding: EdgeInsets(top: 8, left: 10, bottom: 8, right: 10), name: "spriteBuilderPreviewBox")
     private let playButton = Button("Pause", name: "spriteBuilderPlay")
+    /// Stands in for the preview while the sprite has a single frame (nothing to animate).
+    private let previewNote = Label("One frame: add frames to watch the animation here.", role: .caption, name: "spriteBuilderPreviewNote")
     private var shownRevision = -1
 
     public init(session: EditorSession) {
@@ -750,7 +752,9 @@ public final class PixelSpriteWorkspace {
             playButton.title = preview.isPlaying ? "Pause" : "Play"
         }
         playButton.tooltip = "Play or pause the animation preview (the selected tag, or every frame)"
-        previewBox.addChildren([HStack(spacing: 6, [Label("Preview", role: .secondary), Spacer(), playButton]), preview])
+        previewNote.wraps = true
+        previewNote.isHidden = true
+        previewBox.addChildren([HStack(spacing: 6, [Label("Preview", role: .secondary), Spacer(), playButton]), preview, previewNote])
 
         canvas.style.grow = 1
         canvas.style.shrink = 1
@@ -790,6 +794,13 @@ public final class PixelSpriteWorkspace {
             if shownRevision >= 0, builder?.hasPendingEdit == false { builder?.reload() }
             shownRevision = revision
             changed()
+        }
+        // A single frame is already on the canvas: the preview shrinks to a note.
+        let animates = (builder?.sprite.frames.count ?? 0) > 1
+        if preview.isHidden == animates {
+            preview.isHidden = !animates
+            playButton.isHidden = !animates
+            previewNote.isHidden = animates
         }
         preview.advance(dt: dt)
     }

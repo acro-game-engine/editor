@@ -177,12 +177,12 @@ public final class GroomBuilderView {
         grids = []
         for entity in gridEntities { gridWorld.despawn(entity) }
         gridEntities = []
-        let place = Button("Place Preview", role: .primary, name: "groomPlace") { [unowned self] in
+        let place = BuilderSceneAction.place.button(name: "groomPlace") { [unowned self] in
             session.run(AssetInstantiateCommand.self, .init(asset: AssetReference(asset)))
         }
         place.command = AssetInstantiateCommand.id.rawValue
         place.tooltip = "Put the preview (the groom on its preview mesh) in the scene"
-        let applyButton = Button("Apply to Selection", name: "groomApplySelection") { [unowned self] in
+        let applyButton = BuilderSceneAction.applyToSelection.button(name: "groomApplySelection", primary: false) { [unowned self] in
             guard let entity = session.selection.ids.first, let path = session.assets?.path(of: asset) else {
                 session.log.warning("Groom: select an entity with a mesh first")
                 return

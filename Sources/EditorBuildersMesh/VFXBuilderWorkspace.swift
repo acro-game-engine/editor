@@ -21,7 +21,7 @@ public final class VFXBuilderWorkspace {
     public private(set) var builder: VFXBuilderView?
     /// The preview's world: the effect, a light and the ground.
     public let world = World()
-    public let viewport = ViewportController(camera: EditorCamera(pivot: Vec3(0, 1, 0), yaw: -0.6, pitch: 0.3, distance: 7))
+    public let viewport = ViewportController(camera: EditorCamera(pivot: Vec3(0, 1.8, 0), yaw: -0.6, pitch: 0.22, distance: 9))
     public private(set) var isLooping = true
     public private(set) var isPaused = false
     /// Seconds since the effect last (re)started.
