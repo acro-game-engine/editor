@@ -4,6 +4,8 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.30.0] - 2026-12-19
+
 - **New scenes start empty**: New Scene, `scene.new`, `files.newScene`, the editor's start and Close Project give a scene with no entities. The starter scene (camera, sun, floor, primitives) is `scene.new` with `template: "starter"` or the Starter project template; screenshot runs (`ENGINE_SCREENSHOT`) still start with it.
 - **Fixed: a project's main scene not opening after the game code changed** (four problems that came together):
   - Opening a project builds the game first when its sources changed since the last build, instead of loading the old code.
