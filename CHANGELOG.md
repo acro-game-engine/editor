@@ -4,6 +4,8 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.32.0] - 2026-12-20
+
 - **Installed editors build game code without the engine's source**: the release archives (macOS Editor.app, the Linux tarball, the Windows zip and MSI) carry the engine's compiled modules in `EngineModules` (`Editor.app/Contents/Resources/EngineModules` on macOS, beside `Editor` elsewhere; `Editor --export-engine-modules <folder>` writes it, from `make-editor-app.sh`, `package-release.sh` and `package-release.ps1`), and a new project's game code is compiled against them with one `swiftc` call: no `ACRO_ENGINE`, no engine checkout, no SwiftPM build of the engine in the project's `.build`. Needs the Swift toolchain the editor was built with. The release workflow checks the folder is in the macOS and Linux archives.
 - **New projects get a package without an engine checkout**: when the editor has compiled engine modules but no engine package (an installed editor), `Package.swift` depends on the engine's release of the editor's version on GitHub (`ACRO_ENGINE` still overrides it), which only `swift build` or an IDE fetches; before, such projects got no package and no game code.
 - **Games with library targets build without SwiftPM on the first build** too (and after a library target changes): each library target is compiled directly against the editor's modules, then the game target. Target `swiftSettings` and linker settings are passed on; games using other packages, resources or C targets still use `swift build`, and the build report says why.
