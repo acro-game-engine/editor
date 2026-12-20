@@ -26,7 +26,7 @@ public enum EditorPackagingCLI {
                       [--uncompressed] [--out <dir>]
         Editor --build-game <project> [--scenes ...] [--config release|debug] [--arch x86_64|arm64] [--docker]
                             [--platform linux|web] [--renderer auto|webgpu|webgl2] [--gpu bc|astc|all] [--textures ...]
-                            [--game <target>] [--out <dir>]
+                            [--game <target>] [--out <dir>] [--no-engine-cache]
         Editor --build-game <project> --platform web [--renderer auto|webgpu|webgl2] [--gpu bc|astc|all] [--config release|debug]
                             [--run [--open browser|android|network] [--device <adb serial>] [--port <n>] [--lan]
                             [--seconds <n>]] [--scenes ...] [--game <target>] [--out <dir>]
@@ -48,7 +48,11 @@ public enum EditorPackagingCLI {
         this machine's architecture unless --arch, which macOS accepts either of) into one executable and writes a
         runnable app to <out> (default <project>/Build/<platform>-<arch>, plus -debug for --config debug). On a Mac,
         --platform windows cross-compiles an x86_64 .exe with its DLLs (run the engine's Scripts/windows-cross-setup.sh
-        once first; see its docs/WindowsCross.md). --docker builds a
+        once first; see its docs/WindowsCross.md). The engine is compiled once per engine version, Swift toolchain,
+        platform, architecture and configuration into a cache shared by every project (~/Library/Caches/Acro/engine on
+        macOS, $XDG_CACHE_HOME/acro/engine on Linux, %LOCALAPPDATA%\\Acro\\engine on Windows; ACRO_ENGINE_CACHE=<dir>
+        moves it, =off turns it off); later exports compile only the game. --no-engine-cache builds this export in the
+        project's own .build instead. --docker builds a
         Linux game in a Docker container (implies --platform linux; either --arch, from any machine). --platform web
         builds a static web folder (<out>/<name>/, default out <project>/Build/web) with the Swift SDK for WebAssembly
         (see docs/WebInternals.md); serve it with any web server and open it in a browser. --renderer picks the renderer the
@@ -131,6 +135,7 @@ public enum EditorPackagingCLI {
             var format: AndroidPackageFormat?
             var avd: String?, keystore: String?, keyAlias: String?, logSpec: String?
             var open: WebOpenTarget?, port: Int?, lan: Bool?
+            var engineCache = true
             func value(_ flag: String) throws -> String {
                 guard let next = rest.popFirst() else { throw CLIError("\(flag) needs a value") }
                 return next
@@ -163,6 +168,7 @@ public enum EditorPackagingCLI {
                 case "--include": include.append(try value(flag))
                 case "--out": out = try value(flag)
                 case "--uncompressed": uncompressed = true
+                case "--no-engine-cache": engineCache = false
                 case "--game": game = try value(flag)
                 case "--renderer": renderer = try parse(flag, WebRenderer.self)
                 case "--target": iosTarget = try parse(flag, IOSExportTarget.self)
@@ -269,6 +275,7 @@ public enum EditorPackagingCLI {
                 }
                 if let textures { options.cook.textures = textures }
                 options.useDocker = useDocker
+                if !engineCache { options.engineCache = false }
                 // build.web's are the defaults (GameExporter.options); the flags win.
                 if let renderer { options.webRenderer = renderer }
                 if platform == .web, let family { options.webTextureFamilies = [family] }

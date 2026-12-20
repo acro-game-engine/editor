@@ -49,6 +49,9 @@ public struct GameBuildResult: Codable, Equatable, Sendable {
     /// Web `run: true`: the served game's addresses, http://localhost:<port>/ first, then the
     /// local network's when it listens there.
     public var urls: [String]?
+    /// The shared engine build cache: "cached" (only the game was compiled), "building" (the engine's first build
+    /// for this platform), "updating" (the engine changed since it was cached), "off"; nil for Docker and cookOnly.
+    public var engineCache: String?
 }
 
 /// One architecture of a `game.buildServer` export.
@@ -180,13 +183,17 @@ public enum GameBuildCommand: EditorDeferredCommand {
         public var port: Int?
         /// Web `run`: also listen on the local network. Default: build.web.lan; `open: network` implies it.
         public var lan: Bool?
+        /// false: compile the engine for this export in the project's own `.build` instead of using the shared
+        /// engine build cache (the engine's EngineBuildCache.swift). Default true (`ACRO_ENGINE_CACHE=off` also turns it off).
+        public var engineCache: Bool?
 
         public init(scenes: [String]? = nil, output: String? = nil, platform: CookPlatform? = nil,
                     configuration: BuildConfiguration? = nil, architecture: BuildArchitecture? = nil, docker: Bool? = nil,
                     textureFamily: TextureFamily? = nil, textures: TextureCookMode? = nil, cookOnly: Bool? = nil,
                     renderer: WebRenderer? = nil, steam: Bool? = nil, iosTarget: IOSExportTarget? = nil, run: Bool? = nil,
                     simulator: String? = nil, device: String? = nil, sign: Bool? = nil, format: AndroidPackageFormat? = nil,
-                    avd: String? = nil, open: WebOpenTarget? = nil, port: Int? = nil, lan: Bool? = nil) {
+                    avd: String? = nil, open: WebOpenTarget? = nil, port: Int? = nil, lan: Bool? = nil, engineCache: Bool? = nil) {
+            self.engineCache = engineCache
             self.open = open
             self.port = port
             self.lan = lan
@@ -221,8 +228,10 @@ public enum GameBuildCommand: EditorDeferredCommand {
         and the page downloads the one the browser's GPU samples, unless `textureFamily` names one), builds the game module (a generated one that only plays the scenes when the project has no game code) and Engine in release and \
         links them into one executable, and lays out a runnable app (macOS: <output>/<Name>.app; Linux: <output>/<Name>/ \
         with run.sh; Web: <output>/<Name>/, a static folder with index.html, the .wasm and the pack, to host on any web \
-        server and play in a browser: WebGPU, or WebGL 2 where WebGPU is missing; `renderer` (auto, webgpu or webgl2) picks the one it starts with). Runs in the background (the first build compiles Engine in release, minutes; later ones seconds); \
-        progress and errors go to the console. Returns the output path, the pack's contents and sizes, and timings. \
+        server and play in a browser: WebGPU, or WebGL 2 where WebGPU is missing; `renderer` (auto, webgpu or webgl2) picks the one it starts with). Runs in the background (the engine is compiled once per engine version, toolchain, \
+        platform, architecture and configuration into a cache shared by every project, minutes; later exports of any project compile only the game, \
+        seconds; `engineCache: false` builds in the project's own .build instead); progress and errors go to the console, \
+        and the result's `engineCache` says which it was ("cached", "building", "updating" or "off"). Returns the output path, the pack's contents and sizes, and timings. \
         `platform`, `architecture` (x86_64 or arm64) and `configuration` (release or debug) pick what is built; \
         only this machine's platform can be built (macOS builds either architecture, other platforms only their own), \
         except with `docker: true`, which builds a Linux game in a container from any machine for either architecture \
@@ -294,7 +303,8 @@ public enum GamePlayInBrowserCommand: EditorDeferredCommand {
     public static let title = "Play in Browser"
     public static let doc = """
         Builds a debug Web export of the open project (as game.build with platform web, configuration debug and run: true; \
-        the first debug web build compiles the engine for WebAssembly, many minutes) and plays it: the editor serves the \
+        the first debug web build on this machine compiles the engine for WebAssembly, many minutes, into the engine build \
+        cache every project shares; later ones compile only the game) and plays it: the editor serves the \
         folder (http://localhost:8080, else the next free port) and opens it where Project.json's build.web.open says, or \
         `open`: browser (this computer's), android (the USB-connected `device`, through adb reverse; WebGPU works) or network \
         (listens on the local network and returns its addresses; those pages use WebGL 2). build.web's renderer, texture \
@@ -432,6 +442,7 @@ public final class EditorGameExport {
                 throw CommandError.failed("\(GameBuildCommand.title): an unsigned app can't run on a device (drop sign: false)")
             }
             options.useDocker = docker
+            if arguments.engineCache == false { options.engineCache = false }
             if platform == .web {
                 // build.web's are the defaults (GameExporter.options); these win.
                 if let renderer = arguments.renderer { options.webRenderer = renderer }
@@ -462,6 +473,7 @@ public final class EditorGameExport {
                                              executablePath: report.executablePath, buildSeconds: report.buildSeconds,
                                              totalSeconds: report.totalSeconds, summary: report.summary)
                 result.bundleIdentifier = report.bundleIdentifier
+                result.engineCache = report.engineCache
                 result.signing = report.signing
                 result.ipaPath = report.ipaPath
                 result.apkPath = report.apkPath
