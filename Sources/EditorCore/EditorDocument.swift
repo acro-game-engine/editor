@@ -46,6 +46,16 @@ public final class EditorDocument {
         finishReload()
     }
 
+    /// The play host's copy of the editor's scene (EditorPlayHostChild.swift): `data` is the
+    /// world as the editor saved it at Play (with its entity ids), `url` the file it belongs to.
+    package func loadForPlayHost(_ data: Data, url: URL?) throws {
+        clearWorld()
+        _ = try world.load(data)
+        self.url = url
+        region = nil
+        finishReload()
+    }
+
     /// Replaces the contents with the scene file at `url`. Throws, leaving the current
     /// document untouched, if the file can't be read or isn't a valid scene.
     public func open(_ url: URL) throws {

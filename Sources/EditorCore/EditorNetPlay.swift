@@ -432,7 +432,12 @@ extension EditorSession {
     func startNetPlay(clients: Int, conditions: LinkConditions, replication: EditorNetPlay.Replication, players: [Entity] = [],
                       avatars: Bool = false) -> EditorNetPlay {
         if netPlay != nil { endNetPlay(reason: nil) }
-        if !isPlaying { play() }
+        // The client worlds copy the server's, which must be here: network play is in process.
+        if isPlayingOutOfProcess {
+            log.info("Network play runs the game in the editor's process: restarting play")
+            stop()
+        }
+        if !isPlaying { play(inProcess: true) }
         let scene = playSnapshot ?? world.snapshot()
         let net = EditorNetPlay(session: self, scene: scene, clients: clients, conditions: conditions, replication: replication, players: players, avatars: avatars)
         netPlay = net

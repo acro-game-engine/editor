@@ -42,6 +42,13 @@ public struct EditorSettings: Codable, Equatable, Sendable {
     /// Look for a newer engine release once a day at startup (default on; only installs made from a
     /// release archive check by themselves, see docs/Updating.md). `update.check` works either way.
     public var checkForUpdates: Bool
+    /// Play mode runs the game in a separate process (default on), so a crash or hang in game
+    /// code ends play instead of the editor (EditorPlayHost.swift). Off: the game runs inside
+    /// the editor (as headless editors and playtests always do).
+    public var playInSeparateProcess: Bool
+    /// Seconds the game process may go without answering before the editor stops it as hung
+    /// (default 10).
+    public var playWatchdogSeconds: Double
 
     public static let defaultFieldOfView: Float = 180 / 3.4
     public static let snapTranslateRange: ClosedRange<Float> = 0.001...1000
@@ -49,10 +56,14 @@ public struct EditorSettings: Codable, Equatable, Sendable {
     public static let snapScaleRange: ClosedRange<Float> = 0.001...10
     public static let cameraFlySpeedRange: ClosedRange<Float> = 0.1...1000
     public static let cameraFieldOfViewRange: ClosedRange<Float> = 10...120
+    public static let playWatchdogRange: ClosedRange<Double> = 1...600
 
     public init(snapTranslate: Float = 0.5, snapRotateDegrees: Float = 15, snapScale: Float = 0.1, cameraFlySpeed: Float = 6,
                 cameraFieldOfView: Float = EditorSettings.defaultFieldOfView, codeEditor: CodeEditorChoice = .system,
-                codeEditorCommand: String? = nil, reloadGameOnSave: Bool = true, checkForUpdates: Bool = true) {
+                codeEditorCommand: String? = nil, reloadGameOnSave: Bool = true, checkForUpdates: Bool = true,
+                playInSeparateProcess: Bool = true, playWatchdogSeconds: Double = 10) {
+        self.playInSeparateProcess = playInSeparateProcess
+        self.playWatchdogSeconds = playWatchdogSeconds
         self.reloadGameOnSave = reloadGameOnSave
         self.checkForUpdates = checkForUpdates
         self.codeEditor = codeEditor
@@ -66,7 +77,7 @@ public struct EditorSettings: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case snapTranslate, snapRotateDegrees, snapScale, cameraFlySpeed, cameraFieldOfView, codeEditor, codeEditorCommand, reloadGameOnSave,
-             checkForUpdates
+             checkForUpdates, playInSeparateProcess, playWatchdogSeconds
     }
 
     public init(from decoder: any Decoder) throws {
@@ -84,6 +95,9 @@ public struct EditorSettings: Codable, Equatable, Sendable {
         codeEditorCommand = try c.decodeIfPresent(String.self, forKey: .codeEditorCommand)
         reloadGameOnSave = try c.decodeIfPresent(Bool.self, forKey: .reloadGameOnSave) ?? true
         checkForUpdates = try c.decodeIfPresent(Bool.self, forKey: .checkForUpdates) ?? true
+        playInSeparateProcess = try c.decodeIfPresent(Bool.self, forKey: .playInSeparateProcess) ?? true
+        let watchdog = try c.decodeIfPresent(Double.self, forKey: .playWatchdogSeconds) ?? d.playWatchdogSeconds
+        playWatchdogSeconds = watchdog.isFinite ? min(max(watchdog, Self.playWatchdogRange.lowerBound), Self.playWatchdogRange.upperBound) : d.playWatchdogSeconds
     }
 
     private static func clamp(_ value: Float?, _ range: ClosedRange<Float>, _ fallback: Float) -> Float {
@@ -251,12 +265,19 @@ public enum SettingsSetEditorCommand: EditorCommand {
         public var reloadGameOnSave: Bool?
         /// Check for a newer engine release once a day at startup (default true).
         public var checkForUpdates: Bool?
+        /// Run play mode's game in a separate process, so a crash in game code doesn't take the editor down (default true).
+        public var playInSeparateProcess: Bool?
+        /// Seconds the game process may stop answering before it is stopped as hung (1-600, default 10).
+        public var playWatchdogSeconds: Double?
         /// Go back to the defaults first (then apply the other fields).
         public var reset: Bool?
 
         public init(snapTranslate: Float? = nil, snapRotateDegrees: Float? = nil, snapScale: Float? = nil, cameraFlySpeed: Float? = nil,
                     cameraFieldOfView: Float? = nil, codeEditor: CodeEditorChoice? = nil, codeEditorCommand: String? = nil,
-                    reloadGameOnSave: Bool? = nil, checkForUpdates: Bool? = nil, reset: Bool? = nil) {
+                    reloadGameOnSave: Bool? = nil, checkForUpdates: Bool? = nil, playInSeparateProcess: Bool? = nil,
+                    playWatchdogSeconds: Double? = nil, reset: Bool? = nil) {
+            self.playInSeparateProcess = playInSeparateProcess
+            self.playWatchdogSeconds = playWatchdogSeconds
             self.reloadGameOnSave = reloadGameOnSave
             self.checkForUpdates = checkForUpdates
             self.codeEditor = codeEditor
@@ -278,7 +299,9 @@ public enum SettingsSetEditorCommand: EditorCommand {
         viewport camera (`cameraFlySpeed`, `cameraFieldOfView`) and the code editor file.openInCodeEditor uses \
         (`codeEditor`; `codeEditorCommand` for custom, which AI clients can't change), and whether saving the game's \
         Swift sources reloads the game code (`reloadGameOnSave`, default true), and whether the editor looks for a newer \
-        engine release once a day at startup (`checkForUpdates`, default true). Only the fields given change; `reset: true` goes back \
+        engine release once a day at startup (`checkForUpdates`, default true), and whether play mode runs the game in a \
+        separate process (`playInSeparateProcess`, default true: a crash in game code ends play, not the editor) and how \
+        long it may stop answering before it is stopped (`playWatchdogSeconds`, 1-600, default 10). Only the fields given change; `reset: true` goes back \
         to the defaults first. A value outside its range is refused. Returns all of them.
         """
     public static let isIdempotent = true
@@ -300,6 +323,13 @@ public enum SettingsSetEditorCommand: EditorCommand {
         if let choice = arguments.codeEditor { settings.codeEditor = choice }
         if let on = arguments.reloadGameOnSave { settings.reloadGameOnSave = on }
         if let on = arguments.checkForUpdates { settings.checkForUpdates = on }
+        if let on = arguments.playInSeparateProcess { settings.playInSeparateProcess = on }
+        if let seconds = arguments.playWatchdogSeconds {
+            guard seconds.isFinite, EditorSettings.playWatchdogRange.contains(seconds) else {
+                throw CommandError.failed("playWatchdogSeconds must be in 1...600 (got \(seconds))")
+            }
+            settings.playWatchdogSeconds = seconds
+        }
         if let command = arguments.codeEditorCommand {
             let trimmed = command.trimmingCharacters(in: .whitespaces)
             settings.codeEditorCommand = trimmed.isEmpty ? nil : trimmed

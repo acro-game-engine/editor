@@ -291,9 +291,29 @@ public final class EditorSession {
     public var timeScale: Double = 1 {
         didSet {
             timeScale = min(max(timeScale.isFinite ? timeScale : 1, 0), 100)
-            if timeScale != oldValue { changed() }
+            if timeScale != oldValue {
+                playHost?.setTimeScale(timeScale)
+                changed()
+            }
         }
     }
+    /// How Play starts the game in a child process (EditorPlayHost.swift): set by the editor app
+    /// to its own executable. Nil (tests, headless editors) plays in this process.
+    public var playHostLauncher: PlayHostLauncher?
+    /// The child process playing the game, while playing out of process.
+    public private(set) var playHost: EditorPlayHost?
+    /// Whether play mode runs the game in a child process (the world here mirrors it).
+    public var isPlayingOutOfProcess: Bool { playHost != nil }
+    /// The last time the game crashed (or hung) in out-of-process play, and how many times.
+    public private(set) var lastPlayCrash: PlayCrashReport?
+    public private(set) var playCrashCount = 0
+    /// Called when out-of-process play ended because the game crashed (play has stopped and the
+    /// scene is restored by then): the app shows the "Game crashed" dialog.
+    public var onPlayCrash: ((PlayCrashReport) -> Void)?
+    /// Called after every game frame of in-process play (the play host's heartbeat).
+    var afterGameFrame: (() -> Void)?
+    /// The layouts the game showed (out-of-process play), as shown on this side's layer.
+    fileprivate var mirroredLayouts: [(layout: PlayHostShownLayout, view: UIBuildView)] = []
     /// Game frames and seconds of game time run in this play session.
     public private(set) var playFrame = 0
     public private(set) var playTime: Double = 0
@@ -363,7 +383,9 @@ public final class EditorSession {
         gameModule.poll()
         gameExport.poll()
         updater.poll()
-        if isPlaying && !isPaused {
+        if let host = playHost {
+            tickOutOfProcess(host, dt: dt)
+        } else if isPlaying && !isPaused {
             advanceGame(dt: dt * timeScale)
         } else {
             world.propagateTransforms()
@@ -585,6 +607,20 @@ public final class EditorSession {
         }
     }
 
+    /// The play host's view of the project the editor has open (EditorPlayHostChild.swift): its
+    /// assets load from what the editor imported into `Library/`, which this process never writes
+    /// (`AssetDatabase.readOnlyLibrary`); its game isn't built or loaded (the host loads the
+    /// editor's module itself), and nothing is recorded in Project.json or the recent projects.
+    package func openProjectForPlayHost(path: String) throws {
+        let project = try Project.open(at: URL(fileURLWithPath: path, isDirectory: true))
+        let database = AssetDatabase(project: project)
+        database.readOnlyLibrary = true
+        database.logsHotReloads = false
+        let report = database.refreshAsync()
+        logReport(report, prefix: nil)
+        assets = database
+    }
+
     /// Creates a project at `path` (a new or existing folder without a project) and opens it.
     /// With a `template` it is filled from it and its scene opened (an empty one for `.empty`),
     /// replacing the open scene; without, the scene stays. `name` defaults to the folder's.
@@ -736,8 +772,15 @@ public final class EditorSession {
     // MARK: Play mode
 
     /// Enters play mode (`paused`: paused before the first frame, for stepping from the start).
-    public func play(paused: Bool = false) {
+    /// The game runs in a child process when `playHostLauncher` is set and the editor setting
+    /// `playInSeparateProcess` is on, unless `inProcess` (playtests and network play, which need
+    /// the game's world here).
+    public func play(paused: Bool = false, inProcess: Bool = false) {
         guard !isPlaying else { return }
+        if !inProcess, editorSettings.playInSeparateProcess, let launcher = playHostLauncher {
+            if playOutOfProcess(launcher, paused: paused) { return }
+            log.warning("Playing in the editor's process instead")
+        }
         onWillReplaceWorld?()
         playSnapshot = world.snapshot()
         undo.isRecording = false
@@ -762,7 +805,13 @@ public final class EditorSession {
         playtest?.stopRecording()
         playtest?.discardScheduledInput()
         endNetPlay(reason: nil)
-        removePlaySystems()
+        if let host = playHost {
+            host.stop()
+            playHost = nil
+            world.removeGameUI()
+        } else {
+            removePlaySystems()
+        }
         world.restore(snapshot)
         world.propagateTransforms()
         playSnapshot = nil
@@ -787,6 +836,7 @@ public final class EditorSession {
     public func setPaused(_ paused: Bool) {
         guard isPlaying, paused != isPaused else { return }
         isPaused = paused
+        playHost?.setPaused(paused)
         log.info(paused ? "Paused at frame \(playFrame)" : "Resumed")
         changed()
     }
@@ -797,6 +847,9 @@ public final class EditorSession {
     @discardableResult
     public func step(frames: Int = 1, dt: Double? = nil) -> Bool {
         guard isPlaying else { return false }
+        if playHost != nil {
+            return (try? commands.run(PlayStepCommand.self, .init(frames: frames, dt: dt))) != nil
+        }
         isPaused = true
         let dt = dt ?? world.fixedTimestep
         for _ in 0..<max(frames, 0) { advanceGame(dt: dt) }
@@ -808,6 +861,16 @@ public final class EditorSession {
     /// run (nil when not playing).
     public func step(maxFrames: Int, dt: Double? = nil, stopAfterFrame stop: () -> Bool) -> Int? {
         guard isPlaying else { return nil }
+        if playHost != nil {
+            // Frame by frame in the child, checking the mirror after each.
+            var run = 0
+            while run < max(maxFrames, 0), playHost != nil {
+                guard (try? commands.run(PlayStepCommand.self, .init(frames: 1, dt: dt))) != nil else { break }
+                run += 1
+                if stop() { break }
+            }
+            return run
+        }
         isPaused = true
         let dt = dt ?? world.fixedTimestep
         var run = 0
@@ -824,6 +887,10 @@ public final class EditorSession {
     /// mouse over the game view).
     public func forwardToGame(_ events: [InputEvent]) {
         guard isPlaying else { return }
+        if let playHost {
+            playHost.forward(events)
+            return
+        }
         forwardedInput += events
     }
 
@@ -865,6 +932,7 @@ public final class EditorSession {
         inputPlayer.advance(by: dt)
         playFrame += 1
         playTime += dt
+        afterGameFrame?()
     }
 
     /// Switches the play session to another scene (game code's `context.loadScene`): the
@@ -1265,5 +1333,142 @@ public final class InspectorEditRecorder {
         openGesture = nil
         session.undo.endGroup()
         session.changed()
+    }
+}
+
+// MARK: Out-of-process play (EditorPlayHost.swift)
+
+extension EditorSession {
+    /// Play with the game in a child process; false (logged) when it couldn't start, so the
+    /// caller plays in process instead.
+    fileprivate func playOutOfProcess(_ launcher: PlayHostLauncher, paused: Bool) -> Bool {
+        onWillReplaceWorld?()
+        // Captured before saving: it gives every entity an id, which the saved scene then carries.
+        let baseline = WorldMirrorTarget.capture(of: world)
+        let scene: Data
+        do {
+            scene = try world.save()
+        } catch {
+            log.error("Play: the scene couldn't be saved for the game process: \(error)")
+            return false
+        }
+        let start = PlayHostStart(project: project?.root.path, module: gameModule.loaded?.loadedURL.path, sceneURL: document.url?.path,
+                                  paused: paused, timeScale: timeScale, screenSize: gameInput.screenSize, audio: audioProvider?() != nil)
+        let snapshot = world.snapshot()
+        let host: EditorPlayHost
+        do {
+            host = try EditorPlayHost.launch(launcher, start: start, scene: scene, baseline: baseline, session: self,
+                                             watchdog: editorSettings.playWatchdogSeconds)
+        } catch {
+            log.error("Play: couldn't start the game process (\(launcher.executable.path)): \(error)")
+            return false
+        }
+        playSnapshot = snapshot
+        playHost = host
+        undo.isRecording = false
+        playState = .playing
+        isPaused = paused
+        playFrame = 0
+        playTime = 0
+        gameInput.reset()
+        inputPlayer = InputPlayer()
+        forwardedInput.removeAll()
+        playtest = nil
+        mirroredLayouts = []
+        // The game UI layer shows here, over the Game view: the mirrored UILayoutPlayers and the
+        // layouts game code shows (their values and list come with the frames).
+        let gameUI = world.addGameUI(assets: { [weak self] in self?.assets }, in: gameUIRoot)
+        gameUI.images = gameUIImages
+        gameUI.style = (project?.settings.runtime ?? ProjectRuntimeSettings()).ui
+        log.info(paused ? "Play (paused; the game runs in its own process)" : "Play (the game runs in its own process)")
+        // Play has started once the child sent its first frame (module, assets and scene loaded).
+        do {
+            try host.waitUntilReady()
+            syncFromPlayHost(host)
+        } catch let crash as PlayCrashReport {
+            handlePlayCrash(crash)
+            return true
+        } catch {
+            log.error("Play: \(error)")
+        }
+        changed()
+        return true
+    }
+
+    /// One editor frame of out-of-process play: the child's frames are applied to the world.
+    fileprivate func tickOutOfProcess(_ host: EditorPlayHost, dt: Double) {
+        if let crash = host.update(dt: isPaused ? nil : dt, screenSize: gameInput.screenSize) {
+            handlePlayCrash(crash)
+            return
+        }
+        syncFromPlayHost(host)
+    }
+
+    /// The play state, the mouse capture and the game UI from the child's last frame.
+    fileprivate func syncFromPlayHost(_ host: EditorPlayHost) {
+        if let state = host.state {
+            playFrame = state.frame
+            playTime = state.time
+        }
+        gameInput.isMouseCaptured = host.mouseCaptured
+        world.propagateTransforms()
+        if let layer = world.gameUI {
+            if let ui = host.takeUIChange() {
+                layer.set(ui.values)
+                let wanted = ui.layouts
+                var kept: [(layout: PlayHostShownLayout, view: UIBuildView)] = []
+                var remaining = wanted
+                for entry in mirroredLayouts {
+                    if let i = remaining.firstIndex(of: entry.layout) {
+                        remaining.remove(at: i)
+                        kept.append(entry)
+                    } else {
+                        layer.hide(entry.view)
+                    }
+                }
+                for layout in remaining {
+                    if let view = layer.show(layout.layout, order: layout.order) { kept.append((layout, view)) }
+                }
+                mirroredLayouts = kept
+            }
+            layer.update()
+        }
+    }
+
+    /// Runs a play command (`EditorPlayHost.forwardedCommands`) in the child; a crash while
+    /// waiting ends play and fails the command with the report.
+    func runInPlayHost<C: EditorCommand>(_ host: EditorPlayHost, _ command: C.Type, _ arguments: C.Arguments) throws -> C.Result {
+        let json = try JSONEncoder().encode(arguments)
+        do {
+            let result = try host.call(C.id, json: json)
+            syncFromPlayHost(host)
+            // A step pauses there as here.
+            if let paused = host.state?.paused, paused != isPaused { isPaused = paused }
+            changed()
+            // The state as this side reports it (with the child's frame and input), and what the step said.
+            if C.Result.self == PlayStateResult.self, let stepped = try? JSONDecoder().decode(PlayStateResult.self, from: result) {
+                var state = playStateResult
+                state.stepped = stepped.stepped
+                state.reason = stepped.reason
+                if let merged = state as? C.Result { return merged }
+            }
+            return try JSONDecoder().decode(C.Result.self, from: result)
+        } catch let crash as PlayCrashReport {
+            handlePlayCrash(crash)
+            throw CommandError.failed(crash.description)
+        }
+    }
+
+    /// The game crashed or hung: play ends (the scene comes back) and the app is told.
+    func handlePlayCrash(_ crash: PlayCrashReport) {
+        guard playHost != nil else { return }
+        log.error(crash.description)
+        for frame in crash.gameFrames.prefix(8) { log.error("  at \(frame)") }
+        if crash.gameFrames.isEmpty, let file = crash.reportFile { log.error("  crash report: \(file)") }
+        stop()
+        lastPlayCrash = crash
+        playCrashCount += 1
+        onPlayCrash?(crash)
+        changed()
     }
 }

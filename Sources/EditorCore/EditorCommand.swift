@@ -436,6 +436,15 @@ public final class CommandRegistry {
         }
         logMarks.append(mark)
         defer { logMarks.removeLast() }
+        // Out-of-process play: the play commands run in the game's process.
+        if let host = session.playHost, EditorPlayHost.forwardedCommands.contains(C.id) {
+            do {
+                return try session.runInPlayHost(host, C.self, arguments)
+            } catch {
+                if session.log.problem(since: mark) == nil { session.log.error("\(C.title) failed: \(Self.describe(error))") }
+                throw error
+            }
+        }
         do {
             // Mesh builds' `include` parts read the project's files in every command (characters,
             // appearances and previews expand builds too; EditorSession+MeshBuildIncludes.swift).

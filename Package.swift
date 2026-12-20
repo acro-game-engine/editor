@@ -101,6 +101,8 @@ let package = Package(
         // A game made of two targets for GameModuleReloadTests: the game target and a library target it uses.
         .target(name: "GameModuleTestLibrary", dependencies: [engine], path: "Tests/GameModuleTestLibrary"),
         .target(name: "GameModuleTestMultiTarget", dependencies: [engine, "GameModuleTestLibrary"], path: "Tests/GameModuleTestMultiTarget"),
+        // A game that crashes on purpose (fatalError, a bad pointer, an endless loop) for PlayHostTests.
+        .target(name: "GameModuleTestCrash", dependencies: [engine], path: "Tests/GameModuleTestCrash"),
         // A game of only scripts, no entry point of its own, for ScriptRegistryTests.
         .target(name: "GameModuleTestScriptsOnly", dependencies: [engine], path: "Tests/GameModuleTestScriptsOnly"),
         .testTarget(name: "EditorTests", dependencies: ["EditorCore", "EditorBuilders", engine, engineMCP] + editorBuilderModules.map { .target(name: $0) },

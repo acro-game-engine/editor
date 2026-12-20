@@ -166,7 +166,8 @@ public enum PlaytestStartCommand: EditorCommand {
     public static func unavailableReason(in session: EditorSession) -> String? { nil }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> Result {
         if session.isPlaying { session.stop() }
-        session.play(paused: true)
+        // In process: the playtest driver feeds the game's input frame by frame.
+        session.play(paused: true, inProcess: true)
         guard session.isPlaying else { throw CommandError.failed("Start Playtest: play mode didn't start") }
         session.playtest = session.makePlaytestDriver(name: arguments.name, record: arguments.record ?? true,
                                                       actions: arguments.actions ?? [:])
@@ -312,7 +313,7 @@ public enum PlaytestRunCommand: EditorCommand {
         }
         if let scene = playtest.scene { try openScene(scene, near: file, in: session) }
         if session.isPlaying { session.stop() }
-        session.play(paused: true)
+        session.play(paused: true, inProcess: true)
         guard session.isPlaying else { throw CommandError.failed("Run Playtest: play mode didn't start") }
         let driver = session.makePlaytestDriver(name: playtest.name, record: false)
         session.playtest = driver

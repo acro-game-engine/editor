@@ -63,6 +63,11 @@ if (ProcessInfo.processInfo.environment["ACRO_HOST_IMPORT_LIBRARY"] ?? "").isEmp
 // The builder tabs (Mesh Builder, Terrain Builder…) live in modules of their own; hand them to EditorCore.
 MainActor.assumeIsolated { EditorBuilders.registerAll() }
 
+// Out-of-process play mode's game process (EditorPlayHost.swift), started by the editor itself.
+if CommandLine.arguments.dropFirst().first == "--play-host" {
+    MainActor.assumeIsolated { PlayHostChild.run() }
+}
+
 var config = EngineConfig(title: "Editor", width: 1440, height: 900, showDebugOverlay: false)
 config.icon = EditorAppIcon.image()
 // Below this the panels' minimum sizes no longer fit (docs/EditorUIReview.md #23).

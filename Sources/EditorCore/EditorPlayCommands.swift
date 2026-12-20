@@ -39,11 +39,29 @@ public struct PlayStateResult: Codable, Equatable, Sendable {
     /// Set by play.step: the frames it ran, and why it stopped ("frames", "stopped", "maxFrames" or "entity removed").
     public var stepped: Int?
     public var reason: String?
+    /// Whether the game runs in its own process (the editor setting "Run play mode in a separate
+    /// process"); nil for in-process play.
+    public var separateProcess: Bool?
+    /// Out-of-process play: the child's process id and the session's IPC numbers (frames, bytes,
+    /// round trips), nil otherwise.
+    public var hostPID: Int32?
+    public var host: PlayHostStats?
 }
 
 extension EditorSession {
     public var playStateResult: PlayStateResult {
-        PlayStateResult(playing: isPlaying, paused: isPaused, timeScale: timeScale, frame: playFrame, time: playTime,
+        if let playHost, var state = playHost.state {
+            // The child's frame, time, input and physics; this side's pause, scale and view.
+            state.playing = true
+            state.paused = isPaused
+            state.timeScale = timeScale
+            state.gameCamera = showsGameCamera
+            state.separateProcess = true
+            state.hostPID = playHost.process.processIdentifier
+            state.host = playHost.stats
+            return state
+        }
+        return PlayStateResult(playing: isPlaying, paused: isPaused, timeScale: timeScale, frame: playFrame, time: playTime,
                         inputPending: inputPlayer.pendingCount, inputSeconds: inputPlayer.remaining,
                         keys: Key.allCases.filter { gameInput.isDown($0) }, buttons: MouseButton.allCases.filter { gameInput.isDown($0) },
                         gameCamera: showsGameCamera, physics: physics != nil)

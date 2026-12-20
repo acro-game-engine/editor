@@ -181,6 +181,8 @@ public final class EditorApp: Game, EditorHost {
     public private(set) var isLauncherShown = false
     /// Close Project from the UI: the project's thumbnail renders this frame, the project closes next frame.
     private var launcherPending = false
+    /// A game crash in out-of-process play, waiting for the dialog (shown when no overlay is up).
+    var pendingPlayCrash: PlayCrashReport?
     /// `session.failedSceneOpenCount` when the last "Couldn't open" dialog was shown.
     private var shownSceneOpenFailures = 0
     /// The launcher page to show once a pending launcher appears (`requestCloseProject(then:)`).
@@ -275,6 +277,10 @@ public final class EditorApp: Game, EditorHost {
         // Linux: the app launcher's entry (with New Window when right-clicked).
         EditorDesktopEntry.installIfNeeded(log: session.log)
         session.audioProvider = { [unowned engine] in engine.audio }
+        // Play runs the game in a child process (this executable, `--play-host`) when the editor
+        // setting says so; a crash there shows a report instead of closing the editor.
+        session.playHostLauncher = PlayHostLauncher.currentExecutable
+        session.onPlayCrash = { [weak self] report in self?.pendingPlayCrash = report }
         sceneRenderer = try SceneRenderer(device: engine.device, quality: engine.quality)
         // Probes bake on request (lighting.bake); cached bakes load from the project's Library.
         sceneRenderer.bakesProbesAutomatically = false
@@ -1192,6 +1198,10 @@ public final class EditorApp: Game, EditorHost {
             shownSceneOpenFailures = session.failedSceneOpenCount
             showFailedSceneOpen()
         }
+        if let crash = pendingPlayCrash, ui.overlays.isEmpty, !isLauncherShown {
+            pendingPlayCrash = nil
+            showPlayCrash(crash)
+        }
         // Requests from MCP clients run here, between frames, before the UI reads the session.
         if let mcp {
             mcp.pump()
@@ -1304,6 +1314,25 @@ public final class EditorApp: Game, EditorHost {
     /// A scene didn't open: the scene shown is the one from before (often the untitled starter
     /// scene, which looks like a project's own), so say so in a dialog, not only in the Console.
     /// Retry reloads the game code (its components may not match the file yet) and opens it again.
+    /// Out-of-process play ended because the game crashed or hung (EditorPlayHost.swift): the
+    /// scene is back; says why, where in the game code, and offers the whole report.
+    func showPlayCrash(_ crash: PlayCrashReport) {
+        var message = crash.reason.prefix(1).uppercased() + crash.reason.dropFirst() + "."
+        if let text = crash.message { message += "\n\n\(text)" }
+        if !crash.gameFrames.isEmpty {
+            message += "\n\nIn the game code:\n" + crash.gameFrames.prefix(4).map { "  \($0)" }.joined(separator: "\n")
+        }
+        message += "\n\nThe editor is fine: play stopped at frame \(crash.frame) and the scene is as it was at Play. The report is also in the Console."
+        let dialog = ConfirmDialog(title: "Game crashed", message: message, confirmTitle: "OK", name: "playCrashDialog")
+        dialog.cancelButton.isHidden = true
+        let text = crash.text
+        dialog.addAlternative("Copy Report", name: "copyCrashReport") { [unowned self] in
+            ui.clipboard.string = text
+            session.log.info("Crash report copied")
+        }
+        dialog.present(in: ui)
+    }
+
     func showFailedSceneOpen() {
         guard let failed = session.failedSceneOpen else { return }
         let name = (failed.path as NSString).lastPathComponent
