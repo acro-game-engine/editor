@@ -4,6 +4,7 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- **Export Windows games from a Mac**: the Export dialog's **Windows (cross-compiled: .exe and DLLs)** builds an x86_64 `.exe` with the engine and runtime DLLs beside it, and so does `--build-game --platform windows` (x86_64 by default on a Mac). Run the engine's `Scripts/windows-cross-setup.sh` once first (engine docs/WindowsCross.md; engine 1.29.0).
 - **Start a new window from the app icon**:
   - **macOS:** right-click or hold Acro's Dock icon ▸ New Window; it's also in the Acro menu, with ⇧⌘N.
   - **Linux:** the editor adds itself to the desktop's app launcher (`~/.local/share/applications/acro-editor.desktop`, with its icon) on a windowed start, and keeps it pointing at the editor that last started. Right-click its icon ▸ New Window. `ACRO_NO_DESKTOP_ENTRY=1` turns this off.
