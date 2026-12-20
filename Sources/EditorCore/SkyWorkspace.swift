@@ -13,7 +13,13 @@ import Foundation
 struct SkyFormComponent: Component {
     static var componentName: String { "Sky" }
     static var fieldHints: [String: FieldHints] {
-        ["nightExposure": FieldHints(range: -10...10, step: 0.1, tooltip: "EV added at full night")]
+        ["nightExposure": FieldHints(range: -10...10, step: 0.1, tooltip: "EV added at full night"),
+         "atmosphere.mieColor": FieldHints(color: true, tooltip: "Tints the haze (white: white haze; reddish: dust)"),
+         "atmosphere.groundAlbedo": FieldHints(color: true, tooltip: "Ground reflectance seen from above (light bounced into the sky)"),
+         "atmosphere.sunColor": FieldHints(color: true, tooltip: "The sun's color outside the atmosphere"),
+         "atmosphere.moonColor": FieldHints(color: true, tooltip: "The moonlight's color"),
+         "atmosphere.nightSkyColor": FieldHints(color: true, tooltip: "Light of the night sky itself (airglow and starlight)"),
+         "clouds.color": FieldHints(color: true, tooltip: "Albedo tint of the clouds")]
     }
 
     var profile: SkyProfile
@@ -68,19 +74,26 @@ public final class SkyWorkspace {
     /// (also `sky.preview`'s world).
     public static func sampleWorld(profile: String, hour: Float) -> World {
         let world = World()
-        world.spawn(Transform(position: .zero, scale: Vec3(60000, 1, 60000)), Name("Ground"), MeshRenderer(mesh: .plane, castsShadows: false))
+        // Dark albedos (the preview has no exposure), so a daylight sun lights them to readable
+        // greys rather than white.
+        func grey(_ mesh: MeshHandle, _ albedo: Float, shadows: Bool = true) -> MeshRenderer {
+            var renderer = MeshRenderer(mesh: mesh, castsShadows: shadows)
+            renderer.tint = Vec3(repeating: albedo)
+            return renderer
+        }
+        world.spawn(Transform(position: .zero, scale: Vec3(60000, 1, 60000)), Name("Ground"), grey(.plane, 0.1, shadows: false))
         for (i, x) in [Float(-2.4), 0, 2.4].enumerated() {
-            world.spawn(Transform(position: Vec3(x, 1, 8), scale: Vec3(repeating: 2)), Name("Sphere \(i)"), MeshRenderer(mesh: .sphere))
+            world.spawn(Transform(position: Vec3(x, 1, 8), scale: Vec3(repeating: 2)), Name("Sphere \(i)"), grey(.sphere, 0.3))
         }
         for (i, distance) in [40, 150, 400, 900, 2000].enumerated() {
             let height = 6 + Float(distance) * 0.03
             world.spawn(Transform(position: Vec3(Float(i % 2 == 0 ? -1 : 1) * (8 + Float(distance) * 0.12), height / 2, -Float(distance)),
                                   scale: Vec3(3 + Float(distance) * 0.01, height, 3 + Float(distance) * 0.01)),
-                        Name("Pillar \(distance) m"), MeshRenderer(mesh: .cube))
+                        Name("Pillar \(distance) m"), grey(.cube, 0.3))
         }
         for (i, m) in [(-2600, 3500, 1300), (900, 5200, 1700), (4200, 7400, 2200), (-6000, 8800, 2000), (6500, 4200, 900)].enumerated() {
             world.spawn(Transform(position: Vec3(Float(m.0), 0, -Float(m.1)), scale: Vec3(Float(m.2) * 2.4, Float(m.2), Float(m.2) * 2.2)),
-                        Name("Mountain \(i)"), MeshRenderer(mesh: .cone, castsShadows: false))
+                        Name("Mountain \(i)"), grey(.cone, 0.15, shadows: false))
         }
         world.spawn(Name("Environment"), SceneEnvironment(sky: .atmosphere, skyProfile: profile),
                     TimeOfDay(time: min(max(hour, 0), 23.999), speed: 0, latitude: 40, dayOfYear: 172))
@@ -177,7 +190,7 @@ public final class SkyWorkspace {
             button.tooltip = preset.summary
             presets.addChild(button)
         }
-        let assign = Button("Use in Scene", name: "skyAssign") { [unowned self] in
+        let assign = BuilderSceneAction.useInScene.button(name: "skyAssign") { [unowned self] in
             if let asset { session.run(SkyAssignCommand.self, .init(asset: AssetReference(asset))) }
         }
         assign.command = SkyAssignCommand.id.rawValue

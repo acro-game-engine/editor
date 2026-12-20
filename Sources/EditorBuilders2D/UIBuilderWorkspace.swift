@@ -121,6 +121,14 @@ public final class UIBuilderWorkspace {
     }
 
     private var customSize: Vec2?
+    private let zoomLabel = Label("100%", role: .secondary, name: "uiBuilderZoom")
+
+    /// Zooms the preview by `factor` (0: fit the panel) and shows the new zoom.
+    func zoomPreview(by factor: Float) {
+        if factor == 0 { canvas.zoom(by: 1 / canvas.zoom) } else { canvas.zoom(by: factor) }
+        canvas.setNeedsDisplay()
+        zoomLabel.text = "\(canvas.zoomPercent)%"
+    }
 
     // MARK: Chrome
 
@@ -139,8 +147,16 @@ public final class UIBuilderWorkspace {
         let closeButton = Button("Close", name: "uiBuilderClose") { [unowned self] in self.close() }
         let playButton = Button("Play", name: "uiBuilderPlayTransitions") { [unowned self] in playTransitions() }
         playButton.tooltip = "Play the layout's hide transition, then its show transition, in the preview"
+        let zoomOut = Button("−", name: "uiBuilderZoomOut") { [unowned self] in zoomPreview(by: 1 / 1.25) }
+        zoomOut.tooltip = "Zoom the preview out (down to fitting the panel)"
+        let zoomIn = Button("+", name: "uiBuilderZoomIn") { [unowned self] in zoomPreview(by: 1.25) }
+        zoomIn.tooltip = "Zoom the preview in (the wheel scrolls it)"
+        let fit = Button("Fit", name: "uiBuilderZoomFit") { [unowned self] in zoomPreview(by: 0) }
+        fit.tooltip = "Fit the whole screen in the panel"
+        zoomLabel.tooltip = "The preview's size relative to the screen's"
         let bar = BuilderToolbar(panelID: EditorLayout.uiBuilder, title: title, spacing: 8, name: "uiBuilderToolbar")
-        bar.controls.addChildren([status, playButton, interact, highContrast, sizePicker])
+        bar.controls.addChildren([status, playButton, interact, highContrast, sizePicker,
+                                  HStack(spacing: 4, [zoomOut, zoomLabel, zoomIn, fit])])
         bar.closeButton = closeButton
 
         tree.allowsDragAndDrop = true
@@ -188,6 +204,8 @@ public final class UIBuilderWorkspace {
     /// Call every frame: applies the pending edit, follows the file (undo, MCP, other panels) and rebuilds what changed.
     public func update() {
         guard let asset, let assets = session.assets else { return }
+        let percent = "\(canvas.zoomPercent)%"
+        if zoomLabel.text != percent { zoomLabel.text = percent }
         if session.uiPreviewRequest != nil, session.openUIBuild == asset {
             takePreviewRequest()
             dirty = true
@@ -575,8 +593,8 @@ public final class UIBuilderWorkspace {
     }
 
     private func row(_ caption: String, _ editor: Widget) {
-        let label = Label(caption, role: .caption)
-        label.style.width = 86
+        let label = Label(caption, role: .secondary)
+        label.style.width = 96
         editor.style.grow = 1
         sidebar.addChild(HStack(spacing: 6, [label, editor]))
     }
@@ -1187,6 +1205,16 @@ public final class UIBuildPreviewCanvas: Widget {
     /// Where the screen is drawn in the panel, and its scale.
     public private(set) var screenRect = UIRect.zero
     public private(set) var previewScale: Float = 1
+    /// Magnification over the fitted size (1: the whole screen fits the panel); the toolbar's
+    /// zoom buttons change it, and the wheel scrolls a zoomed screen.
+    public var zoom: Float = 1 {
+        didSet {
+            zoom = min(max(zoom, 1), 8)
+            setNeedsDisplay()
+        }
+    }
+    /// How far a zoomed screen is scrolled from centered (panel points).
+    public private(set) var pan = Vec2.zero
     private var drag: (id: String, start: Vec2, offset: Vec2, anchor: UIBuildAnchor)?
     private var forwarding = false
     /// The editor's time at the last draw: the preview's context has no clock, so transitions and tweens step from it.
@@ -1204,13 +1232,28 @@ public final class UIBuildPreviewCanvas: Widget {
     func placeScreen() {
         let size = workspace?.effectivePreviewSize ?? preview.build.size
         let room = frame.inset(by: 16)
-        let s = max(min(room.width / max(size.x, 1), room.height / max(size.y, 1), 2), 0.05)
+        let s = max(min(room.width / max(size.x, 1), room.height / max(size.y, 1), 2), 0.05) * zoom
         previewScale = s
-        screenRect = UIRect(x: (frame.x + (frame.width - size.x * s) / 2).rounded(), y: (frame.y + (frame.height - size.y * s) / 2).rounded(),
-                            width: size.x * s, height: size.y * s)
+        // A zoomed screen scrolls no further than its edges.
+        let slack = Vec2(max(0, (size.x * s - room.width) / 2), max(0, (size.y * s - room.height) / 2))
+        pan = Vec2(min(max(pan.x, -slack.x), slack.x), min(max(pan.y, -slack.y), slack.y))
+        screenRect = UIRect(x: (frame.x + (frame.width - size.x * s) / 2 + pan.x).rounded(),
+                            y: (frame.y + (frame.height - size.y * s) / 2 + pan.y).rounded(), width: size.x * s, height: size.y * s)
         previewContext.setViewport(size: size, scale: scale * s)
         previewContext.layoutIfNeeded()
     }
+
+    /// Zooms by `factor` about the panel's center (1 fits the screen again).
+    public func zoom(by factor: Float) {
+        let before = zoom
+        zoom *= factor
+        pan = pan * (zoom / before)
+        if zoom == 1 { pan = .zero }
+        placeScreen()
+    }
+
+    /// The zoom as a percentage of the screen's real size, for the toolbar.
+    public var zoomPercent: Int { Int((previewScale * 100).rounded()) }
 
     /// A point in the panel → the preview screen's points.
     public func screenPoint(_ point: Vec2) -> Vec2 {
@@ -1311,6 +1354,11 @@ public final class UIBuildPreviewCanvas: Widget {
                 setNeedsDisplay()
             }
             return false
+        case .scroll(let delta, _) where zoom > 1 && !workspace.isInteractive:
+            pan += delta
+            placeScreen()
+            setNeedsDisplay()
+            return true
         default:
             return false
         }

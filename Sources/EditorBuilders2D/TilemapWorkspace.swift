@@ -75,9 +75,11 @@ public enum TilemapTool: String, CaseIterable, Sendable {
 public final class TilemapCanvas: Widget {
     weak var workspace: TilemapWorkspace?
     /// Screen points per tile set pixel.
-    public var zoom: Float = 2
+    public var zoom: Float = 2 { didSet { framing.viewChanged() } }
     /// Offset of the map's top-left corner from the canvas's top-left, in points.
-    public var pan = Vec2(16, 16)
+    public var pan = Vec2(16, 16) { didSet { framing.viewChanged() } }
+    /// Fits the map as the canvas settles after a file opens (`requestFraming`).
+    private let framing = CanvasFraming()
     public var showsGrid = true
     public private(set) var hoverCell: (x: Int, y: Int)?
     private var panning: Vec2?
@@ -109,7 +111,19 @@ public final class TilemapCanvas: Widget {
         return (min(max(x, 0), map.cols - 1), min(max(y, 0), map.rowCount - 1))
     }
 
-    /// Zooms and pans so the whole map fits.
+    /// Fits the map (`fit`) now if the canvas has a size, and again as it settles (a tab opening
+    /// lays it out at a provisional size first) until the user pans, zooms or paints.
+    public func requestFraming() {
+        framing.request()
+        framing.layout(size: Vec2(contentRect.width, contentRect.height)) { fit() }
+    }
+
+    public override func layoutChildren() {
+        super.layoutChildren()
+        framing.layout(size: Vec2(contentRect.width, contentRect.height)) { fit() }
+    }
+
+    /// Zooms and pans so the whole map fits, centered.
     public func fit() {
         guard let map = workspace?.map, contentRect.width > 8, contentRect.height > 8 else { return }
         let w = Float(map.cols * map.tileW), h = Float(map.rowCount * map.tileH)
@@ -122,6 +136,7 @@ public final class TilemapCanvas: Widget {
         guard let workspace else { return false }
         switch event {
         case .pointerDown(let e):
+            framing.stop()
             context?.focus(self)
             if e.button == .middle || (e.button == .left && e.modifiers.contains(.alt)) {
                 panning = e.position
@@ -367,7 +382,6 @@ public final class TilemapWorkspace {
     private var shownRevision = -1
     private var pending: (map: Tilemap, label: String)?
     private var needsSidebar = false
-    private var needsFit = false
     private var stroke: (start: (x: Int, y: Int), last: (x: Int, y: Int), erasing: Bool, moved: Bool, objectStart: Vec2?)?
     private var textureRevision = -1
 
@@ -387,17 +401,18 @@ public final class TilemapWorkspace {
     public func open(_ id: AssetID) -> Bool {
         guard session.isTilemapFile(id), var contents = session.assets?.tilemapContents(of: id) else { return false }
         contents.normalize()
-        if asset != id {
+        let switched = asset != id
+        if switched {
             asset = id
             selectedLayer = contents.layers.firstIndex { $0.collision } ?? 0
             selectedObject = nil
             selectedTerrain = 0
             hiddenLayers = []
-            needsFit = true
             textureRevision = -1
         }
         file = contents
         map = contents
+        if switched { canvas.requestFraming() }
         shownRevision = session.assets?.revision(of: id) ?? 0
         title.text = session.assets?.record(id)?.fileName ?? "Tilemap Builder"
         // The toolbar can squeeze the name to a few letters; the tooltip keeps it readable.
@@ -514,10 +529,6 @@ public final class TilemapWorkspace {
         }
         clampSelection()
         rebuildSidebar()
-        if needsFit, canvas.contentRect.width > 8 {
-            needsFit = false
-            canvas.fit()
-        }
     }
 
     /// Whether an edit is waiting for `update`.

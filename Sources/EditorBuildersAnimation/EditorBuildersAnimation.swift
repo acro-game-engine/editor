@@ -21,7 +21,7 @@ package enum EditorBuildersAnimation {
             }
             open.command = TimelineOpenCommand.id.rawValue
             open.tooltip = "Edit this cutscene in the Timeline tab (or double-click it in the Assets panel)"
-            let addPlayer = Button("Add Player to Scene", name: "addTimelinePlayer") { [unowned session] in
+            let addPlayer = BuilderSceneAction.place.button(name: "addTimelinePlayer", primary: false) { [unowned session] in
                 session.addTimelinePlayer(for: id)
             }
             addPlayer.tooltip = "Add an entity with a TimelinePlayer that plays this timeline when the game runs"
@@ -56,7 +56,7 @@ package enum EditorBuildersAnimation {
             open.tooltip = "Edit this graph's states and transitions in the Animation Graph Builder tab (or double-click it in the Assets panel)"
             let graph = session.assets?.animationGraph(of: id)
             return [HStack(spacing: 6, [open, Spacer()]),
-                    context.note("An animation state machine of \(graph?.states.count ?? 0) states and \(graph?.transitions.count ?? 0) transitions. Put it on a placed model with animGraph.assign (or the builder's Put on Selection).")]
+                    context.note("An animation state machine of \(graph?.states.count ?? 0) states and \(graph?.transitions.count ?? 0) transitions. Put it on a placed model with animGraph.assign (or the builder's Apply to Selection).")]
         }) { app in
             let workspace = AnimationGraphWorkspace(session: app.session)
             return .viewport(workspace, app: app) { [unowned app, unowned workspace] in

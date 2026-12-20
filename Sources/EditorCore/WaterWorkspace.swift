@@ -22,7 +22,10 @@ struct WaterFormComponent: Component {
          "refraction": FieldHints(range: 0...2, step: 0.01),
          "reflectivity": FieldHints(range: 0...1, step: 0.01),
          "flowSpeed": FieldHints(range: 0...10, step: 0.05, tooltip: "m/s: rivers"),
-         "density": FieldHints(range: 1...2000, step: 1, tooltip: "kg/m³: what Buoyancy floats in")]
+         "density": FieldHints(range: 1...2000, step: 1, tooltip: "kg/m³: what Buoyancy floats in"),
+         "color": FieldHints(color: true, tooltip: "The color the water scatters where it is deep"),
+         "shallowColor": FieldHints(color: true, tooltip: "Tint of shallow water over its bed"),
+         "foam.color": FieldHints(color: true)]
     }
 
     var profile: WaterProfile
@@ -40,7 +43,7 @@ public final class WaterWorkspace {
     public private(set) var profile = WaterProfile()
     /// The sample scene, apart from the project's scene.
     public private(set) var world = World()
-    public let viewport = ViewportController(camera: EditorCamera(pivot: Vec3(0, 0, -4), yaw: 0, pitch: -0.32, distance: 24))
+    public let viewport = ViewportController(camera: EditorCamera(pivot: Vec3(0, 0, -4), yaw: 0, pitch: 0.32, distance: 24))
     public var device: RenderDevice?
     public var quality = RenderQuality.high
     /// Where `water.preview` looks from, and at.
@@ -77,10 +80,10 @@ public final class WaterWorkspace {
         let world = World()
         if let assets { world.useWaterAssets { [weak assets] in assets } }
         var sand = MeshRenderer(mesh: .cube, castsShadows: false)
-        sand.tint = Vec3(0.66, 0.58, 0.44)
+        sand.tint = Vec3(0.3, 0.25, 0.17)
         // A shore shelf, a slope down, the deep bed.
         world.spawn(Transform(position: Vec3(0, -0.5, 14), scale: Vec3(400, 1.4, 12)), Name("Shore"), sand)
-        world.spawn(Transform(position: Vec3(0, -1.6, 4), rotation: Quat(angle: 0.28, axis: Vec3(1, 0, 0)), scale: Vec3(400, 1, 14)), Name("Slope"), sand)
+        world.spawn(Transform(position: Vec3(0, -1.6, 4), rotation: Quat(angle: -0.28, axis: Vec3(1, 0, 0)), scale: Vec3(400, 1, 14)), Name("Slope"), sand)
         world.spawn(Transform(position: Vec3(0, -6, -150), scale: Vec3(400, 1, 300)), Name("Bed"), sand)
         var wood = MeshRenderer(mesh: .cube)
         wood.tint = Vec3(0.42, 0.3, 0.2)
@@ -175,7 +178,7 @@ public final class WaterWorkspace {
             button.tooltip = preset.summary
             presets.addChild(button)
         }
-        let place = Button("Add to Scene", name: "waterPlace") { [unowned self] in
+        let place = BuilderSceneAction.place.button(name: "waterPlace") { [unowned self] in
             if let asset { session.run(WaterPlaceCommand.self, .init(asset: AssetReference(asset))) }
         }
         place.command = WaterPlaceCommand.id.rawValue

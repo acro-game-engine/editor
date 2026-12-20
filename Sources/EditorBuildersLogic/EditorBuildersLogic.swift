@@ -21,7 +21,7 @@ package enum EditorBuildersLogic {
             }
             open.command = VScriptOpenCommand.id.rawValue
             open.tooltip = "Edit this graph in the Visual Script tab (or double-click it in the Assets panel)"
-            let attach = Button("Attach to Selection", name: "attachVisualScript") { [unowned session] in
+            let attach = BuilderSceneAction.applyToSelection.button(name: "attachVisualScript", primary: false) { [unowned session] in
                 if let entity = session.selection.ids.first { session.run(VScriptAttachCommand.self, .init(asset: AssetReference(id), entity: entity)) }
             }
             attach.command = VScriptAttachCommand.id.rawValue
@@ -217,7 +217,7 @@ package enum EditorBuildersLogic {
             }
             open.command = BrainOpenCommand.id.rawValue
             open.tooltip = "Edit this brain in the Brain tab (or double-click it in the Assets panel)"
-            let attach = Button("Assign to Selection", name: "assignBrain") { [unowned session] in
+            let attach = BuilderSceneAction.applyToSelection.button(name: "assignBrain", primary: false) { [unowned session] in
                 if let entity = session.selection.ids.first { session.run(BrainAssignCommand.self, .init(entity: entity, asset: AssetReference(id))) }
             }
             attach.command = BrainAssignCommand.id.rawValue

@@ -14,6 +14,7 @@ struct WeatherFormComponent: Component {
     static var componentName: String { "Weather" }
     static var fieldHints: [String: FieldHints] {
         ["transitionTime": FieldHints(range: 0...3600, step: 1, tooltip: "Seconds one type blends into the next"),
+         "types": FieldHints(hidden: true),
          "types.*.intensity": FieldHints(range: 0...1, step: 0.01),
          "types.*.cloudCoverage": FieldHints(range: 0...1, step: 0.01),
          "types.*.cloudType": FieldHints(range: 0...1, step: 0.01),
@@ -30,7 +31,10 @@ struct WeatherFormComponent: Component {
          "types.*.lightning": FieldHints(range: 0...30, step: 0.5, tooltip: "Flashes per minute"),
          "types.*.dust": FieldHints(range: 0...1, step: 0.01),
          "types.*.soundVolume": FieldHints(range: 0...2, step: 0.01),
-         "types.*.weight": FieldHints(range: 0...10, step: 0.1)]
+         "types.*.weight": FieldHints(range: 0...10, step: 0.1),
+         "types.*.fogColor": FieldHints(color: true, tooltip: "The fog's color, multiplied by the sky's light"),
+         "types.*.dustColor": FieldHints(color: true, tooltip: "The blowing dust's color"),
+         "types.*.duration": .minMax(range: 0...86_400, step: 1, tooltip: "Seconds it lasts: a random length between the two")]
     }
 
     var profile: WeatherProfile
@@ -38,6 +42,40 @@ struct WeatherFormComponent: Component {
     init(profile: WeatherProfile) { self.profile = profile }
     init(from decoder: any Decoder) throws { profile = try WeatherProfile(from: decoder) }
     func encode(to encoder: any Encoder) throws { try profile.encode(to: encoder) }
+}
+
+/// The proxy the form's second grid edits: the type shown in the sample, encoded as itself (the
+/// profile's grid hides `types`, whose rows the grid can't edit and which would show the first
+/// type, not the one on screen).
+struct WeatherTypeFormComponent: Component {
+    static var componentName: String { "Weather Type" }
+    /// `WeatherFormComponent`'s `types.*.` hints, by the type's own keys.
+    static var fieldHints: [String: FieldHints] {
+        let prefix = "types.*."
+        return Dictionary(uniqueKeysWithValues: WeatherFormComponent.fieldHints.compactMap { key, hints in
+            key.hasPrefix(prefix) ? (String(key.dropFirst(prefix.count)), hints) : nil
+        })
+    }
+
+    var type: WeatherType
+
+    init(type: WeatherType) { self.type = type }
+    init(from decoder: any Decoder) throws { type = try WeatherType(from: decoder) }
+    func encode(to encoder: any Encoder) throws { try type.encode(to: encoder) }
+}
+
+extension WeatherPreset {
+    /// The preset's button title: climates by name ("Pale Reaches"), single-weather presets as
+    /// "Always rain", so none reads like one of a profile's types ("clear", "storm", "fog").
+    public var title: String {
+        if summary.hasPrefix("always") { return "Always \(rawValue)" }
+        var words = ""
+        for c in rawValue {
+            if c.isUppercase { words += " " }
+            words.append(c)
+        }
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
 }
 
 @MainActor
@@ -50,7 +88,7 @@ public final class WeatherWorkspace {
     public private(set) var world = World()
     /// The type forced in the sample (nil: the schedule).
     public private(set) var shownType: String?
-    public let viewport = ViewportController(camera: EditorCamera(pivot: Vec3(-1, 1.2, -1), yaw: 0.35, pitch: -0.18, distance: 12))
+    public let viewport = ViewportController(camera: EditorCamera(pivot: Vec3(-1, 1.5, -1), yaw: 0.35, pitch: 0.1, distance: 12))
     public var device: RenderDevice?
     public var quality = RenderQuality.high
 
@@ -59,7 +97,9 @@ public final class WeatherWorkspace {
     private let sidebar = VStack(spacing: 6, padding: EdgeInsets(top: 8, left: 10, bottom: 8, right: 10), name: "weatherSidebar")
     private let formWorld = World()
     private var formEntity: Entity?
+    private var typeEntity: Entity?
     private var grid: PropertyGrid?
+    private var typeGrid: PropertyGrid?
     private var shownRevision = -1
     private var pendingEdit: (WeatherProfile, String)?
     private let undoStack: UndoStack
@@ -82,16 +122,23 @@ public final class WeatherWorkspace {
     public static func sampleWorld(profile: String, type: String?, hour: Float = 14, assets: (@MainActor () -> AssetDatabase?)? = nil) -> World {
         let world = World()
         if let assets { world.useWeatherAssets(assets) }
-        func box(_ name: String, _ center: Vec3, _ size: Vec3, shadows: Bool = true) {
-            world.spawn(Transform(position: center, scale: size), Name(name), MeshRenderer(mesh: .cube, castsShadows: shadows))
+        // Darkish albedos (the preview has no exposure), so the sun lights them to readable greys
+        // rather than white.
+        func grey(_ mesh: MeshHandle, _ albedo: Float, shadows: Bool = true) -> MeshRenderer {
+            var renderer = MeshRenderer(mesh: mesh, castsShadows: shadows)
+            renderer.tint = Vec3(repeating: albedo)
+            return renderer
         }
-        world.spawn(Transform(scale: Vec3(4000, 1, 4000)), Name("Ground"), MeshRenderer(mesh: .plane, castsShadows: false))
+        func box(_ name: String, _ center: Vec3, _ size: Vec3, shadows: Bool = true) {
+            world.spawn(Transform(position: center, scale: size), Name(name), grey(.cube, 0.4, shadows: shadows))
+        }
+        world.spawn(Transform(scale: Vec3(4000, 1, 4000)), Name("Ground"), grey(.plane, 0.15, shadows: false))
         box("Roof", Vec3(-3, 3.1, -1), Vec3(6, 0.2, 4.5))
         for (x, z) in [(-5.7, -3.0), (-0.3, -3.0), (-5.7, 1.0), (-0.3, 1.0)] { box("Post", Vec3(Float(x), 1.5, Float(z)), Vec3(0.2, 3, 0.2)) }
         box("Wall", Vec3(4, 1.25, -5), Vec3(8, 2.5, 0.4))
         box("Step", Vec3(4, 0.15, -3.5), Vec3(6, 0.3, 1.4))
         for i in 0..<3 {
-            world.spawn(Transform(position: Vec3(Float(i) * 1.4 + 1.5, 0.5, 3.5)), Name("Sphere \(i)"), MeshRenderer(mesh: .sphere))
+            world.spawn(Transform(position: Vec3(Float(i) * 1.4 + 1.5, 0.5, 3.5)), Name("Sphere \(i)"), grey(.sphere, 0.4))
         }
         world.spawn(Name("Environment"), SceneEnvironment(sky: .atmosphere, skyProfile: "preset:earth"),
                     TimeOfDay(time: hour, speed: 0, latitude: 40, dayOfYear: 172))
@@ -125,6 +172,7 @@ public final class WeatherWorkspace {
     public func close() {
         asset = nil
         grid = nil
+        typeGrid = nil
         showEmpty()
     }
 
@@ -193,22 +241,25 @@ public final class WeatherWorkspace {
         let presets = HStack(spacing: 4, name: "weatherPresets")
         presets.wraps = true
         for preset in WeatherPreset.allCases {
-            let button = Button(preset.rawValue, name: "weatherPreset.\(preset.rawValue)") { [unowned self] in
+            let button = Button(preset.title, name: "weatherPreset.\(preset.rawValue)") { [unowned self] in
                 pendingEdit = (preset.profile, "Weather Preset \(preset.rawValue)")
             }
             button.command = WeatherEditCommand.id.rawValue
-            button.tooltip = preset.summary
+            button.tooltip = "Replace the whole profile: \(preset.summary)"
             presets.addChild(button)
         }
-        let assign = Button("Use in Scene", name: "weatherAssign") { [unowned self] in
+        let assign = BuilderSceneAction.useInScene.button(name: "weatherAssign") { [unowned self] in
             if let asset { session.run(WeatherAssignCommand.self, .init(asset: AssetReference(asset))) }
         }
         assign.command = WeatherAssignCommand.id.rawValue
         assign.tooltip = "Give the scene's global WeatherVolume this profile (made when missing)"
-        sidebar.addChildren([Label("Show", role: .secondary), shown, Label("Presets", role: .secondary), presets,
-                             HStack(spacing: 6, [assign, Spacer()])])
+        sidebar.addChildren([HStack(spacing: 6, [assign, Spacer()]), Label("Preview type", role: .secondary), shown,
+                             Label("Replace with preset", role: .secondary), presets])
 
         if let formEntity { formWorld.despawn(formEntity) }
+        if let typeEntity { formWorld.despawn(typeEntity) }
+        typeEntity = nil
+        typeGrid = nil
         let entity = formWorld.spawn(WeatherFormComponent(profile: profile))
         formEntity = entity
         let grid = PropertyGrid(world: formWorld, name: "weatherGrid")
@@ -227,10 +278,43 @@ public final class WeatherWorkspace {
         }
         self.grid = grid
         sidebar.addChild(grid)
+        addTypeForm()
         let note = Label("Blowing dust, fog on the sky and rain shafts are the game camera's post-processing; this view shows the "
                          + "precipitation, wet, puddled and snowy surfaces, clouds, fog on geometry and lightning.", role: .caption)
         note.wraps = true
         sidebar.addChild(note)
+    }
+
+    /// The grid of the type shown in the sample (the schedule: a note to pick one).
+    private func addTypeForm() {
+        guard let name = shownType, let index = profile.types.firstIndex(where: { $0.name == name }) else {
+            let note = Label("Pick a type under Preview type to edit it.", role: .caption, name: "weatherTypeNote")
+            note.wraps = true
+            sidebar.addChild(note)
+            return
+        }
+        let entity = formWorld.spawn(WeatherTypeFormComponent(type: profile.types[index]))
+        typeEntity = entity
+        let grid = PropertyGrid(world: formWorld, name: "weatherTypeGrid")
+        grid.appliesEditsToWorld = false
+        grid.labelWidth = 150
+        grid.entity = entity
+        grid.command = WeatherEditCommand.id.rawValue
+        grid.onFieldEdit = { [unowned self] edit in
+            do { try formWorld.setField(edit.path, of: WeatherTypeFormComponent.componentName, for: entity, to: edit.newValue) } catch {
+                session.log.error("Weather type \(edit.path): \(error)")
+                return
+            }
+            if edit.phase == .ended, let edited = formWorld.get(WeatherTypeFormComponent.self, for: entity)?.type,
+               profile.types.indices.contains(index) {
+                var changed = profile
+                changed.types[index] = edited
+                if edited.name != name { shownType = edited.name }
+                pendingEdit = (changed, "Edit Weather Type")
+            }
+        }
+        typeGrid = grid
+        sidebar.addChild(grid)
     }
 
     // MARK: Per frame
@@ -243,6 +327,7 @@ public final class WeatherWorkspace {
             if session.applyWeather(edited, to: asset, label: label) != nil { profile = assets.weatherProfile(of: asset) ?? edited }
         }
         grid?.refresh()
+        typeGrid?.refresh()
         let revision = assets.revision(of: asset)
         if revision != shownRevision {
             shownRevision = revision

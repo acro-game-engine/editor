@@ -209,7 +209,7 @@ public final class TilemapBuilderView {
         formEntities = []
         guard let map = workspace.map, let asset = workspace.asset else { return }
 
-        let place = Button("Place in Scene", role: .primary, name: "tilemapPlace") { [unowned self] in
+        let place = BuilderSceneAction.place.button(name: "tilemapPlace") { [unowned self] in
             session.run(AssetInstantiateCommand.self, .init(asset: AssetReference(asset)))
         }
         place.command = AssetInstantiateCommand.id.rawValue

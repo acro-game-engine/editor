@@ -157,7 +157,7 @@ public final class PostFXWorkspace {
             button.tooltip = "Replace this look with the \(preset.rawValue) preset"
             presets.addChild(button)
         }
-        let assign = Button("Assign to Camera", name: "postFXAssign") { [unowned self] in
+        let assign = BuilderSceneAction.useInScene.button(name: "postFXAssign") { [unowned self] in
             if let asset { session.run(PostFXAssignCommand.self, .init(asset: AssetReference(asset))) }
         }
         assign.command = PostFXAssignCommand.id.rawValue
@@ -270,11 +270,15 @@ public final class PostFXWorkspace {
     // MARK: Helpers
 
     private func buildSampleScene() {
-        let floor = world.spawn(Transform(position: Vec3(0, -0.05, 0), scale: Vec3(14, 0.1, 14)), Name("Floor"),
-                                MeshRenderer(mesh: .cube))
-        _ = floor
+        // A dark floor and light-grey shapes, so the neutral look shows them as greys rather than
+        // white and grading has room both ways.
+        var floor = MeshRenderer(mesh: .cube)
+        floor.tint = Vec3(repeating: 0.12)
+        world.spawn(Transform(position: Vec3(0, -0.05, 0), scale: Vec3(14, 0.1, 14)), Name("Floor"), floor)
         func shape(_ mesh: MeshHandle, _ position: Vec3, _ scale: Vec3, _ name: String) {
-            world.spawn(Transform(position: position, scale: scale), Name(name), MeshRenderer(mesh: mesh))
+            var renderer = MeshRenderer(mesh: mesh)
+            renderer.tint = Vec3(repeating: 0.45)
+            world.spawn(Transform(position: position, scale: scale), Name(name), renderer)
         }
         shape(.sphere, Vec3(-2, 0.8, 0), Vec3(1.6, 1.6, 1.6), "Ball")
         shape(.cube, Vec3(0.2, 0.6, -1), Vec3(1.2, 1.2, 1.2), "Crate")

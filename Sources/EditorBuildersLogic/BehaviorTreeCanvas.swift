@@ -100,8 +100,10 @@ public final class BehaviorTreeCanvas: Widget {
     /// Nodes `BehaviorTree.validate` complains about (marked with a red corner).
     public var problemNodes: Set<String> = [] { didSet { setNeedsDisplay() } }
     /// Graph point at the view's top-left.
-    public var pan = Vec2(-30, -30) { didSet { setNeedsDisplay() } }
-    public var zoom: Float = 1 { didSet { zoom = max(0.3, min(zoom, 2)); setNeedsDisplay() } }
+    public var pan = Vec2(-30, -30) { didSet { framing.viewChanged(); setNeedsDisplay() } }
+    public var zoom: Float = 1 { didSet { zoom = max(0.3, min(zoom, 2)); framing.viewChanged(); setNeedsDisplay() } }
+    /// Frames the tree as the canvas settles after a file opens (`requestFraming`).
+    private let framing = CanvasFraming()
     public var onSelect: ((String?) -> Void)?
     /// A node was dragged and dropped on a valid target.
     public var onDrop: ((String, BehaviorDropTarget) -> Void)?
@@ -151,25 +153,28 @@ public final class BehaviorTreeCanvas: Widget {
         }
     }
 
-    /// Set to frame the tree (`frameStart`) at the next layout, once the canvas has a size.
-    public var framesAtNextLayout = false
+    /// Frames the tree (`frameStart`) now if the canvas has a size, and again as it settles (a
+    /// tab opening lays it out at a provisional size first) until the user pans or zooms.
+    public func requestFraming() {
+        framing.request()
+        framing.layout(size: Vec2(frame.width, frame.height)) { frameStart() }
+    }
 
     public override func layoutChildren() {
         super.layoutChildren()
-        if framesAtNextLayout, frame.width > 0, frame.height > 0 {
-            framesAtNextLayout = false
-            frameStart()
-        }
+        framing.layout(size: Vec2(frame.width, frame.height)) { frameStart() }
     }
 
-    /// How a tree opens: the whole tree when it fits at a readable zoom, else the root at the
-    /// top middle at that zoom.
+    /// How a tree opens: the whole tree centered when it fits at a readable zoom, else the root
+    /// at the top middle at that zoom.
     public func frameStart() {
         guard let b = layout.bounds, frame.width > 0, frame.height > 0 else { frameAll(); return }
         zoom = max(0.75, min(1, (frame.width - 40) / b.width, (frame.height - 40) / b.height))
         let centerX = b.width * zoom <= frame.width - 40 ? b.x + b.width / 2
             : (layout.positions[tree.rootID ?? ""]?.x ?? b.x) + BehaviorTreeLayout.nodeSize.x / 2
-        pan = Vec2(centerX - frame.width / zoom / 2, b.y - 20 / zoom)
+        // A tree that fits sits in the middle; a taller one hangs from the top.
+        let top = b.height * zoom <= frame.height - 40 ? b.y + b.height / 2 - frame.height / zoom / 2 : b.y - 20 / zoom
+        pan = Vec2(centerX - frame.width / zoom / 2, top)
     }
 
     /// Pans so `id` is in view.

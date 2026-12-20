@@ -219,7 +219,7 @@ public final class PathBuilderView {
 
         let title = Label("Path Builder", role: .heading)
         title.icon = EditorIcons.asset(.model)
-        let place = Button("Place in Scene", role: .primary, name: "pathPlace") { [unowned self] in
+        let place = BuilderSceneAction.place.button(name: "pathPlace") { [unowned self] in
             session.run(AssetInstantiateCommand.self, .init(asset: AssetReference(asset)))
         }
         place.command = AssetInstantiateCommand.id.rawValue
