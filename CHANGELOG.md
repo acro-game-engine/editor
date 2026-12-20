@@ -4,6 +4,8 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- **Exporting compiles the engine once per machine, not once per project** (engine `EngineBuildCache`, docs/EngineCache.md): Build Game, the Export dialog, Play in Browser and `Editor --build-game` build in a cache shared by every project (`~/Library/Caches/Acro/engine` on macOS, `$XDG_CACHE_HOME/acro/engine` on Linux, `%LOCALAPPDATA%\Acro\engine` on Windows; `ACRO_ENGINE_CACHE` moves it or, `=off`, turns it off), keyed by the engine's sources, the toolchain, platform, architecture and configuration. The first export for a platform builds the engine; later ones, of any project, compile only the game (macOS release: minutes → seconds). The progress says "Engine: cached (…)" or "Building engine (first time for …)" and which modules were compiled; `game.build`'s result has `engineCache` (cached, building, updating, off). `Editor --build-game --no-engine-cache` and `game.build {engineCache: false}` build in the project's own `.build` instead.
+
 ## [1.31.0] - 2026-12-19
 
 - **Builder headers lay out like toolbars** (every builder, one shared `BuilderToolbar`): the builder's icon and title on the left, Close pinned right, the controls between them; when they don't fit, the title ellipsizes (keeping a few letters) and the controls wrap onto rows under it, so Close and every control stay visible in a narrow column. The header icon is the builder's tab icon everywhere (GridMap, Path, Terrain, VFX, Data Table and Character showed a file icon; Groom and Post-FX another icon than the Inspector), titles no longer vanish or shrink to "…", and the Sky "Time", Cloth "Wind" and Music "Play" controls no longer sit on the icon.

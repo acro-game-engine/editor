@@ -323,6 +323,15 @@ private func temporaryFolder() -> URL {
         #expect(EditorPackagingCLI.run(["--cook"]) == 1)
     }
 
+    /// The shared engine build cache (the engine's EngineBuildCache): on by default, off per export.
+    @Test func engineCacheCanBeTurnedOffPerExport() throws {
+        let arguments = try JSONDecoder().decode(GameBuildCommand.Arguments.self, from: Data(#"{"engineCache": false}"#.utf8))
+        #expect(arguments.engineCache == false)
+        #expect(try JSONDecoder().decode(GameBuildCommand.Arguments.self, from: Data("{}".utf8)).engineCache == nil)
+        #expect(EditorPackagingCLI.usage.contains("--no-engine-cache") && EditorPackagingCLI.usage.contains("ACRO_ENGINE_CACHE"))
+        #expect(GameBuildCommand.doc.contains("engineCache"))
+    }
+
     /// The whole export, as Build Game runs it: BUILD_GAME_EXPORT_TEST=1 (a release build), on the
     /// samples repository's SampleGame (`ACRO_SAMPLES`, else ../samples).
     @Test(.enabled(if: ProcessInfo.processInfo.environment["BUILD_GAME_EXPORT_TEST"] == "1" && samplesCheckout != nil))
