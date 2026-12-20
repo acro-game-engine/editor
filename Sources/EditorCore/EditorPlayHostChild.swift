@@ -1,13 +1,15 @@
-import Engine
-import EngineMCP
-import Foundation
 #if canImport(Darwin)
 import Darwin
 #elseif os(Windows)
 import ucrt
 #elseif canImport(Glibc)
-import Glibc
+// Glibc declares `stdout` as a mutable global, which Swift 6 rejects; @preconcurrency allows
+// it, but only when this import comes before Foundation's (which re-exports Glibc).
+@preconcurrency import Glibc
 #endif
+import Engine
+import EngineMCP
+import Foundation
 
 // The play host: the editor executable started as `Editor --play-host` by EditorPlayHost.swift,
 // with no window and no GPU. It gets the editor's scene (saved with its entity ids), the project

@@ -4,6 +4,12 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.33.1] - 2026-12-20
+
+### Fixed
+
+- Builds on Linux again (1.33.0 didn't: its Linux archive failed to compile, so 1.33.0 has no editor release). The play host imports Glibc with `@preconcurrency`, before Foundation, so it can use `stdout`; engine 1.33.1 fixes the crash reporter's Linux build.
+
 ## [1.33.0] - 2026-12-20
 
 - **Out-of-process play is the real default** (the editor window and, now, headless MCP editors; the test suite's sessions and the setting off still play in process): **network play** (`net.start`, Play with Clients) runs the server and client worlds in the game's process, with `net.view` showing a client's world mirrored into the editor, and `net.setConditions`, `net.stats`, `net.bandwidth`, `net.overlay`, `net.relevance`, `net.desync.*`, `server.profile`, the Network panel and menu working as before; **playtests** record and replay in the game's process (the same results as in process; a crash fails the playtest with the crash report; `playtest.result` / `playtest.save` work after Stop); **`game.reload` while playing** swaps the new code into the game's process (willUnload / didLoad, components re-decoded, play goes on; a compile error keeps the old code, a crash in the new code shows the crash dialog). The gameplay tools that use state outside components (abilities, targeting, threat, inventory, quests, vendors, loot, combat, interactions, social, game settings and menu, world streaming, `profiler.systems`, `input.actions`, tools given a network `client`) run in the game's process. `play.state` reports `lastCrash` and `crashes`. Closing or switching the project stops play; quitting kills the game process; the game process ends itself when the editor goes away, even stuck in a loop. Startup failures (module missing, scene that doesn't decode) are reported at once. docs/PlayHost.md describes it all.
