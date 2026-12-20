@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 550 tools.
+named by its id (see README › Use the editor › AI control). 551 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -73,7 +73,7 @@ optional arguments.
 | `path` | [`path.edit`](#pathedit), [`path.flattenTerrain`](#pathflattenterrain), [`path.get`](#pathget), [`path.new`](#pathnew), [`path.open`](#pathopen), [`path.sample`](#pathsample), [`path.set`](#pathset) |
 | `physics` | [`physics.materialAt`](#physicsmaterialat) |
 | `physicsMaterial` | [`physicsMaterial.edit`](#physicsmaterialedit), [`physicsMaterial.get`](#physicsmaterialget), [`physicsMaterial.list`](#physicsmateriallist), [`physicsMaterial.new`](#physicsmaterialnew), [`physicsMaterial.set`](#physicsmaterialset) |
-| `play` | [`play.pause`](#playpause), [`play.setTimeScale`](#playsettimescale), [`play.start`](#playstart), [`play.state`](#playstate), [`play.step`](#playstep), [`play.stop`](#playstop), [`play.toggle`](#playtoggle), [`play.touchSimulation`](#playtouchsimulation) |
+| `play` | [`play.continue`](#playcontinue), [`play.pause`](#playpause), [`play.setTimeScale`](#playsettimescale), [`play.start`](#playstart), [`play.state`](#playstate), [`play.step`](#playstep), [`play.stop`](#playstop), [`play.toggle`](#playtoggle), [`play.touchSimulation`](#playtouchsimulation) |
 | `playtest` | [`playtest.assert`](#playtestassert), [`playtest.result`](#playtestresult), [`playtest.run`](#playtestrun), [`playtest.save`](#playtestsave), [`playtest.start`](#playteststart), [`playtest.stop`](#playteststop) |
 | `postfx` | [`postfx.assign`](#postfxassign), [`postfx.edit`](#postfxedit), [`postfx.get`](#postfxget), [`postfx.new`](#postfxnew), [`postfx.open`](#postfxopen), [`postfx.set`](#postfxset) |
 | `prefab` | [`prefab.apply`](#prefabapply), [`prefab.create`](#prefabcreate), [`prefab.createVariant`](#prefabcreatevariant), [`prefab.overrides`](#prefaboverrides), [`prefab.revert`](#prefabrevert), [`prefab.unpack`](#prefabunpack) |
@@ -4029,7 +4029,7 @@ Arguments:
 Result:
 
 - `actionInputPending`: integer
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], frame: integer, gameCamera: boolean, host?: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
 
 ### `input.actions`
 
@@ -4143,9 +4143,11 @@ Arguments: none.
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
-- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
 - `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
@@ -4158,6 +4160,7 @@ Result:
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `input.gamepad`
 
@@ -4176,7 +4179,7 @@ Arguments:
 Result:
 
 - `actionInputPending`: integer
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], frame: integer, gameCamera: boolean, host?: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
 
 ### `input.inject`
 
@@ -4192,7 +4195,7 @@ Arguments:
 Result:
 
 - `seconds`: number
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], frame: integer, gameCamera: boolean, host?: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
 
 ### `input.state`
 
@@ -6759,6 +6762,36 @@ Result:
 
 ## play
 
+### `play.continue`
+
+**Continue (Debug Play)**
+
+Debug Play: lets the game's process, waiting for a debugger since play.start {debug: true}, load the scene and play (attach first with the `lldb -p <pid>` the console gave). Returns the play state.
+
+Arguments: none.
+
+Result:
+
+- `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
+- `frame`: integer
+- `gameCamera`: boolean
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
+- `inputPending`: integer
+- `inputSeconds`: number
+- `keys`: [string (97 cases)]
+- `paused`: boolean
+- `physics`: boolean
+- `playing`: boolean
+- `reason?`: string
+- `separateProcess?`: boolean
+- `stepped?`: integer
+- `time`: number
+- `timeScale`: number
+- `waitingForDebugger?`: boolean
+
 ### `play.pause`
 
 **Pause**
@@ -6772,9 +6805,11 @@ Arguments:
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
-- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
 - `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
@@ -6787,6 +6822,7 @@ Result:
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `play.setTimeScale`
 
@@ -6801,9 +6837,11 @@ Arguments:
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
-- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
 - `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
@@ -6816,23 +6854,27 @@ Result:
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `play.start`
 
 **Play** · _idempotent_
 
-Snapshots the scene and runs its systems (with physics when it has colliders); edits while playing apply to the live world and are discarded on stop. `paused` starts paused, for play.step.
+Snapshots the scene and runs its systems (with physics when it has colliders); edits while playing apply to the live world (in the game's process when it has its own) and are discarded on stop. `paused` starts paused, for play.step. `debug` (Debug Play) starts the game's process waiting for a debugger: the console and play.state give its pid and an `lldb -p <pid>` line; play.continue lets it go on.
 
 Arguments:
 
+- `debug?`: boolean
 - `paused?`: boolean
 
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
-- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
 - `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
@@ -6845,6 +6887,7 @@ Result:
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `play.state`
 
@@ -6857,9 +6900,11 @@ Arguments: none.
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
-- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
 - `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
@@ -6872,6 +6917,7 @@ Result:
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `play.step`
 
@@ -6889,9 +6935,11 @@ Arguments:
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
-- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
 - `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
@@ -6904,6 +6952,7 @@ Result:
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `play.stop`
 
@@ -7046,9 +7095,11 @@ Arguments:
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `debug?`: boolean
+- `debuggerAttached?`: boolean
 - `frame`: integer
 - `gameCamera`: boolean
-- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `host?`: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: {entities: integer, frameMS: number, frames: integer, maxFrameMS: number, mirrorMS: number, residentMB?: number, systems: [object]}, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
 - `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
@@ -7061,6 +7112,7 @@ Result:
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
+- `waitingForDebugger?`: boolean
 
 ### `playtest.stop`
 

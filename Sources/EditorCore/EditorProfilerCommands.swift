@@ -385,7 +385,11 @@ public enum MemoryGetCommand: EditorCommand {
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> Result {
         let platform = try session.memoryPlatform(arguments.platform)
         let settings = session.assets?.memoryBudgets ?? MemoryBudgetSettings()
-        let report = MemoryTracker.report(assets: session.assets)
+        var report = MemoryTracker.report(assets: session.assets)
+        // Out-of-process play: the game's own process (its resident memory).
+        if let mb = session.playHost?.profile?.residentMB {
+            report.entries.append(MemoryEntry(id: "cpu.gameProcess", cpuBytes: Int(mb * 1_048_576)))
+        }
         return Result(report: report, platform: platform, settings: settings, driverBytes: session.host?.driverAllocatedBytes)
     }
 }

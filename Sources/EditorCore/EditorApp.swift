@@ -1254,6 +1254,7 @@ public final class EditorApp: Game, EditorHost {
         snapshot.undoDepth = session.undo.undoDepth
         snapshot.redoDepth = session.undo.redoDepth
         snapshot.isPlaying = session.isPlaying
+        if let host = session.playHost, let profile = host.profile { snapshot.gameProcess = (host.process.processIdentifier, profile) }
         snapshot.uiPaintTime = ui.stats.paintTime
         snapshot.backend = engine.device.backend.rawValue
         snapshot.deviceName = engine.device.deviceName
@@ -2427,7 +2428,10 @@ final class Toolbar {
         undoButton = Button("Undo", name: "undo") { session.run(EditUndoCommand.self) }
         redoButton = Button("Redo", name: "redo") { session.run(EditRedoCommand.self) }
         playButton = Button("Play", name: "play") { session.run(PlayToggleCommand.self) }
-        pauseButton = Button("Pause", name: "pause") { session.run(PlayPauseCommand.self, .init()) }
+        pauseButton = Button("Pause", name: "pause") {
+            // Debug Play waiting for a debugger: the button is Continue.
+            if session.commands.isAvailable(PlayContinueCommand.self) { session.run(PlayContinueCommand.self) } else { session.run(PlayPauseCommand.self, .init()) }
+        }
         stepButton = Button("Step", name: "step") { session.run(PlayStepCommand.self, .init()) }
         gameViewButton = Button("Game", name: "gameView") { session.run(ViewGameCameraCommand.self, .init()) }
         touchButton = Button("Touch", name: "touchSimulation") { session.run(PlayTouchSimulationCommand.self, .init()) }
@@ -2609,6 +2613,10 @@ final class Toolbar {
                       shortcut: shortcuts.shortcutText(for: .goToObject), startsGroup: true) { [unowned app] in app.showGoToObject() },
             MenuEntry(title: ViewHomeCommand.title, command: ViewHomeCommand.id, icon: "orbit",
                       shortcut: shortcuts.shortcutText(for: .returnHome)) { session.run(ViewHomeCommand.self, .init()) },
+            // Out-of-process Play whose game process waits for a debugger (play.start {debug: true}).
+            MenuEntry(title: "Debug Play (wait for debugger)", command: PlayStartCommand.id, icon: "terminal") {
+                session.run(PlayStartCommand.self, .init(debug: true))
+            },
             MenuEntry(title: ViewAnimateInEditModeCommand.title, command: ViewAnimateInEditModeCommand.id, icon: "person-standing",
                       checked: session.editAnimation.isEnabled) { session.run(ViewAnimateInEditModeCommand.self, .init()) },
             MenuEntry(title: "Scene Post-FX", command: ViewScenePostFXCommand.id, icon: "sparkles", submenu: {
@@ -2726,9 +2734,12 @@ final class Toolbar {
         redoButton.tooltip = shortcuts.tooltip(undo.redoTitle, for: .redo)
         playButton.tooltip = shortcuts.tooltip(session.isPlaying ? "Stop and restore the scene" : "Play the scene", for: .togglePlay)
         playButton.role = session.isPlaying ? .primary : .normal
-        set(pauseButton, title: session.isPaused ? "Resume" : "Pause", enabled: session.isPlaying)
+        let waitingForDebugger = session.playHost?.waitingForDebugger == true
+        set(pauseButton, title: waitingForDebugger ? "Continue" : session.isPaused ? "Resume" : "Pause", enabled: session.isPlaying)
         set(stepButton, title: stepButton.title, enabled: session.isPlaying)
-        pauseButton.tooltip = shortcuts.tooltip(session.isPaused ? "Resume the game" : "Pause the game", for: .togglePause)
+        pauseButton.tooltip = waitingForDebugger
+            ? "The game's process is waiting for a debugger (lldb -p \(session.playHost!.process.processIdentifier)): Continue lets it play"
+            : shortcuts.tooltip(session.isPaused ? "Resume the game" : "Pause the game", for: .togglePause)
         stepButton.tooltip = shortcuts.tooltip("Pause and run one frame", for: .step)
         let gameRole: Button.Role = session.showsGameCamera ? .primary : .normal
         if gameViewButton.role != gameRole { gameViewButton.role = gameRole }
