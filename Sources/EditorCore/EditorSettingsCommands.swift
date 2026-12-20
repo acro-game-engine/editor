@@ -44,7 +44,7 @@ public struct EditorSettings: Codable, Equatable, Sendable {
     public var checkForUpdates: Bool
     /// Play mode runs the game in a separate process (default on), so a crash or hang in game
     /// code ends play instead of the editor (EditorPlayHost.swift). Off: the game runs inside
-    /// the editor (as headless editors and playtests always do).
+    /// the editor (as sessions without a play host launcher, such as the tests', always do).
     public var playInSeparateProcess: Bool
     /// Seconds the game process may go without answering before the editor stops it as hung
     /// (default 10).

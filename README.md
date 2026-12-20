@@ -38,6 +38,8 @@ The game code is compiled with direct `swiftc` calls against the editor's own co
 
 **AI control (MCP):** `swift run -c release Editor --mcp` serves the editor's commands to an MCP client over stdio, for example `claude mcp add acro -- swift run -c release Editor --mcp`. New projects come with a `.mcp.json` and a `CLAUDE.md` set up for this. [docs/MCPTools.md](docs/MCPTools.md) lists every tool; [docs/Builders.md](docs/Builders.md) describes the builders and their file formats.
 
+**Play mode runs the game in its own process** (on by default), so a crash or an endless loop in game code ends play with a report instead of taking the editor down: [docs/PlayHost.md](docs/PlayHost.md) describes how (IPC, what is mirrored, network play, playtests, reloads, crash handling, settings, limits).
+
 ## Tests
 
 ```sh

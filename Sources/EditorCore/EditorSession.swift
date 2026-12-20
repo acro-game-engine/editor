@@ -680,6 +680,8 @@ public final class EditorSession {
             log.warning("Close Project: no project is open")
             return false
         }
+        // The game belongs to the project (out of process: its process ends with it).
+        if isPlaying { stop() }
         assets.stopWatching()
         assets.onChange = nil
         self.assets = nil
@@ -701,6 +703,8 @@ public final class EditorSession {
     }
 
     private func setProject(_ project: Project, verb: String) {
+        // Another project's game doesn't go on playing (nor its process).
+        if isPlaying { stop() }
         assets?.stopWatching()
         assets?.onChange = nil
         prefabs.reset()
@@ -786,8 +790,8 @@ public final class EditorSession {
 
     /// Enters play mode (`paused`: paused before the first frame, for stepping from the start).
     /// The game runs in a child process when `playHostLauncher` is set and the editor setting
-    /// `playInSeparateProcess` is on, unless `inProcess` (playtests and network play, which need
-    /// the game's world here).
+    /// `playInSeparateProcess` is on, unless `inProcess` (network play and playtests run in the
+    /// game's process too; docs/PlayHost.md).
     /// `debug` (Debug Play, out of process only): the game process waits for a debugger to
     /// attach before it loads anything (`continueDebugPlay()` lets it go on), with no watchdog.
     public func play(paused: Bool = false, inProcess: Bool = false, debug: Bool = false) {

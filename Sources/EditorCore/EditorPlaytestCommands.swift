@@ -161,7 +161,8 @@ public enum PlaytestStartCommand: EditorCommand {
         paused at frame 0, recording (unless `record` is false) every input.action, input.gamepad, input.inject, \
         input.clear, play.step and playtest.assert for playtest.save. `actions` adds input actions (name → sources \
         such as "key.space", "pad.south", "axis.leftStickX") to the scene's visual scripts' ones. Assertions collect \
-        in playtest.result.
+        in playtest.result. With out-of-process play (the default in the editor) the session runs in the game's \
+        process; a crash ends it with the crash report in the result.
         """
     public static func unavailableReason(in session: EditorSession) -> String? { nil }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> Result {

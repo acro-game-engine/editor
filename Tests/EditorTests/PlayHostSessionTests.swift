@@ -1,3 +1,4 @@
+#if !os(Windows)  // POSIX process checks (kill, setenv)
 import Foundation
 import Testing
 @testable import EditorCore
@@ -366,3 +367,4 @@ extension PlayHostTests {
         second.stop()
     }
 }
+#endif
