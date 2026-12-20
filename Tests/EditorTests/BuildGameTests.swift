@@ -272,6 +272,42 @@ private func temporaryFolder() -> URL {
         let zlib14 = try make("zlib14/bin", ["libz.dll", "other.dll"])
         #expect(names(["Path": path, "ZLIB_DIR": zlib14.deletingLastPathComponent().path])
             == ["Engine.dll", "Foundation.dll", "swiftCore.dll", "libz.dll"])
+        // Cross-compiled on a Mac: the runtime folder from the setup, not Path.
+        let runtime = try make("runtime", ["swiftCore.dll", "vcruntime140.dll"])
+        #expect(GameExporter.windowsLibraries(builtIn: bin, environment: ["Path": path], runtime: runtime).map(\.lastPathComponent)
+            == ["Engine.dll", "swiftCore.dll", "vcruntime140.dll"])
+    }
+
+    /// Windows from a Mac: x86_64 only, and what's missing names the setup script.
+    @Test func windowsCrossCompilingOnAMac() throws {
+        #expect(BuildArchitecture.x86_64.canBuild(for: .windows) == (CookPlatform.current == .macos || BuildArchitecture.current == .x86_64 && CookPlatform.current == .windows))
+        #expect(EditorPackagingCLI.defaultArchitecture(for: .windows) == (CookPlatform.current == .macos ? .x86_64 : .current))
+        let home = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let missing = WindowsCrossToolchain.discover(environment: [:], home: home, host: .macos)
+        #expect(missing.problem?.contains(WindowsCrossToolchain.setupScript) == true)
+        #expect(missing.root.path == home.appendingPathComponent(".acro-wintools").path)
+        let linux = WindowsCrossToolchain.discover(environment: [:], home: home, host: .linux)
+        #expect(linux.problem?.contains("Windows games are built on Windows") == true)
+        // Set up: the SDK, the installed bundle and the libraries.
+        let root = home.appendingPathComponent("tools", isDirectory: true)
+        for file in ["Windows.platform/Developer/SDKs/Windows.sdk/usr/lib/swift/windows/Swift.swiftmodule/x", "runtime/swiftCore.dll",
+                     "deps/vulkan/Lib/vulkan-1.lib", "deps/glfw/lib/glfw3.lib", "deps/zlib/lib/zlib.lib"] {
+            let url = root.appendingPathComponent(file)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: url)
+        }
+        try FileManager.default.createDirectory(at: home.appendingPathComponent("Library/org.swift.swiftpm/swift-sdks/acro-windows-x86_64.artifactbundle"),
+                                                withIntermediateDirectories: true)
+        try Data("6.4.2\n".utf8).write(to: root.appendingPathComponent("swift-version"))
+        let swift = home.appendingPathComponent("swift")
+        let ready = WindowsCrossToolchain.discover(environment: ["ACRO_WINTOOLS": root.path, "SWIFT": swift.path], home: home, host: .macos,
+                                                   swiftVersion: { _ in "6.4.2" })
+        #expect(ready.problem == nil)
+        #expect(ready.buildEnvironment.first == "ENGINE_WINDOWS=1")
+        let mismatch = WindowsCrossToolchain.discover(environment: ["ACRO_WINTOOLS": root.path, "SWIFT": swift.path], home: home, host: .macos,
+                                                      swiftVersion: { _ in "6.5.0" })
+        #expect(mismatch.problem?.contains("must be the same release") == true)
     }
 
     @Test func commandLineCooks() throws {

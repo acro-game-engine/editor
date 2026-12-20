@@ -436,6 +436,8 @@ public final class ExportDialog: Widget {
     public func setPlatform(_ platform: CookPlatform) {
         choice.platform = platform
         if platform.isMobile { choice.architecture = .arm64 }
+        // A Mac cross-compiles Windows games for x86_64 only (docs/WindowsCross.md in the engine).
+        if platform == .windows && CookPlatform.current == .macos { choice.architecture = .x86_64 }
         if platform != .linux {
             choice.useDocker = false
         } else if CookPlatform.current != .linux {
@@ -624,13 +626,15 @@ public final class ExportDialog: Widget {
             if platform == .web { return "Web (WebAssembly: WebGPU or WebGL 2 browsers)" }
             if platform == .ios { return "iOS (iPhone, iPad: Simulator or device)" }
             if platform == .android { return "Android (APK or App Bundle: devices and the emulator)" }
+            if platform == .windows && host == .macos { return "Windows (cross-compiled: .exe and DLLs)" }
             return platform == .linux ? "\(platform.title) (in Docker)" : "\(platform.title) (build on \(platform.title))"
         }
         if platformMenu.options != platforms { platformMenu.options = platforms }
         let architectures = Self.architectures.map { arch -> String in
             let title = arch.title(on: choice.platform)
             if choice.useDocker { return arch == .current ? title : "\(title) (emulated, slower)" }
-            return choice.platform == host && !arch.canBuild(for: host) ? "\(title) (not on this machine)" : title
+            let crossWindows = choice.platform == .windows && host == .macos
+            return (choice.platform == host || crossWindows) && !arch.canBuild(for: choice.platform) ? "\(title) (not on this machine)" : title
         }
         if architectureMenu.options != architectures { architectureMenu.options = architectures }
         sync(platformMenu, Self.platforms.firstIndex(of: choice.platform))

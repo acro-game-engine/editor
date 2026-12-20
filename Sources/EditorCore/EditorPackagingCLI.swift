@@ -46,7 +46,9 @@ public enum EditorPackagingCLI {
         (default: astc for macos, bc otherwise), meshes quantized and compressed (--uncompressed: every blob as it is,
         a version 1 pack that older engines read too). --build-game also builds the game module and Engine (release by default;
         this machine's architecture unless --arch, which macOS accepts either of) into one executable and writes a
-        runnable app to <out> (default <project>/Build/<platform>-<arch>, plus -debug for --config debug). --docker builds a
+        runnable app to <out> (default <project>/Build/<platform>-<arch>, plus -debug for --config debug). On a Mac,
+        --platform windows cross-compiles an x86_64 .exe with its DLLs (run the engine's Scripts/windows-cross-setup.sh
+        once first; see its docs/WindowsCross.md). --docker builds a
         Linux game in a Docker container (implies --platform linux; either --arch, from any machine). --platform web
         builds a static web folder (<out>/<name>/, default out <project>/Build/web) with the Swift SDK for WebAssembly
         (see docs/WebInternals.md); serve it with any web server and open it in a browser. --renderer picks the renderer the
@@ -87,6 +89,12 @@ public enum EditorPackagingCLI {
         """
 
     /// Whether `arguments` (without the program name) ask for cooking or exporting.
+    /// `--build-game`'s architecture without `--arch`: this machine's, except Windows from a Mac
+    /// (cross-compiled, x86_64 only).
+    static func defaultArchitecture(for platform: CookPlatform) -> BuildArchitecture {
+        platform == .windows && CookPlatform.current == .macos ? .x86_64 : .current
+    }
+
     public static func handles(_ arguments: [String]) -> Bool {
         arguments.first == "--cook" || arguments.first == "--build-game" || arguments.first == "--build-server"
     }
@@ -109,7 +117,7 @@ public enum EditorPackagingCLI {
             var out: String?
             var game: String?
             var configuration = BuildConfiguration.release
-            var architecture = BuildArchitecture.current
+            var architecture: BuildArchitecture?
             var useDocker = false
             var uncompressed = false
             var renderer: WebRenderer?
@@ -230,7 +238,7 @@ public enum EditorPackagingCLI {
             } else {
                 var options = try GameExporter.options(for: project, game: game.map { GameModuleSettings(target: $0) }, gameBase: cwd,
                                                        scenes: scenes, output: outURL, target: target,
-                                                       configuration: configuration, architecture: platform.isMobile ? .arm64 : architecture,
+                                                       configuration: configuration, architecture: platform.isMobile ? .arm64 : architecture ?? Self.defaultArchitecture(for: platform),
                                                        iosTarget: iosTarget)
                 if platform == .ios {
                     options.ios?.signs = sign
