@@ -1483,7 +1483,11 @@ extension EditorSession {
 
     /// The asset the play host asked for, imported now (it waits). True when it imported.
     fileprivate func importForPlayHost(_ id: AssetID, path: String) -> Bool {
-        guard let assets, assets.record(id) != nil else { return false }
+        guard let assets else { return false }
+        // A file new since the last scan (the play host scanned it first and wrote its sidecar).
+        if assets.record(id) == nil { assets.scan() }
+        guard assets.record(id) != nil else { return false }
+        playHost?.stats.importRequests += 1
         let report = assets.reimport(id)
         if let error = report.errors.first {
             log.warning("Play: \(path) didn't import for the game: \(error.1)")

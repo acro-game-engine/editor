@@ -117,6 +117,8 @@ public struct PlayHostStats: Codable, Equatable, Sendable {
     public var startSeconds = 0.0
     /// Entities edited in the editor and sent to the game while playing.
     public var edits = 0
+    /// Assets the game's process asked the editor to import (its Library is read-only).
+    public var importRequests = 0
     /// The game process's own timings and memory (every half second).
     public var game: PlayHostProfile?
 }
@@ -225,7 +227,7 @@ public final class EditorPlayHost {
     public private(set) var state: PlayStateResult?
     /// The game captured the mouse.
     public private(set) var mouseCaptured = false
-    public private(set) var stats = PlayHostStats()
+    public internal(set) var stats = PlayHostStats()
     /// Set once the child crashed, hung or exited (the session ends play).
     public private(set) var crash: PlayCrashReport?
     /// The game UI layer's state as of the last frame that changed it.
@@ -872,6 +874,7 @@ public final class EditorPlayHost {
     }
 
     nonisolated private static func findTool(_ name: String) -> String? {
+        if name.hasPrefix("/") { return FileManager.default.isExecutableFile(atPath: name) ? name : nil }
         let paths = (ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/usr/local/bin").split(separator: ":").map(String.init)
         return paths.map { ($0 as NSString).appendingPathComponent(name) }.first { FileManager.default.isExecutableFile(atPath: $0) }
     }

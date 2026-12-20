@@ -5,6 +5,7 @@ import Testing
 @testable import EngineCore
 @testable import EngineScene
 @testable import EngineNet
+@testable import EditorBuildersLogic
 
 // Out-of-process play (EditorPlayHost.swift): the game (GameModuleTestCrash, linked from the test
 // build's objects) runs in a child process, the editor's built `Editor --play-host`, and the
@@ -252,5 +253,277 @@ import Testing
         #expect(!settings.playInSeparateProcess && settings.playWatchdogSeconds == 30)
         let decoded = try JSONDecoder().decode(EditorSettings.self, from: Data(#"{"playWatchdogSeconds": 9999}"#.utf8))
         #expect(decoded.playInSeparateProcess && decoded.playWatchdogSeconds == 600)
+    }
+
+    // MARK: Phase 2
+
+    @MainActor @discardableResult
+    func call(_ session: EditorSession, _ command: CommandID, _ arguments: [String: Any] = [:]) throws -> [String: Any] {
+        let data = try session.commands.run(command, json: JSONSerialization.data(withJSONObject: arguments))
+        return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+    }
+
+    /// A new project (no game code) whose Play runs out of process.
+    func projectSession() throws -> (session: EditorSession, folder: URL) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("PlayHostTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let log = EditorLog()
+        log.echoesToStandardOutput = ProcessInfo.processInfo.environment["PLAY_HOST_TEST_LOG"] != nil
+        let session = EditorSession(document: EditorDocument(), log: log)
+        try #require(FileManager.default.isExecutableFile(atPath: Self.executable.path), "build the Editor executable first")
+        session.playHostLauncher = PlayHostLauncher(executable: Self.executable)
+        try call(session, "project.new", ["path": folder.appendingPathComponent("Game").path])
+        session.assets?.waitForAll()
+        return (session, folder)
+    }
+
+    @Test func editsDuringPlayGoToTheGame() throws {
+        let session = try makeSession()
+        defer { unload(session) }
+        let world = session.world
+        let spinning = spawn(session, "Spinner", [Transform(), try spinner()])
+        session.play(paused: true)
+        let host = try #require(session.playHost)
+        try session.commands.run(PlayStepCommand.self, .init(frames: 5))
+        #expect(frames("Spinner", of: spinning, in: world) == 5)
+        #expect(host.stats.edits == 0)
+
+        // An Inspector field edit, a gizmo drag and a rename, then a frame there.
+        world.modify(Transform.self, for: spinning) { $0.position.x = 10 }
+        world.add(try component("Spinner", #"{"speed": 1, "drift": 6, "spawnEvery": 0, "frames": 5}"#), to: spinning)
+        world.add(Name("Renamed"), to: spinning)
+        // A new entity (Create), with the game's component: the game runs it.
+        let made = spawn(session, "Made", [Transform(position: Vec3(0, 3, 0)), try spinner()])
+        try session.commands.run(PlayStepCommand.self, .init(frames: 1))
+        let x = try #require(world.get(Transform.self, for: spinning)?.position.x)
+        #expect(abs(x - (10 + 6.0 / 60)) < 1e-4)
+        #expect(frames("Spinner", of: spinning, in: world) == 6)
+        #expect(world.get(Name.self, for: spinning)?.value == "Renamed")
+        #expect(frames("Spinner", of: made, in: world) == 1)
+        #expect(host.stats.edits >= 2)
+
+        // Remove a component, reparent, then delete.
+        let spinnerType = try #require(ComponentRegistry.type(named: "Spinner"))
+        world.remove(spinnerType, from: made)
+        world.setParent(made, to: spinning)
+        let resting = world.get(Transform.self, for: made)
+        try session.commands.run(PlayStepCommand.self, .init(frames: 2))
+        #expect(world.component(named: "Spinner", of: made) == nil)
+        #expect(world.get(Transform.self, for: made) == resting)
+        #expect(world.parent(of: made) == spinning)
+        let madeID = try #require(world.id(of: made))
+        world.despawn(made)
+        try session.commands.run(PlayStepCommand.self, .init(frames: 2))
+        #expect(world.entity(for: madeID) == nil)
+        #expect(frames("Spinner", of: spinning, in: world) == 10)
+
+        // Real time without edits sends none; the game process's timings come with the frames.
+        let edits = host.stats.edits
+        session.setPaused(false)
+        tick(session, seconds: 5) { host.profile != nil && session.playFrame >= 40 }
+        #expect(host.stats.edits == edits)
+        let profile = try #require(host.profile)
+        #expect(profile.frameMS > 0 && profile.frames > 0 && profile.entities >= 1)
+        #expect(profile.systems.contains { $0.name == "crash.spin" })
+        #expect(session.playStateResult.host?.game != nil)
+
+        // Stop: the scene as it was at Play.
+        session.stop()
+        #expect(world.get(Transform.self, for: spinning)?.position == .zero)
+        #expect(world.get(Name.self, for: spinning)?.value == "Spinner")
+        #expect(world.entity(for: madeID) == nil)
+    }
+
+    @Test func raycastAndPhysicsQueriesSeeTheLiveGame() throws {
+        let session = try makeSession()
+        defer { unload(session) }
+        let world = session.world
+        let cube = try #require(session.create(.cube))
+        let entity = try #require(world.entity(for: cube))
+        world.add(try component("Spinner", #"{"speed": 0, "drift": 0.5, "spawnEvery": 0, "frames": 0}"#), to: entity)
+        world.add(Collider(.box(halfExtents: Vec3(0.5, 0.5, 0.5))), to: entity)
+        let ray = SceneRaycastCommand.Arguments(origin: Vec3(0.9, 5, 0), direction: Vec3(0, -1, 0))
+        #expect(try session.commands.run(SceneRaycastCommand.self, ray).hit == false)
+        session.play(paused: true)
+        #expect(session.isPlayingOutOfProcess)
+        try session.commands.run(PlayStepCommand.self, .init(frames: 60))
+        // The cube moved half a metre in the game: the ray now hits it (picking reads the mirror).
+        let hit = try session.commands.run(SceneRaycastCommand.self, ray)
+        #expect(hit.hit && hit.entity == cube)
+        // Physics answers from the game's own physics world.
+        let probe = try call(session, "physics.materialAt", ["point": [0.9, 2, 0], "distance": 5])
+        #expect(probe["hit"] as? Bool == true)
+        #expect(probe["entity"] as? String == cube.description)
+        session.stop()
+    }
+
+    @Test func visualScriptBreakpointPausesInTheGameProcess() throws {
+        let (session, folder) = try projectSession()
+        defer {
+            if session.isPlaying { session.stop() }
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let id = try #require(session.create(.empty))
+        let created = try call(session, "vscript.new", ["name": "tick", "template": "timer", "target": id.description])
+        let asset = try #require((created["asset"] as? String).flatMap(AssetID.init))
+        try call(session, "vscript.edit", ["asset": "asset:\(asset)", "updateNodes": [["id": "log", "breakpoint": true]]])
+        let workspace = VisualScriptWorkspace(session: session)
+        #expect(workspace.open(asset))
+        session.openVisualScript = asset
+        session.play()
+        #expect(session.isPlayingOutOfProcess)
+        // The breakpoint is in the game's process; the pause shows here.
+        tick(session, seconds: 15) { session.isPaused }
+        #expect(session.isPaused)
+        #expect(session.visualScriptStep != nil)
+        #expect(session.playStateResult.paused)
+        var state = try call(session, "vscript.step")
+        #expect(state["atBreakpoint"] as? Bool == true)
+        #expect((state["step"] as? [String: Any])?["node"] as? String == "log")
+        #expect(session.visualScriptLive(watching: asset)?.lastBreakNode == "log")
+        workspace.update()
+        #expect(workspace.canvas.pausedAt == "log")
+        // Continue resumes play there and here.
+        state = try call(session, "vscript.step", ["mode": "continue"])
+        #expect(state["paused"] as? Bool == false)
+        #expect(!session.isPaused && session.visualScriptStep == nil)
+        session.stop()
+    }
+
+    @Test func gameUIButtonClickedInTheEditorReachesTheGame() throws {
+        let (session, folder) = try projectSession()
+        defer {
+            if session.isPlaying { session.stop() }
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let project = try #require(session.project)
+        let ui = project.assetsURL.appendingPathComponent("UI", isDirectory: true)
+        try FileManager.default.createDirectory(at: ui, withIntermediateDirectories: true)
+        try Data(#"{"widgets": [{"id": "go", "type": "button", "text": "Go", "event": "go", "width": 120, "height": 40}]}"#.utf8)
+            .write(to: ui.appendingPathComponent("menu.ui"))
+        session.assets?.refresh()
+        let layout = try #require(session.assets?.id(forPath: "UI/menu.ui"))
+        let id = try #require(session.create(.empty))
+        let created = try call(session, "vscript.new", ["name": "clicks", "target": id.description])
+        let asset = try #require((created["asset"] as? String).flatMap(AssetID.init))
+        let graph: [String: Any] = [
+            "variables": [["name": "clicks", "type": "int"]],
+            "nodes": [["id": "start", "type": "event.start"],
+                      ["id": "show", "type": "ui.show", "inputs": ["layout": "asset:\(layout)", "name": "menu"]],
+                      ["id": "button", "type": "event.uiButton", "config": ["view": "menu"]],
+                      ["id": "count", "type": "var.set", "config": ["variable": "clicks"], "inputs": ["value": 1]]],
+            "links": [["from": "start.out", "to": "show.in"], ["from": "button.out", "to": "count.in"]],
+        ]
+        try call(session, "vscript.set", ["asset": "asset:\(asset)", "graph": graph])
+        session.openVisualScript = asset
+        session.play()
+        let host = try #require(session.playHost)
+        let layer = try #require(session.world.gameUI)
+        // The layout the graph showed there shows here.
+        tick(session, seconds: 10) { !layer.shownViews.isEmpty }
+        let view = try #require(layer.shownViews.first?.view)
+        #expect(view.build.widget("go") != nil)
+        tick(session, seconds: 5) { host.scripts?.instances.first != nil }
+        #expect(host.scripts?.instances.first?.variables["clicks"] == "0")
+        // Clicked here (the button's own path), handled there: the graph counted it.
+        #expect(view.press("go"))
+        tick(session, seconds: 5) { host.scripts?.instances.first?.variables["clicks"] == "1" }
+        #expect(host.scripts?.instances.first?.variables["clicks"] == "1")
+        session.stop()
+        #expect(layer.shownViews.isEmpty || session.world.gameUI == nil)
+    }
+
+    @Test func dialogueShowsInTheEditorsBoxAndAnswersGoBack() throws {
+        let (session, folder) = try projectSession()
+        defer {
+            if session.isPlaying { session.stop() }
+            try? FileManager.default.removeItem(at: folder)
+        }
+        try call(session, "dialogue.new", ["name": "npc"])
+        session.assets?.waitForAll()
+        session.world.spawn(DialoguePlayer(dialogue: "npc.dialogue", autoStart: true))
+        let box = DialogueBox()
+        box.charactersPerSecond = 0
+        session.dialoguePresenter = box
+        session.play()
+        let host = try #require(session.playHost)
+        tick(session, seconds: 10) { host.dialogue?.state != nil && host.dialogue?.state != .idle }
+        guard case .line(let first)? = host.dialogue?.state else { Issue.record("expected the first line, got \(String(describing: host.dialogue))"); return }
+        #expect(first.text == "Hello there, traveler.")
+        #expect(!box.isHidden)
+        // Continue in the box here: the game's conversation moves on.
+        box.continueOrComplete()
+        tick(session, seconds: 5) { host.dialogue?.state != .line(first) }
+        #expect(host.dialogue?.state != .line(first))
+        session.stop()
+        #expect(box.isHidden)
+    }
+
+    @Test func assetsTheLibraryLacksAreImportedOnRequest() throws {
+        let (session, folder) = try projectSession()
+        defer {
+            if session.isPlaying { session.stop() }
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let project = try #require(session.project)
+        // A layout written after the editor's last scan: not in its Library.
+        let ui = project.assetsURL.appendingPathComponent("UI", isDirectory: true)
+        try FileManager.default.createDirectory(at: ui, withIntermediateDirectories: true)
+        try Data(#"{"widgets": [{"id": "late", "type": "label", "text": "Late"}]}"#.utf8).write(to: ui.appendingPathComponent("late.ui"))
+        session.world.spawn(UILayoutPlayer(layout: "UI/late.ui"))
+        session.play()
+        let host = try #require(session.playHost)
+        try session.commands.run(PlayStepCommand.self, .init(frames: 3))
+        #expect(host.stats.importRequests >= 1)
+        let id = try #require(session.assets?.id(forPath: "UI/late.ui"))
+        #expect(session.assets?.record(id)?.importError == nil)
+        #expect(FileManager.default.fileExists(atPath: project.libraryURL.appendingPathComponent("Artifacts/\(id)").path))
+        #expect(!session.log.entries.contains { $0.message.contains("not imported yet") })
+        // The layout loaded there too (its view's values would come back; at least no failure).
+        #expect(session.isPlaying)
+        session.stop()
+    }
+
+    @Test func debugPlayWaitsForADebuggerThenContinues() throws {
+        let session = try makeSession(watchdog: 1)
+        defer { unload(session) }
+        spawn(session, "Spinner", [Transform(), try spinner()])
+        var state = try session.commands.run(PlayStartCommand.self, .init(debug: true))
+        let host = try #require(session.playHost)
+        #expect(host.debug)
+        tick(session, seconds: 5) { host.waitingForDebugger }
+        state = session.playStateResult
+        #expect(state.waitingForDebugger == true && state.debuggerAttached == false && state.hostPID == host.process.processIdentifier)
+        #expect(session.log.entries.contains { $0.message.contains("lldb -p \(host.process.processIdentifier)") })
+        // Longer than the watchdog: still waiting, not "hung".
+        tick(session, seconds: 2.5) { false }
+        #expect(session.isPlaying && session.lastPlayCrash == nil && session.playFrame == 0)
+        state = try session.commands.run(PlayContinueCommand.self, NoArguments())
+        #expect(state.waitingForDebugger == false)
+        tick(session, seconds: 10) { session.playFrame >= 5 }
+        #expect(session.playFrame >= 5)
+        session.stop()
+        #expect(!session.commands.isAvailable(PlayContinueCommand.self))
+    }
+
+    @Test func linuxBacktracesAreSymbolizedOrLeftAsModuleOffsets() throws {
+        // glibc's backtrace_symbols lines parse like macOS ones.
+        let frame = try #require(EditorPlayHost.parse("/tmp/game/libGame-2.so($s4Game5crashyyF+0x1c) [0x7f0000001234]"))
+        #expect(frame.image == "libGame-2.so" && frame.address == 0x7f00_0000_1234 && frame.symbol == "$s4Game5crashyyF")
+        #expect(EditorPlayHost.parse("/tmp/game/libGame-2.so(+0x1c) [0x10]")?.symbol == "0x10")
+        // addr2line -f / llvm-symbolizer GNU output: function, then file:line per address.
+        let named = EditorPlayHost.parseSymbolizer("$s4Game5crashyyF\n/src/Game/Crash.swift:12\n??\n??:0\n", count: 2)
+        #expect(named.count == 2 && named[1] == nil)
+        #expect(named[0]?.hasPrefix("Game.crash()") == true && named[0]?.hasSuffix(" (Crash.swift:12)") == true, "\(named)")
+        // No tool: module offsets, readable and ready for either tool later.
+        #expect(EditorPlayHost.symbolizeWithoutAtos(module: "/x/libGame.so", base: 0x1000, addresses: [0x1010, 0x2000], tools: ["/nonexistent/addr2line"])
+                == ["libGame.so+0x10", "libGame.so+0x1000"])
+        // A tool (a stand-in printing addr2line's answer) names what it knows, offsets the rest.
+        let script = FileManager.default.temporaryDirectory.appendingPathComponent("fake-addr2line-\(UUID().uuidString)")
+        try "#!/bin/sh\nprintf 'crash()\\n/src/Crash.swift:7\\n??\\n??:0\\n'\n".write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        defer { try? FileManager.default.removeItem(at: script) }
+        #expect(EditorPlayHost.symbolizeWithoutAtos(module: "/x/libGame.so", base: 0x1000, addresses: [0x1010, 0x1020], tools: [script.path])
+                == ["crash() (Crash.swift:7)", "libGame.so+0x20"])
     }
 }
