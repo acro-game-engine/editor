@@ -16,6 +16,14 @@ import Glibc
 // and time scale are the same code. After every frame it sends the world (a `WorldMirrorSource`
 // delta), the play state and its console to the editor.
 //
+// Phase 2: edits made in the editor arrive as `WorldMirrorEdits` and apply before the next tick;
+// the game UI layer's layouts (and the dialogue box's conversation) go to the editor with the
+// frames and the widgets used there come back as events (delivered to the same layout here);
+// assets the read-only Library hasn't imported are imported by the editor on request
+// (`AssetDatabase.importRequester`, answered on the reader thread so a waiting loader thread
+// needn't involve the main one); the visual script tab's graph and the breakpoint trace, and
+// the process's own timings, go with the frames. Debug Play waits for `debugContinue` first.
+//
 // A crash here (a trap in game code, a bad pointer) ends only this process: the engine's
 // `CrashReporter` writes a report with the backtrace into `ENGINE_CRASH_DIR` (the editor gives
 // each session a folder) before the process dies, and the editor reads it. SIGUSR1 (the editor's
@@ -32,20 +40,43 @@ public enum PlayHostChild {
     private static var out: FileHandle?
     private static var logMark = 0
     private static let inbox = EngineMessageInbox()
+    private static let messages = PlayHostInbox()
+    private static let imports = PlayHostImportWaiters()
     private static var lastUI: PlayHostUIState?
+    private static var lastDialogue: PlayHostDialogue?
+    private static var lastScripts: PlayHostVisualScripts?
     private static var lastHeartbeat = Date()
+    private static var controlSequence = 0
+    private static var watchedScript = ""
+    private static let dialogue = PlayHostDialogueProxy()
+    /// Timings since the last `PlayHostProfile`.
+    private static var profileFrames = 0
+    private static var profileTime = 0.0
+    private static var profileMax = 0.0
+    private static var profileMirror = 0.0
+    private static var profileSystems: [String: UInt64] = [:]
+    private static var lastProfile = Date()
 
     public static func run() -> Never {
         out = takeOverStandardOutput()
+        PlayHostChildOutput.handle = out
         CrashReporter.install()
         CrashReporter.setInfo("Process", "editor play host")
         installWatchdogSignal()
         inbox.install()
         let input = PlayHostUnchecked(FileHandle.standardInput)
-        let messages = PlayHostInbox()
+        let messages = messages, imports = imports
         let reader = Thread {
             let input = input.value
-            while let message = PlayHostWire.readMessage(input) { messages.push(.message(message.kind, message.payload)) }
+            while let message = PlayHostWire.readMessage(input) {
+                // Import replies go straight to the thread waiting for them (maybe the main one).
+                if message.kind == PlayHostMessageKind.importReply.rawValue {
+                    imports.answer(message.payload)
+                } else {
+                    messages.push(.message(message.kind, message.payload))
+                }
+            }
+            imports.cancelAll()
             messages.push(.closed)
         }
         reader.stackSize = 1 << 20
@@ -90,9 +121,7 @@ public enum PlayHostChild {
 
     private static func send(_ kind: PlayHostMessageKind, _ payload: Data = Data()) {
         guard let out else { return }
-        do {
-            try out.write(contentsOf: PlayHostWire.frame(kind, payload))
-        } catch {
+        if !PlayHostChildOutput.write(out, PlayHostWire.frame(kind, payload)) {
             // The editor went away.
             exit(0)
         }
@@ -113,8 +142,10 @@ public enum PlayHostChild {
             if let size = tick.screenSize { session.gameInput.screenSize = size }
             session.forwardToGame(tick.events.compactMap(\.event))
             session.assets?.pump()
+            let started = Date()
             session.tick(dt: tick.dt)
             audio?.update(dt: tick.dt)
+            noteFrame(seconds: Date().timeIntervalSince(started))
             sendFrame()
         case .command?:
             guard let session, let command = try? JSONDecoder().decode(PlayHostCommand.self, from: payload) else { return }
@@ -130,11 +161,38 @@ public enum PlayHostChild {
             send(.reply, PlayHostWire.json(reply))
         case .control?:
             guard let session, let control = try? JSONDecoder().decode(PlayHostControl.self, from: payload) else { return }
-            if let paused = control.paused { session.setPaused(paused) }
+            if let sequence = control.sequence { controlSequence = max(controlSequence, sequence) }
+            if let paused = control.paused {
+                // Resuming from a breakpoint forgets its trace, as the Visual Script tab's Continue does.
+                if !paused, session.visualScriptStep != nil { session.visualScriptRuntime?.clearTrace(); session.visualScriptStep = nil }
+                session.setPaused(paused)
+            }
             if let scale = control.timeScale { session.timeScale = scale }
+            if let audio {
+                if let volume = control.audioVolume { audio.master.volume = volume }
+                if let muted = control.audioMuted { audio.master.isMuted = muted }
+            }
+            if let watched = control.watchedScript { watchedScript = watched }
             flushLog()
+        case .edits?:
+            guard let session, let mirror, let edits = try? WorldMirrorEdits(decoding: [UInt8](payload)) else { return }
+            mirror.apply(edits) { name, error in session.log.warning("Play host: an edit of \(name) didn't apply: \(error)") }
+            session.world.propagateTransforms()
+        case .uiEvent?:
+            guard let session, let event = try? JSONDecoder().decode(PlayHostUIEvent.self, from: payload), let layer = session.world.gameUI else { return }
+            let view = event.view.flatMap { layer.shownView(id: $0) } ?? event.entity.flatMap { session.world.entity(for: $0) }.flatMap { layer.view(for: $0) }
+            view?.deliver(UIBuildEvent(name: event.name, widget: event.widget, value: event.value, key: event.key))
+        case .dialogue?:
+            guard let answer = try? JSONDecoder().decode(PlayHostDialogueAnswer.self, from: payload) else { return }
+            if answer.advance == true { dialogue.runner?.advance() }
+            if let index = answer.choose { dialogue.runner?.choose(index) }
+        case .assetsChanged?:
+            guard let assets = session?.assets, let ids = try? JSONDecoder().decode([String].self, from: payload) else { return }
+            assets.scan()
+            for id in ids.compactMap(AssetID.init) where assets.record(id) != nil { assets.reimport(id) }
         case .stop?:
             flushLog()
+            audio?.stopAll(fade: 0)
             exit(0)
         default:
             break
@@ -147,7 +205,29 @@ public enum PlayHostChild {
         exit(3)
     }
 
+    /// Debug Play: says where to attach, then waits for the editor's go-ahead (other messages
+    /// wait their turn; Stop or the editor going away ends the process).
+    private static func waitForDebugger() {
+        let pid = ProcessInfo.processInfo.processIdentifier
+        send(.waitingForDebugger, PlayHostWire.json(PlayHostReady(pid: pid)))
+        var held: [PlayHostInbox.Event] = []
+        while true {
+            for event in messages.take(waitingUntil: Date().addingTimeInterval(0.1)) {
+                switch event {
+                case .message(let kind, _) where kind == PlayHostMessageKind.debugContinue.rawValue:
+                    for event in held { messages.push(event) }
+                    return
+                case .message(let kind, _) where kind == PlayHostMessageKind.stop.rawValue: exit(0)
+                case .closed: exit(0)
+                default: held.append(event)
+                }
+            }
+        }
+    }
+
     private static func begin(_ start: PlayHostStart, scene: Data) throws {
+        if start.debug == true { waitForDebugger() }
+        WorldMirror.registerStandardChannels()
         let log = EditorLog()
         log.echoesToStandardOutput = false
         let session = EditorSession(document: EditorDocument(), log: log)
@@ -155,9 +235,19 @@ public enum PlayHostChild {
         if start.audio {
             let audio = AudioSystem.makeDefault()
             self.audio = audio
+            if let volume = start.audioVolume { audio.master.volume = volume }
+            if let muted = start.audioMuted { audio.master.isMuted = muted }
             session.audioProvider = { audio }
         }
-        if let project = start.project { try session.openProjectForPlayHost(path: project) }
+        // Conversations show in the editor's dialogue box; its answers come back as `dialogue`.
+        session.dialoguePresenter = dialogue
+        let imports = imports
+        let requester: @Sendable (AssetID, String) -> Bool = { id, path in
+            imports.request(asset: id.description, path: path) { payload in
+                PlayHostChildOutput.write(PlayHostChildOutput.handle, PlayHostWire.frame(.importRequest, payload))
+            }
+        }
+        if let project = start.project { try session.openProjectForPlayHost(path: project, importRequester: requester) }
         var ready = PlayHostReady(pid: ProcessInfo.processInfo.processIdentifier)
         if let module = start.module {
             let report = try session.gameModule.loadForPlayHost(URL(fileURLWithPath: module))
@@ -178,6 +268,7 @@ public enum PlayHostChild {
             }
         }
         session.play(paused: start.paused)
+        session.world.systemTimer = WorldSystemTimer()
         let mirror = WorldMirrorSource(world: session.world)
         mirror.onEncodingFailure = { name, error in session.log.warning("Play host: \(name) isn't mirrored to the editor: \(error)") }
         self.mirror = mirror
@@ -185,22 +276,81 @@ public enum PlayHostChild {
         sendFrame()
     }
 
-    /// The world's change since the last frame, the play state and the game UI, then the console.
+    /// The world's change since the last frame, the play state, the game UI, the dialogue, the
+    /// visual script tab's graph and (every half second) the timings, then the console.
     private static func sendFrame() {
         guard let session, let mirror else { return }
         inbox.drain(into: session.log)
+        let started = Date()
         let (bytes, _) = mirror.nextFrame()
         var header = PlayHostFrameHeader(state: session.playStateResult, mouseCaptured: session.gameInput.isMouseCaptured)
+        header.edits = mirror.appliedEdits
+        header.control = controlSequence
         if let layer = session.world.gameUI {
-            let ui = PlayHostUIState(values: layer.values, layouts: layer.shownLayouts.map { PlayHostShownLayout(layout: $0.layout, order: $0.order) })
+            let ui = uiState(layer, world: session.world)
             if ui != lastUI {
                 header.ui = ui
                 lastUI = ui
             }
         }
+        let shown = PlayHostDialogue(state: dialogue.runner.map(\.state), layout: dialogue.layout)
+        if shown != lastDialogue {
+            header.dialogue = shown
+            lastDialogue = shown
+        }
+        let scripts = session.visualScriptLiveState(watching: watchedScript)
+        if scripts != lastScripts {
+            header.scripts = scripts ?? PlayHostVisualScripts(watched: "", instances: [], steps: nil, step: nil, truncated: false, lastBreakNode: nil)
+            lastScripts = scripts
+        }
+        if let timer = session.world.systemTimer {
+            for (name, ns) in timer.take() { profileSystems[name, default: 0] &+= ns }
+        }
+        profileMirror += Date().timeIntervalSince(started)
+        if Date().timeIntervalSince(lastProfile) >= 0.5, profileFrames > 0 {
+            header.profile = takeProfile(session)
+        }
         lastHeartbeat = Date()
         send(.frame, PlayHostWire.prefixed(PlayHostWire.json(header), Data(bytes)))
         flushLog()
+    }
+
+    private static func noteFrame(seconds: Double) {
+        profileFrames += 1
+        profileTime += seconds
+        profileMax = max(profileMax, seconds)
+    }
+
+    private static func takeProfile(_ session: EditorSession) -> PlayHostProfile {
+        let frames = max(profileFrames, 1)
+        let systems = profileSystems.map { PlayHostSystemTime(name: $0.key, ms: Double($0.value) / 1e6 / Double(frames)) }
+            .sorted { $0.ms > $1.ms }.prefix(24)
+        let profile = PlayHostProfile(frameMS: profileTime * 1000 / Double(frames), maxFrameMS: profileMax * 1000,
+                                      mirrorMS: profileMirror * 1000 / Double(frames), systems: Array(systems),
+                                      residentMB: PlayHostChildOutput.residentMegabytes(), entities: session.world.entityCount, frames: profileFrames)
+        profileFrames = 0
+        profileTime = 0
+        profileMax = 0
+        profileMirror = 0
+        profileSystems = [:]
+        lastProfile = Date()
+        return profile
+    }
+
+    /// The layer as the editor shows it: values, every shown layout and the components' layouts' own values.
+    private static func uiState(_ layer: GameUILayer, world: World) -> PlayHostUIState {
+        let views = layer.shownViews.map { shown -> PlayHostUIView in
+            var source: String? = shown.source.isEmpty ? nil : shown.source
+            if source == nil, let asset = shown.view.followedAssetID { source = AssetReference(asset).description }
+            return PlayHostUIView(id: shown.id, order: shown.order, source: source, build: source == nil ? shown.view.build : nil,
+                                  values: shown.view.values, shown: shown.view.isShown)
+        }
+        var entityValues: [EntityID: [String: JSONValue]] = [:]
+        world.query(UILayoutPlayer.self) { entity, _ in
+            guard let id = world.id(of: entity), let view = layer.view(for: entity), !view.values.isEmpty else { return }
+            entityValues[id] = view.values
+        }
+        return PlayHostUIState(values: layer.values, views: views, entityValues: entityValues.isEmpty ? nil : entityValues)
     }
 
     private static func flushLog() {
@@ -210,8 +360,8 @@ public enum PlayHostChild {
         if !lines.isEmpty { send(.log, PlayHostWire.json(lines)) }
     }
 
-    /// Where the library at `path` is mapped (macOS; nil elsewhere): `atos` needs it to name the
-    /// game's frames in a backtrace.
+    /// Where the library at `path` is mapped (macOS and Linux; nil elsewhere): `atos`,
+    /// `llvm-symbolizer` and `addr2line` need it to name the game's frames in a backtrace.
     private static func loadAddress(ofImageAt path: String) -> UInt64? {
         #if canImport(Darwin)
         let name = (path as NSString).lastPathComponent
@@ -220,8 +370,111 @@ public enum PlayHostChild {
                   let header = _dyld_get_image_header(i) else { continue }
             return UInt64(UInt(bitPattern: header))
         }
-        #endif
         return nil
+        #elseif os(Linux)
+        // The lowest mapping of the file in /proc/self/maps ("start-end perms offset dev inode path").
+        guard let maps = try? String(contentsOfFile: "/proc/self/maps", encoding: .utf8) else { return nil }
+        let name = (path as NSString).lastPathComponent
+        var lowest: UInt64?
+        for line in maps.split(separator: "\n") where (line.split(separator: " ").last.map { ($0 as Substring).hasSuffix("/" + name) } ?? false) {
+            guard let start = line.split(separator: "-").first.flatMap({ UInt64($0, radix: 16) }) else { continue }
+            lowest = min(lowest ?? start, start)
+        }
+        return lowest
+        #else
+        return nil
+        #endif
+    }
+}
+
+/// The child's stdout for messages, written from the main thread and from asset loader
+/// threads (import requests): one writer at a time.
+enum PlayHostChildOutput {
+    nonisolated(unsafe) static var handle: FileHandle?
+    private static let lock = NSLock()
+
+    @discardableResult
+    static func write(_ handle: FileHandle?, _ data: Data) -> Bool {
+        guard let handle = handle ?? self.handle else { return false }
+        lock.lock()
+        defer { lock.unlock() }
+        do {
+            try handle.write(contentsOf: data)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// This process's resident memory in MB (macOS: the task's; Linux: /proc/self/statm).
+    static func residentMegabytes() -> Double? {
+        #if canImport(Darwin)
+        var info = mach_task_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count) }
+        }
+        return result == KERN_SUCCESS ? Double(info.resident_size) / 1_048_576 : nil
+        #elseif os(Linux)
+        guard let text = try? String(contentsOfFile: "/proc/self/statm", encoding: .utf8),
+              let pages = text.split(separator: " ").dropFirst().first.flatMap({ Double($0) }) else { return nil }
+        return pages * Double(sysconf(Int32(_SC_PAGESIZE))) / 1_048_576
+        #else
+        return nil
+        #endif
+    }
+}
+
+/// Import requests waiting for the editor's reply (`PlayHostImportReply`), by id. Any thread.
+final class PlayHostImportWaiters: @unchecked Sendable {
+    private let condition = NSCondition()
+    private var nextID = 1
+    private var answers: [Int: Bool] = [:]
+    private var closed = false
+
+    /// Sends a request with `send` and waits for its answer (false when the editor went away).
+    func request(asset: String, path: String, send: (Data) -> Void) -> Bool {
+        condition.lock()
+        let id = nextID
+        nextID += 1
+        let isClosed = closed
+        condition.unlock()
+        if isClosed { return false }
+        send(PlayHostWire.json(PlayHostImportRequest(id: id, asset: asset, path: path)))
+        condition.lock()
+        defer { condition.unlock() }
+        while answers[id] == nil, !closed { condition.wait() }
+        return answers.removeValue(forKey: id) ?? false
+    }
+
+    func answer(_ payload: Data) {
+        guard let reply = try? JSONDecoder().decode(PlayHostImportReply.self, from: payload) else { return }
+        condition.lock()
+        answers[reply.id] = reply.imported
+        condition.broadcast()
+        condition.unlock()
+    }
+
+    func cancelAll() {
+        condition.lock()
+        closed = true
+        condition.broadcast()
+        condition.unlock()
+    }
+}
+
+/// The child's dialogue presenter: keeps the runner shown (the frames carry its state to the
+/// editor's dialogue box, whose answers come back as `dialogue` messages).
+@MainActor
+final class PlayHostDialogueProxy: DialoguePresenter {
+    private(set) var runner: DialogueRunner?
+    private(set) var layout = ""
+
+    func present(_ runner: DialogueRunner?) { present(runner, layout: "") }
+
+    func present(_ runner: DialogueRunner?, layout: String) {
+        self.runner = runner
+        self.layout = layout
     }
 }
 

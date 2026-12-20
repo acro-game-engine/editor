@@ -115,6 +115,10 @@ public struct PlayHostStats: Codable, Equatable, Sendable {
     public var nextFrame = 0
     /// Seconds from Play to the first frame (child start, module, project and scene).
     public var startSeconds = 0.0
+    /// Entities edited in the editor and sent to the game while playing.
+    public var edits = 0
+    /// The game process's own timings and memory (every half second).
+    public var game: PlayHostProfile?
 }
 
 /// What the stdout and stderr reader threads hand the main thread.
@@ -199,6 +203,9 @@ public final class EditorPlayHost {
     /// Play commands that run in the child (their results come from its session).
     public static let forwardedCommands: Set<CommandID> = [
         PlayStepCommand.id, InputInjectCommand.id, InputClearCommand.id, InputStateCommand.id, "input.action", "input.gamepad",
+        // Live physics and the character controller's state (the editor's world has no physics
+        // while it mirrors), and the visual script debugger (the runtime and its trace are there).
+        "physics.materialAt", "character.state", "character.action", "vscript.step",
     ]
     /// How long a tick waits for its frame before the editor goes on with its own frame.
     public static var sameFrameBudget = 0.006
@@ -224,6 +231,23 @@ public final class EditorPlayHost {
     /// The game UI layer's state as of the last frame that changed it.
     private(set) var ui: PlayHostUIState?
     private(set) var uiChanged = false
+    /// The conversation shown, the watched graph's live state and the process's timings, as
+    /// of the last frame that changed them.
+    private(set) var dialogue: PlayHostDialogue?
+    private(set) var dialogueChanged = false
+    public private(set) var scripts: PlayHostVisualScripts?
+    public private(set) var profile: PlayHostProfile?
+    /// Debug Play: no watchdog; `waitingForDebugger` until `continueDebugging()`.
+    public let debug: Bool
+    public private(set) var waitingForDebugger = false
+    /// Asked to import an asset the child's read-only Library doesn't have (id, path); true
+    /// when it was imported.
+    var onImportRequest: ((AssetID, String) -> Bool)?
+    /// The last control message sent, and the last the child said it applied.
+    private var controlSequence = 0
+    private var appliedControl = 0
+    private var watchedScript: String?
+    private var audioSettings: (volume: Float, muted: Bool)?
 
     private let launched = Date()
     private var lastHeard = Date()
@@ -238,13 +262,15 @@ public final class EditorPlayHost {
     private var stopping = false
     private var startError: String?
 
-    private init(process: Process, toChild: FileHandle, crashFolder: URL, mirror: WorldMirrorTarget, session: EditorSession, watchdog: Double) {
+    private init(process: Process, toChild: FileHandle, crashFolder: URL, mirror: WorldMirrorTarget, session: EditorSession, watchdog: Double,
+                 debug: Bool) {
         self.process = process
         self.toChild = toChild
         self.crashFolder = crashFolder
         self.mirror = mirror
         self.session = session
         self.watchdog = watchdog
+        self.debug = debug
     }
 
     /// Starts the child and sends it the scene. `baseline`: the editor world captured just
@@ -276,7 +302,8 @@ public final class EditorPlayHost {
 
         let mirror = WorldMirrorTarget(world: session.world, baseline: baseline)
         let host = EditorPlayHost(process: process, toChild: stdin.fileHandleForWriting, crashFolder: crashFolder, mirror: mirror,
-                                  session: session, watchdog: watchdog)
+                                  session: session, watchdog: watchdog, debug: start.debug == true)
+        host.audioSettings = start.audioVolume.map { ($0, start.audioMuted ?? false) }
         mirror.onDecodingFailure = { [weak session] name, error in session?.log.warning("Play: \(name) from the game didn't decode: \(error)") }
         let inbox = host.inbox
         let handles = PlayHostUnchecked((stdout.fileHandleForReading, stderr.fileHandleForReading))
@@ -312,9 +339,74 @@ public final class EditorPlayHost {
         }
     }
 
-    func setPaused(_ paused: Bool) { send(.control, PlayHostWire.json(PlayHostControl(paused: paused))) }
-    func setTimeScale(_ scale: Double) { send(.control, PlayHostWire.json(PlayHostControl(timeScale: scale))) }
+    private func sendControl(_ control: PlayHostControl) {
+        var control = control
+        controlSequence += 1
+        control.sequence = controlSequence
+        send(.control, PlayHostWire.json(control))
+    }
+
+    func setPaused(_ paused: Bool) { sendControl(PlayHostControl(paused: paused)) }
+    func setTimeScale(_ scale: Double) { sendControl(PlayHostControl(timeScale: scale)) }
     func forward(_ events: [InputEvent]) { pendingEvents += events }
+
+    /// The game's master volume and mute (sent when they change).
+    func setAudio(volume: Float, muted: Bool) {
+        guard audioSettings.map({ $0.volume != volume || $0.muted != muted }) ?? true else { return }
+        audioSettings = (volume, muted)
+        sendControl(PlayHostControl(audioVolume: volume, audioMuted: muted))
+    }
+
+    /// The graph whose live state the child sends (the Visual Script tab's; nil: none).
+    func watch(script: AssetID?) {
+        let key = script?.description ?? ""
+        guard key != watchedScript else { return }
+        watchedScript = key
+        sendControl(PlayHostControl(watchedScript: key))
+    }
+
+    /// Whether the child's play state is newer than every pause / resume sent from here (so a
+    /// pause it reports started there: a breakpoint, a step).
+    var childStateIsCurrent: Bool { appliedControl >= controlSequence }
+
+    /// Edits made to the world here since the mirror last wrote it go to the child (before
+    /// anything else that reads the world there).
+    func sendEdits() {
+        guard crash == nil, !stopping, let edits = mirror.takeLocalEdits() else { return }
+        do {
+            send(.edits, Data(try edits.encoded()))
+            stats.edits += edits.entities.count
+        } catch {
+            session.log.warning("Play: an edit couldn't be sent to the game: \(error)")
+        }
+    }
+
+    /// A widget of a game UI layout was used here: the child's copy of the layout gets it.
+    func sendUIEvent(view: Int?, entity: EntityID?, _ event: UIBuildEvent) {
+        sendEdits()
+        send(.uiEvent, PlayHostWire.json(PlayHostUIEvent(view: view, entity: entity, name: event.name, widget: event.widget, value: event.value,
+                                                         key: event.key)))
+    }
+
+    /// The player continued past the line or chose an option in the editor's dialogue box.
+    func sendDialogue(_ answer: PlayHostDialogueAnswer) { send(.dialogue, PlayHostWire.json(answer)) }
+
+    /// Assets the editor reimported: the child reloads them from the Library.
+    func assetsChanged(_ ids: [AssetID]) {
+        guard !ids.isEmpty else { return }
+        send(.assetsChanged, PlayHostWire.json(ids.map(\.description)))
+    }
+
+    /// Debug Play: the child goes on (a debugger attached, or not).
+    func continueDebugging() {
+        guard waitingForDebugger else { return }
+        waitingForDebugger = false
+        lastHeard = Date()
+        send(.debugContinue)
+    }
+
+    /// Whether a debugger is attached to the child (macOS: P_TRACED; Linux: TracerPid).
+    public var isBeingDebugged: Bool { Self.isTraced(process.processIdentifier) }
 
     /// Ends the session: the child is told to exit, then terminated if it doesn't.
     func stop() {
@@ -338,6 +430,8 @@ public final class EditorPlayHost {
     /// tick and waits briefly for its frame. Returns the crash once the child died or hung.
     func update(dt: Double?, screenSize: Vec2) -> PlayCrashReport? {
         if let crash { return crash }
+        // Edits first: frames that arrive now predate them and must not undo them.
+        sendEdits()
         handleEvents(inbox.take())
         if let dt, crash == nil {
             pendingDT += dt
@@ -367,6 +461,7 @@ public final class EditorPlayHost {
         if let crash { throw crash }
         let id = nextID
         nextID += 1
+        sendEdits()
         // Input the Game view forwarded goes first (in-process play would apply it next frame too).
         let events = pendingEvents.compactMap(PlayHostInputEvent.init)
         pendingEvents = []
@@ -386,7 +481,7 @@ public final class EditorPlayHost {
 
     /// Waits until the child sent its first frame (play started there). Throws if it crashed.
     func waitUntilReady() throws {
-        while startPending {
+        while startPending && !waitingForDebugger {
             if let crash { throw crash }
             handleEvents(inbox.take(waitingUntil: Date().addingTimeInterval(0.1)))
             checkWatchdog(waiting: true)
@@ -420,7 +515,7 @@ public final class EditorPlayHost {
             guard let (json, bytes) = PlayHostWire.split(payload),
                   let header = try? JSONDecoder().decode(PlayHostFrameHeader.self, from: json) else { return }
             do {
-                let applied = try mirror.apply([UInt8](bytes))
+                let applied = try mirror.apply([UInt8](bytes), acknowledging: header.edits)
                 if stats.frames == 0 {
                     stats.firstFrameBytes = applied.bytes
                 } else {
@@ -439,6 +534,16 @@ public final class EditorPlayHost {
             if let ui = header.ui {
                 self.ui = ui
                 uiChanged = true
+            }
+            if let control = header.control { appliedControl = max(appliedControl, control) }
+            if let dialogue = header.dialogue {
+                self.dialogue = dialogue
+                dialogueChanged = true
+            }
+            if let scripts = header.scripts { self.scripts = scripts.watched.isEmpty && scripts.instances.isEmpty && scripts.steps == nil ? nil : scripts }
+            if let profile = header.profile {
+                self.profile = profile
+                stats.game = profile
             }
             if startPending {
                 startPending = false
@@ -473,6 +578,17 @@ public final class EditorPlayHost {
         case .failed?:
             let reply = try? JSONDecoder().decode(PlayHostReply.self, from: payload)
             startError = reply?.error ?? "the game didn't start"
+        case .importRequest?:
+            guard let request = try? JSONDecoder().decode(PlayHostImportRequest.self, from: payload) else { return }
+            let imported = AssetID(request.asset).map { onImportRequest?($0, request.path) ?? false } ?? false
+            send(.importReply, PlayHostWire.json(PlayHostImportReply(id: request.id, imported: imported)))
+            // Importing took this side's time, not the child's.
+            lastHeard = Date()
+        case .waitingForDebugger?:
+            waitingForDebugger = true
+            let pid = (try? JSONDecoder().decode(PlayHostReady.self, from: payload))?.pid ?? process.processIdentifier
+            session.log.warning("Debug Play: the game process (pid \(pid)) is waiting for a debugger. Attach with: lldb -p \(pid)"
+                                + " (or Debug > Attach to Process… in Xcode), then press Continue (play.continue).")
         default:
             break
         }
@@ -485,8 +601,29 @@ public final class EditorPlayHost {
         return ui
     }
 
+    /// Takes the conversation if a frame changed it since the last call.
+    func takeDialogueChange() -> PlayHostDialogue? {
+        guard dialogueChanged else { return nil }
+        dialogueChanged = false
+        return dialogue
+    }
+
+    private var lastTraceCheck = Date.distantPast
+    private var lastTraced = false
+
     private func checkWatchdog(waiting: Bool = false) {
-        guard crash == nil, !stopping, waiting || ticksInFlight > 0 || startPending else { return }
+        guard crash == nil, !stopping, !debug, !waitingForDebugger, waiting || ticksInFlight > 0 || startPending else { return }
+        // Stopped in a debugger (a breakpoint in game code): not hung.
+        if Date().timeIntervalSince(lastHeard) > min(watchdog, 1) {
+            if Date().timeIntervalSince(lastTraceCheck) > 0.5 {
+                lastTraceCheck = Date()
+                lastTraced = isBeingDebugged
+            }
+            if lastTraced {
+                lastHeard = Date()
+                return
+            }
+        }
         // Starting loads the module, the project's assets and the scene: give it longer.
         let limit = startPending ? max(watchdog, 30) : watchdog
         if Date().timeIntervalSince(lastHeard) > limit { crash = collectCrash(hung: true) }
@@ -615,6 +752,15 @@ public final class EditorPlayHost {
     }
 
     static func parse(_ line: String) -> Frame? {
+        // glibc's backtrace_symbols (Linux): "/path/libGame-1.so(symbol+0x1c) [0x7f12345678]"
+        // (or "(+0x1c)" without a symbol).
+        if let open = line.firstIndex(of: "("), let bracket = line.range(of: " [0x", options: .backwards), let close = line.lastIndex(of: "]"),
+           let address = UInt64(line[bracket.upperBound..<close], radix: 16) {
+            let path = line[line.startIndex..<open].trimmingCharacters(in: .whitespaces)
+            var symbol = String(line[line.index(after: open)..<(line[open...].firstIndex(of: ")") ?? bracket.lowerBound)])
+            if let plus = symbol.lastIndex(of: "+") { symbol = String(symbol[..<plus]) }
+            return Frame(image: (path as NSString).lastPathComponent, address: address, symbol: symbol.isEmpty ? "0x" + String(address, radix: 16) : symbol)
+        }
         let parts = line.split(separator: " ", omittingEmptySubsequences: true)
         guard parts.count >= 4, Int(parts[0]) != nil, let hex = parts.firstIndex(where: { $0.hasPrefix("0x") }), hex >= 2,
               let address = UInt64(parts[hex].dropFirst(2), radix: 16) else { return nil }
@@ -624,8 +770,9 @@ public final class EditorPlayHost {
         return Frame(image: image, address: address, symbol: symbol)
     }
 
-    /// The backtrace demangled, and the game module's frames (by `atos` on macOS when the
-    /// module's load address is known, else demangled symbols).
+    /// The backtrace demangled, and the game module's frames (by `atos` on macOS, else by
+    /// `llvm-symbolizer` / `addr2line` or as module offsets, when the module's load address is
+    /// known; else demangled symbols).
     private func symbolicate(_ lines: [String]) -> (all: [String], game: [String]) {
         let moduleImage = ready?.modulePath.map { ($0 as NSString).lastPathComponent }
         var all: [String] = []
@@ -654,11 +801,92 @@ public final class EditorPlayHost {
                 return line
             }
         }
+        #else
+        if let path = ready?.modulePath, let base = ready?.moduleBase, !frames.isEmpty {
+            game = Self.symbolizeWithoutAtos(module: path, base: base, addresses: frames.map(\.address))
+        }
         #endif
         for (i, index) in gameIndices.enumerated() { all[index] = "\(moduleImage ?? "game")  \(game[i])" }
         // A leaf function that faulted shows its caller twice (its return address and the frame's).
         game = game.enumerated().filter { $0.offset == 0 || game[$0.offset - 1] != $0.element }.map(\.element)
         return (all, game)
+    }
+
+    /// Whether process `pid` is being debugged (macOS: P_TRACED; Linux: a TracerPid).
+    nonisolated static func isTraced(_ pid: Int32) -> Bool {
+        #if canImport(Darwin)
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&mib, UInt32(mib.count), &info, &size, nil, 0) == 0 else { return false }
+        return info.kp_proc.p_flag & P_TRACED != 0
+        #elseif os(Linux)
+        guard let status = try? String(contentsOfFile: "/proc/\(pid)/status", encoding: .utf8),
+              let line = status.split(separator: "\n").first(where: { $0.hasPrefix("TracerPid:") }),
+              let tracer = Int(line.dropFirst("TracerPid:".count).trimmingCharacters(in: .whitespaces)) else { return false }
+        return tracer != 0
+        #else
+        return false
+        #endif
+    }
+
+    /// Linux, where there is no `atos`: the frames' offsets in the module (address minus where
+    /// it is mapped) named by `llvm-symbolizer` or `addr2line` when one is installed (with file
+    /// and line from the module's debug info), else "module+0xoffset" (feed those to either
+    /// later). `tools` overrides the search (tests).
+    nonisolated static func symbolizeWithoutAtos(module: String, base: UInt64, addresses: [UInt64],
+                                                 tools: [String]? = nil) -> [String] {
+        let name = (module as NSString).lastPathComponent
+        let offsets = addresses.map { $0 >= base ? $0 - base : $0 }
+        let fallback = offsets.map { "\(name)+0x" + String($0, radix: 16) }
+        let found = (tools ?? ["llvm-symbolizer", "addr2line"]).lazy.compactMap { Self.findTool($0) }.first
+        guard let tool = found else { return fallback }
+        let isSymbolizer = (tool as NSString).lastPathComponent.contains("symbolizer")
+        let hex = offsets.map { "0x" + String($0, radix: 16) }
+        let arguments = isSymbolizer ? ["--obj=\(module)", "--demangle", "--functions=linkage", "--output-style=GNU"] + hex
+                                     : ["-f", "-C", "-e", module] + hex
+        guard let output = runTool(tool, arguments) else { return fallback }
+        let named = parseSymbolizer(output, count: offsets.count)
+        return zip(named, fallback).map { named, plain in named ?? plain }
+    }
+
+    /// `addr2line -f` / `llvm-symbolizer --output-style=GNU` output: a function line, then a
+    /// "file:line" line per address ("??" and "??:0" when unknown; llvm-symbolizer adds a blank
+    /// line between addresses). "f() (File.swift:12)", or nil for an unknown function.
+    nonisolated static func parseSymbolizer(_ output: String, count: Int) -> [String?] {
+        let lines = output.split(separator: "\n", omittingEmptySubsequences: true).map { $0.trimmingCharacters(in: .whitespaces) }
+        var result: [String?] = []
+        var i = 0
+        while result.count < count, i + 1 < lines.count {
+            let function = lines[i], place = lines[i + 1]
+            i += 2
+            guard function != "??" else {
+                result.append(nil)
+                continue
+            }
+            let file = place.hasPrefix("??") || place.hasSuffix(":0") ? nil : (place as NSString).lastPathComponent
+            result.append(file.map { "\(demangle(function)) (\($0))" } ?? demangle(function))
+        }
+        while result.count < count { result.append(nil) }
+        return result
+    }
+
+    nonisolated private static func findTool(_ name: String) -> String? {
+        let paths = (ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/usr/local/bin").split(separator: ":").map(String.init)
+        return paths.map { ($0 as NSString).appendingPathComponent(name) }.first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    nonisolated private static func runTool(_ path: String, _ arguments: [String]) -> String? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = arguments
+        let out = Pipe()
+        process.standardOutput = out
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return process.terminationStatus == 0 ? String(decoding: data, as: UTF8.self) : nil
     }
 
     #if os(macOS)
@@ -680,7 +908,7 @@ public final class EditorPlayHost {
     #endif
 
     /// A Swift symbol demangled (others as they are).
-    static func demangle(_ symbol: String) -> String {
+    nonisolated static func demangle(_ symbol: String) -> String {
         guard symbol.hasPrefix("$s") || symbol.hasPrefix("_$s") || symbol.hasPrefix("$S") || symbol.hasPrefix("_T") else { return symbol }
         return symbol.withCString { name in
             guard let result = _playHostDemangle(name, UInt(strlen(name)), nil, nil, 0) else { return symbol }

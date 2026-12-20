@@ -46,6 +46,11 @@ public struct PlayStateResult: Codable, Equatable, Sendable {
     /// round trips), nil otherwise.
     public var hostPID: Int32?
     public var host: PlayHostStats?
+    /// Debug Play: the game process waits for a debugger (`play.continue` lets it go on), and
+    /// whether a debugger is attached to it.
+    public var debug: Bool?
+    public var waitingForDebugger: Bool?
+    public var debuggerAttached: Bool?
 }
 
 extension EditorSession {
@@ -59,7 +64,19 @@ extension EditorSession {
             state.separateProcess = true
             state.hostPID = playHost.process.processIdentifier
             state.host = playHost.stats
+            if playHost.debug || playHost.waitingForDebugger {
+                state.debug = true
+                state.waitingForDebugger = playHost.waitingForDebugger
+                state.debuggerAttached = playHost.isBeingDebugged
+            }
             return state
+        }
+        if let playHost {
+            // Debug Play before the game started: nothing from it yet.
+            return PlayStateResult(playing: true, paused: isPaused, timeScale: timeScale, frame: 0, time: 0, inputPending: 0, inputSeconds: 0,
+                                   keys: [], buttons: [], gameCamera: showsGameCamera, physics: false, separateProcess: true,
+                                   hostPID: playHost.process.processIdentifier, host: playHost.stats, debug: playHost.debug ? true : nil,
+                                   waitingForDebugger: playHost.waitingForDebugger, debuggerAttached: playHost.isBeingDebugged)
         }
         return PlayStateResult(playing: isPlaying, paused: isPaused, timeScale: timeScale, frame: playFrame, time: playTime,
                         inputPending: inputPlayer.pendingCount, inputSeconds: inputPlayer.remaining,

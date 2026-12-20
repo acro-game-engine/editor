@@ -26,6 +26,18 @@ enum PlayHostMessageKind: UInt8 {
     case control = 4
     /// End play: the child exits.
     case stop = 5
+    /// `WorldMirrorEdits` (binary): edits made in the editor while playing, applied before the next tick.
+    case edits = 6
+    /// `PlayHostUIEvent` JSON: a game UI widget was used in the editor's copy of a layout.
+    case uiEvent = 7
+    /// `PlayHostDialogueAnswer` JSON: the player continued or chose in the editor's dialogue box.
+    case dialogue = 8
+    /// `PlayHostImportReply` JSON: the editor imported (or failed to import) a requested asset.
+    case importReply = 9
+    /// `[String]` JSON: asset ids the editor reimported (the child reloads them from the Library).
+    case assetsChanged = 20
+    /// Debug Play: a debugger is attached (or the user went on without one): load and play.
+    case debugContinue = 21
 
     // Child → editor.
     /// `PlayHostReady` JSON: the game is loaded and play started (a full frame follows).
@@ -40,6 +52,10 @@ enum PlayHostMessageKind: UInt8 {
     case heartbeat = 14
     /// `PlayHostReply` JSON with the error: starting failed; the child exits.
     case failed = 15
+    /// `PlayHostImportRequest` JSON: an asset isn't imported yet (the child's Library is read-only).
+    case importRequest = 16
+    /// `PlayHostReady` JSON (pid only): Debug Play: the child waits for `debugContinue`.
+    case waitingForDebugger = 17
 }
 
 /// What the child needs to start playing the editor's scene.
@@ -56,6 +72,11 @@ struct PlayHostStart: Codable, Equatable, Sendable {
     var screenSize: Vec2
     /// Open an audio device (the editor has one); else the offline device.
     var audio: Bool
+    /// Debug Play: wait for `debugContinue` before loading anything (attach a debugger meanwhile).
+    var debug: Bool? = nil
+    /// The editor's master volume and mute at Play (later changes come as `PlayHostControl`).
+    var audioVolume: Float? = nil
+    var audioMuted: Bool? = nil
 }
 
 /// One frame's worth of real time and the input the Game view forwarded.
@@ -75,8 +96,17 @@ struct PlayHostCommand: Codable, Equatable, Sendable {
 }
 
 struct PlayHostControl: Codable, Equatable, Sendable {
-    var paused: Bool?
-    var timeScale: Double?
+    /// Increases with every control message: frames say which one the child applied last, so
+    /// a pause that starts in the child (a breakpoint) is told from one the editor just undid.
+    var sequence: Int? = nil
+    var paused: Bool? = nil
+    var timeScale: Double? = nil
+    /// The game's master bus: the editor's volume and mute.
+    var audioVolume: Float? = nil
+    var audioMuted: Bool? = nil
+    /// The visual script graph the editor's Visual Script tab shows ("" for none): the child
+    /// sends its instances' live state (`PlayHostVisualScripts`).
+    var watchedScript: String? = nil
 }
 
 struct PlayHostReady: Codable, Equatable, Sendable {
@@ -92,18 +122,126 @@ struct PlayHostFrameHeader: Codable, Equatable, Sendable {
     var state: PlayStateResult
     /// The game captured the mouse (FPS look): the editor locks the cursor.
     var mouseCaptured: Bool
-    /// The game UI layer's values and the layouts game code shown (nil: unchanged since the last frame).
+    /// The game UI layer's values and the layouts on it (nil: unchanged since the last frame).
     var ui: PlayHostUIState?
+    /// The last `WorldMirrorEdits.sequence` and `PlayHostControl.sequence` the child applied.
+    var edits: UInt32? = nil
+    var control: Int? = nil
+    /// The child's visual script debugging state for the watched graph (nil: unchanged).
+    var scripts: PlayHostVisualScripts? = nil
+    /// The conversation the game shows (nil: unchanged; `.none` state: none).
+    var dialogue: PlayHostDialogue? = nil
+    /// The game process's timings and memory, every few frames.
+    var profile: PlayHostProfile? = nil
 }
 
+/// The child's game UI layer: values every layout reads, the `UILayoutPlayer` layouts' own
+/// values (by entity id), and every layout shown by code or added (`GameUILayer.shownViews`).
 struct PlayHostUIState: Codable, Equatable, Sendable {
     var values: [String: JSONValue]
-    var layouts: [PlayHostShownLayout]
+    var views: [PlayHostUIView]
+    var entityValues: [EntityID: [String: JSONValue]]? = nil
 }
 
-struct PlayHostShownLayout: Codable, Equatable, Sendable {
-    var layout: String
+struct PlayHostUIView: Codable, Equatable, Sendable {
+    /// `GameUILayer.ShownView.id` in the child.
+    var id: Int
     var order: Int
+    /// The `.ui` file ("UI/hud.ui" or "asset:<id>"), or the layout itself when built in code.
+    var source: String?
+    var build: UIBuild?
+    /// The view's own values (`UIBuildView.set`).
+    var values: [String: JSONValue]
+    var shown: Bool
+}
+
+/// A game UI widget used in the editor's copy of a layout, for the child's layout.
+struct PlayHostUIEvent: Codable, Equatable, Sendable {
+    /// The child's `PlayHostUIView.id`, or the entity whose `UILayoutPlayer` layout it is.
+    var view: Int?
+    var entity: EntityID?
+    var name: String
+    var widget: String
+    var value: JSONValue?
+    var key: String?
+}
+
+/// The conversation the child's dialogue system shows (`DialoguePresenter`), and its layout.
+struct PlayHostDialogue: Codable, Equatable, Sendable {
+    var state: DialogueRunner.State?
+    var layout: String
+}
+
+struct PlayHostDialogueAnswer: Codable, Equatable, Sendable {
+    var advance: Bool? = nil
+    var choose: Int? = nil
+}
+
+struct PlayHostImportRequest: Codable, Equatable, Sendable {
+    var id: Int
+    var asset: String
+    var path: String
+}
+
+struct PlayHostImportReply: Codable, Equatable, Sendable {
+    var id: Int
+    var imported: Bool
+}
+
+/// The game process's own numbers (`play.state`'s `host.game`, the Stats and Profiler panels).
+public struct PlayHostProfile: Codable, Equatable, Sendable {
+    /// Milliseconds per game frame (the world's update, its systems and the play loop), mean
+    /// and max over the frames since the last report.
+    public var frameMS: Double
+    public var maxFrameMS: Double
+    /// Encoding the mirror and the frame message, mean ms.
+    public var mirrorMS: Double
+    /// The systems by time, ms per frame (mean), most expensive first (at most 24).
+    public var systems: [PlayHostSystemTime]
+    /// The child's resident memory in MB (nil where it can't be read).
+    public var residentMB: Double?
+    public var entities: Int
+    public var frames: Int
+}
+
+public struct PlayHostSystemTime: Codable, Equatable, Sendable {
+    public var name: String
+    public var ms: Double
+}
+
+/// Live visual script state from the child for the graph the Visual Script tab shows, and the
+/// breakpoint trace (`vscript.step`).
+public struct PlayHostVisualScripts: Codable, Equatable, Sendable {
+    public struct Instance: Codable, Equatable, Sendable {
+        public var entity: EntityID?
+        public var key: String
+        public var variables: [String: String]
+        /// Node id → pin → value, as text.
+        public var outputs: [String: [String: String]]
+        public var halted: Bool
+        public var pending: Int
+        /// Node id → seconds of world time it last ran.
+        public var activity: [String: Double]
+    }
+    public struct Step: Codable, Equatable, Sendable {
+        public var graph: String
+        public var entity: EntityID?
+        public var function: String?
+        public var node: String
+        public var depth: Int
+        public var inputs: [String: String]
+        public var outputs: [String: String]
+        public var variables: [String: String]
+        public var error: String?
+    }
+    /// The graph watched ("" none).
+    public var watched: String
+    public var instances: [Instance]
+    /// The breakpoint trace and the step shown (nil when not paused at one).
+    public var steps: [Step]?
+    public var step: Int?
+    public var truncated: Bool
+    public var lastBreakNode: String?
 }
 
 struct PlayHostReply: Codable, Equatable, Sendable {

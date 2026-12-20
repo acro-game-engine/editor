@@ -15,7 +15,7 @@ public enum BuiltinCommands {
     static let core: [any EditorCommand.Type] = [
         SceneNewCommand.self, SceneOpenCommand.self, SceneSaveCommand.self, SceneSaveAsCommand.self,
         EditUndoCommand.self, EditRedoCommand.self, EditBatchCommand.self, EditBeginBatchCommand.self, EditEndBatchCommand.self,
-        PlayStartCommand.self, PlayStopCommand.self, PlayToggleCommand.self, PlayPauseCommand.self, PlayStepCommand.self,
+        PlayStartCommand.self, PlayStopCommand.self, PlayToggleCommand.self, PlayPauseCommand.self, PlayStepCommand.self, PlayContinueCommand.self,
         PlaySetTimeScaleCommand.self, PlayStateCommand.self, ViewGameCameraCommand.self, PlayTouchSimulationCommand.self,
         InputInjectCommand.self, InputClearCommand.self, InputStateCommand.self,
         InputActionCommand.self, InputGamepadCommand.self, InputActionsCommand.self,
@@ -226,17 +226,39 @@ public enum PlayStartCommand: EditorCommand {
     public struct Arguments: Codable, Equatable, Sendable {
         /// Start paused, before the first frame (then play.step runs frames deterministically).
         public var paused: Bool?
-        public init(paused: Bool? = nil) { self.paused = paused }
+        /// Debug Play: the game's process (out-of-process play) waits for a debugger before it
+        /// loads anything; play.continue lets it go on. No watchdog while debugging.
+        public var debug: Bool?
+        public init(paused: Bool? = nil, debug: Bool? = nil) {
+            self.paused = paused
+            self.debug = debug
+        }
     }
 
     public static let id: CommandID = "play.start"
     public static let title = "Play"
-    public static let doc = "Snapshots the scene and runs its systems (with physics when it has colliders); edits while playing apply to the live world and are discarded on stop. `paused` starts paused, for play.step."
+    public static let doc = "Snapshots the scene and runs its systems (with physics when it has colliders); edits while playing apply to the live world (in the game's process when it has its own) and are discarded on stop. `paused` starts paused, for play.step. `debug` (Debug Play) starts the game's process waiting for a debugger: the console and play.state give its pid and an `lldb -p <pid>` line; play.continue lets it go on."
     public static let isIdempotent = true
     public static func isAvailable(in session: EditorSession) -> Bool { !session.isPlaying }
     public static func unavailableReason(in session: EditorSession) -> String? { "already playing" }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> PlayStateResult {
-        session.play(paused: arguments.paused ?? false)
+        if arguments.debug == true, session.playHostLauncher == nil {
+            throw CommandError.failed("Debug Play needs the game in its own process, which only the editor window starts")
+        }
+        session.play(paused: arguments.paused ?? false, debug: arguments.debug ?? false)
+        return session.playStateResult
+    }
+}
+
+public enum PlayContinueCommand: EditorCommand {
+    public static let id: CommandID = "play.continue"
+    public static let title = "Continue (Debug Play)"
+    public static let doc = "Debug Play: lets the game's process, waiting for a debugger since play.start {debug: true}, load the scene and play (attach first with the `lldb -p <pid>` the console gave). Returns the play state."
+    public static func isAvailable(in session: EditorSession) -> Bool { session.playHost?.waitingForDebugger == true }
+    public static func unavailableReason(in session: EditorSession) -> String? { "the game isn't waiting for a debugger (play.start {debug: true})" }
+    public static func run(_ arguments: NoArguments, in session: EditorSession) throws -> PlayStateResult {
+        session.continueDebugPlay()
+        if let host = session.playHost { try? host.waitUntilReady() }
         return session.playStateResult
     }
 }

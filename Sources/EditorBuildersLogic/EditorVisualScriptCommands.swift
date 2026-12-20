@@ -470,6 +470,8 @@ extension EditorSession {
     /// when not paused at a breakpoint.
     @discardableResult
     public func stepVisualScript(_ action: VScriptStepAction) -> Bool {
+        // Out-of-process play: the runtime and its trace are in the game's process.
+        if playHost != nil { return (try? commands.run(VScriptStepCommand.self, .init(mode: action))) != nil }
         guard isPlaying, let runtime = visualScriptRuntime else { return false }
         if action == .continue {
             runtime.clearTrace()

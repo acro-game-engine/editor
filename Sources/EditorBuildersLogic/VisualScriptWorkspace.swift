@@ -58,7 +58,7 @@ public final class VisualScriptWorkspace {
     /// The node search is open (Space, a dropped wire, right-click): results show even with no text.
     private var searching = false
     /// The trace step the debug section and canvas show (`session.visualScriptStep`), and of which trace.
-    private var shownStep: (index: Int, hit: VisualScriptBreak)?
+    private var shownStep: (index: Int, hit: PlayHostVisualScripts.Step)?
     private static var clipboard: (nodes: [VisualScriptNode], links: [VisualScriptLink])?
 
     public init(session: EditorSession) {
@@ -405,16 +405,22 @@ public final class VisualScriptWorkspace {
         return .string(text)
     }
 
-    /// Instances running this graph in play mode, the selected entity's first.
-    private func liveInstances() -> [VisualScriptInstance] {
-        guard let asset, let runtime = session.visualScriptRuntime, let assets = session.assets else { return [] }
-        let selected = Set(session.selection.ids.compactMap { session.world.entity(for: $0) })
-        return runtime.instances.values.filter { assets.visualScriptID(for: $0.key) == asset }
-            .sorted { (selected.contains($0.entity) ? 0 : 1, $0.entity.index) < (selected.contains($1.entity) ? 0 : 1, $1.entity.index) }
+    /// Instances running this graph in play mode (here or in the game's process), the selected entity's first.
+    private func liveInstances(_ live: PlayHostVisualScripts) -> [PlayHostVisualScripts.Instance] {
+        let selected = Set(session.selection.ids)
+        return live.instances.enumerated().sorted { a, b in
+            let sa = a.element.entity.map { selected.contains($0) } ?? false, sb = b.element.entity.map { selected.contains($0) } ?? false
+            return sa != sb ? sa : a.offset < b.offset
+        }.map(\.element)
+    }
+
+    private func displayName(_ id: EntityID?) -> String {
+        guard let id, let entity = session.world.entity(for: id) else { return "(gone)" }
+        return session.displayName(of: entity)
     }
 
     private func refreshLive() {
-        guard session.isPlaying, let runtime = session.visualScriptRuntime else {
+        guard session.isPlaying, let live = session.visualScriptLive(watching: asset) else {
             if !canvas.activity.isEmpty || !canvas.values.isEmpty || canvas.pausedAt != nil {
                 canvas.activity = [:]
                 canvas.values = [:]
@@ -424,8 +430,8 @@ public final class VisualScriptWorkspace {
             }
             return
         }
-        if let index = session.visualScriptStep, let trace = runtime.trace, trace.steps.indices.contains(index) {
-            showStep(index, of: trace)
+        if let index = session.visualScriptStep, let steps = live.steps, steps.indices.contains(index) {
+            showStep(index, of: steps, truncated: live.truncated)
             return
         }
         if shownStep != nil {
@@ -433,37 +439,38 @@ public final class VisualScriptWorkspace {
             canvas.pausedAt = nil
             debugHost.removeAllChildren()
         }
-        let instances = liveInstances()
+        let instances = liveInstances(live)
         let now = session.world.time.elapsed
         var activity: [String: Double] = [:]
         if function == nil {
             for instance in instances {
-                for (node, time) in runtime.activity[instance.key] ?? [:] { activity[node] = min(activity[node] ?? .infinity, now - time) }
+                for (node, time) in instance.activity { activity[node] = min(activity[node] ?? .infinity, now - time) }
             }
         }
         canvas.activity = activity
         var values: [String: String] = [:]
         if function == nil, let instance = instances.first {
             for node in bodyNodes {
-                for (pin, value) in instance.outputs(of: node.id) { values["\(node.id).\(pin)"] = String(value.asString.prefix(24)) }
+                for (pin, value) in instance.outputs[node.id] ?? [:] { values["\(node.id).\(pin)"] = String(value.prefix(24)) }
             }
         }
         canvas.values = values
         canvas.setNeedsDisplay()
-        if session.playFrame % 15 == 0 || debugHost.children.isEmpty { rebuildDebug(instances) }
+        if session.playFrame % 15 == 0 || debugHost.children.isEmpty { rebuildDebug(instances, lastBreak: live.lastBreakNode) }
     }
 
     /// Whether a trace step is in this tab's graph.
-    private func isMine(_ step: VisualScriptTraceStep) -> Bool {
+    private func isMine(_ step: PlayHostVisualScripts.Step) -> Bool {
         guard let asset, let assets = session.assets else { return false }
         return assets.visualScriptID(for: step.graph) == asset
     }
 
     /// Paused at a breakpoint: the current step's node outlined (its function opened), the values
     /// the flow had produced by then on the pins, and the step's details and controls in the sidebar.
-    private func showStep(_ index: Int, of trace: VisualScriptTrace) {
-        let step = trace.steps[index]
-        let changed = shownStep?.index != index || shownStep?.hit != trace.hit
+    private func showStep(_ index: Int, of steps: [PlayHostVisualScripts.Step], truncated: Bool) {
+        let step = steps[index]
+        let hit = steps[0]
+        let changed = shownStep?.index != index || shownStep?.hit != hit
         if changed, isMine(step), step.function != function {
             function = step.function
             canvasDirty = true
@@ -474,16 +481,16 @@ public final class VisualScriptWorkspace {
         canvas.pausedAt = isMine(step) && step.function == function ? step.node : nil
         if changed, let node = canvas.pausedAt { canvas.reveal(node) }
         var values: [String: String] = [:]
-        for earlier in trace.steps[...index] where earlier.graph == step.graph && earlier.entity == step.entity && earlier.function == function {
-            for (pin, value) in earlier.outputs { values["\(earlier.node).\(pin)"] = String(value.asString.prefix(24)) }
+        for earlier in steps[...index] where earlier.graph == step.graph && earlier.entity == step.entity && earlier.function == function {
+            for (pin, value) in earlier.outputs { values["\(earlier.node).\(pin)"] = String(value.prefix(24)) }
         }
         canvas.values = isMine(step) ? values : [:]
         canvas.setNeedsDisplay()
         guard changed || debugHost.children.isEmpty else { return }
-        shownStep = (index, trace.hit)
+        shownStep = (index, hit)
         debugHost.removeAllChildren()
         let place = (step.function.map { "function \($0), " } ?? "") + "node \(step.node)"
-        let header = Label("Paused at \(place) (step \(index + 1) of \(trace.steps.count)\(trace.truncated ? "+" : ""))", role: .secondary, name: "vscriptStepAt")
+        let header = Label("Paused at \(place) (step \(index + 1) of \(steps.count)\(truncated ? "+" : ""))", role: .secondary, name: "vscriptStepAt")
         header.wraps = true
         debugHost.addChild(header)
         if !isMine(step) {
@@ -491,7 +498,7 @@ public final class VisualScriptWorkspace {
             other.wraps = true
             debugHost.addChild(other)
         }
-        debugHost.addChild(Label("Entity: \(session.displayName(of: step.entity))", role: .caption))
+        debugHost.addChild(Label("Entity: \(displayName(step.entity))", role: .caption))
         func button(_ title: String, _ action: VScriptStepAction, _ tip: String) -> Button {
             let b = Button(title, name: "vscriptStep.\(action.rawValue)") { [unowned self] in session.stepVisualScript(action) }
             b.command = VScriptStepCommand.id.rawValue
@@ -511,7 +518,7 @@ public final class VisualScriptWorkspace {
         for (title, values) in [("Inputs", step.inputs), ("Outputs", step.outputs), ("Variables", step.variables)] where !values.isEmpty {
             debugHost.addChild(Label(title, role: .secondary))
             for name in values.keys.sorted() {
-                let line = Label("\(name) = \(values[name]!.asString)", role: .caption)
+                let line = Label("\(name) = \(values[name]!)", role: .caption)
                 line.wraps = true
                 debugHost.addChild(line)
             }
@@ -521,19 +528,19 @@ public final class VisualScriptWorkspace {
         debugHost.addChild(note)
     }
 
-    private func rebuildDebug(_ instances: [VisualScriptInstance]) {
+    private func rebuildDebug(_ instances: [PlayHostVisualScripts.Instance], lastBreak: String?) {
         debugHost.removeAllChildren()
         guard let instance = instances.first else {
             debugHost.addChild(Label("Playing: no entity runs this graph.", role: .caption))
             return
         }
-        debugHost.addChild(Label("Live: \(session.displayName(of: instance.entity))\(instances.count > 1 ? " (+\(instances.count - 1) more)" : "")", role: .secondary))
+        debugHost.addChild(Label("Live: \(displayName(instance.entity))\(instances.count > 1 ? " (+\(instances.count - 1) more)" : "")", role: .secondary))
         if instance.halted { debugHost.addChild(Label("Stopped on an error (see the console)", role: .caption)) }
         for name in instance.variables.keys.sorted() {
-            debugHost.addChild(Label("\(name) = \(instance.variables[name]!.asString)", role: .caption))
+            debugHost.addChild(Label("\(name) = \(instance.variables[name]!)", role: .caption))
         }
-        if instance.pendingCount > 0 { debugHost.addChild(Label("\(instance.pendingCount) waiting (delays, tweens)", role: .caption)) }
-        if let hit = session.visualScriptRuntime?.lastBreak { debugHost.addChild(Label("Last breakpoint: node \(hit.node)", role: .caption)) }
+        if instance.pending > 0 { debugHost.addChild(Label("\(instance.pending) waiting (delays, tweens)", role: .caption)) }
+        if let lastBreak { debugHost.addChild(Label("Last breakpoint: node \(lastBreak)", role: .caption)) }
     }
 
     // MARK: Search

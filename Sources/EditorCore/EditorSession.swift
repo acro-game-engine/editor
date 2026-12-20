@@ -312,8 +312,10 @@ public final class EditorSession {
     public var onPlayCrash: ((PlayCrashReport) -> Void)?
     /// Called after every game frame of in-process play (the play host's heartbeat).
     var afterGameFrame: (() -> Void)?
-    /// The layouts the game showed (out-of-process play), as shown on this side's layer.
-    fileprivate var mirroredLayouts: [(layout: PlayHostShownLayout, view: UIBuildView)] = []
+    /// The layouts on the game's UI layer (out-of-process play), as shown on this side's layer, by the child's view id.
+    fileprivate var mirroredViews: [Int: (info: PlayHostUIView, view: UIBuildView)] = [:]
+    /// The dialogue box's answers before out-of-process play took them over.
+    fileprivate var dialogueCallbacks: (advance: (() -> Void)?, choose: ((Int) -> Void)?)?
     /// Game frames and seconds of game time run in this play session.
     public private(set) var playFrame = 0
     public private(set) var playTime: Double = 0
@@ -611,10 +613,12 @@ public final class EditorSession {
     /// assets load from what the editor imported into `Library/`, which this process never writes
     /// (`AssetDatabase.readOnlyLibrary`); its game isn't built or loaded (the host loads the
     /// editor's module itself), and nothing is recorded in Project.json or the recent projects.
-    package func openProjectForPlayHost(path: String) throws {
+    /// Assets the editor hasn't imported yet are imported by it on request (`importRequester`).
+    package func openProjectForPlayHost(path: String, importRequester: (@Sendable (AssetID, String) -> Bool)? = nil) throws {
         let project = try Project.open(at: URL(fileURLWithPath: path, isDirectory: true))
         let database = AssetDatabase(project: project)
         database.readOnlyLibrary = true
+        database.importRequester = importRequester
         database.logsHotReloads = false
         let report = database.refreshAsync()
         logReport(report, prefix: nil)
@@ -707,6 +711,8 @@ public final class EditorSession {
             if report.hasChanges && !database.isLoading && report.imported.count > 0 { log.info("Assets ready: \(report.summary)") }
             // Prefab instances follow reimported prefabs (and models).
             if !report.imported.isEmpty || !report.removed.isEmpty { syncPrefabs() }
+            // Out-of-process play: the game's process reloads them from the Library too.
+            playHost?.assetsChanged(report.imported)
             onAssetsChange?()
         }
         if ProcessInfo.processInfo.environment["ENGINE_SCREENSHOT"] != nil { database.waitForAll() }
@@ -775,12 +781,15 @@ public final class EditorSession {
     /// The game runs in a child process when `playHostLauncher` is set and the editor setting
     /// `playInSeparateProcess` is on, unless `inProcess` (playtests and network play, which need
     /// the game's world here).
-    public func play(paused: Bool = false, inProcess: Bool = false) {
+    /// `debug` (Debug Play, out of process only): the game process waits for a debugger to
+    /// attach before it loads anything (`continueDebugPlay()` lets it go on), with no watchdog.
+    public func play(paused: Bool = false, inProcess: Bool = false, debug: Bool = false) {
         guard !isPlaying else { return }
-        if !inProcess, editorSettings.playInSeparateProcess, let launcher = playHostLauncher {
-            if playOutOfProcess(launcher, paused: paused) { return }
+        if !inProcess, editorSettings.playInSeparateProcess || debug, let launcher = playHostLauncher {
+            if playOutOfProcess(launcher, paused: paused, debug: debug) { return }
             log.warning("Playing in the editor's process instead")
         }
+        if debug { log.warning("Debug Play needs the game in a separate process (the editor window's play host); playing in the editor's process") }
         onWillReplaceWorld?()
         playSnapshot = world.snapshot()
         undo.isRecording = false
@@ -809,6 +818,7 @@ public final class EditorSession {
             host.stop()
             playHost = nil
             world.removeGameUI()
+            endMirroredPlay()
         } else {
             removePlaySystems()
         }
@@ -1341,8 +1351,9 @@ public final class InspectorEditRecorder {
 extension EditorSession {
     /// Play with the game in a child process; false (logged) when it couldn't start, so the
     /// caller plays in process instead.
-    fileprivate func playOutOfProcess(_ launcher: PlayHostLauncher, paused: Bool) -> Bool {
+    fileprivate func playOutOfProcess(_ launcher: PlayHostLauncher, paused: Bool, debug: Bool) -> Bool {
         onWillReplaceWorld?()
+        WorldMirror.registerStandardChannels()
         // Captured before saving: it gives every entity an id, which the saved scene then carries.
         let baseline = WorldMirrorTarget.capture(of: world)
         let scene: Data
@@ -1352,8 +1363,14 @@ extension EditorSession {
             log.error("Play: the scene couldn't be saved for the game process: \(error)")
             return false
         }
-        let start = PlayHostStart(project: project?.root.path, module: gameModule.loaded?.loadedURL.path, sceneURL: document.url?.path,
-                                  paused: paused, timeScale: timeScale, screenSize: gameInput.screenSize, audio: audioProvider?() != nil)
+        let audio = audioProvider?()
+        var start = PlayHostStart(project: project?.root.path, module: gameModule.loaded?.loadedURL.path, sceneURL: document.url?.path,
+                                  paused: paused, timeScale: timeScale, screenSize: gameInput.screenSize, audio: audio != nil)
+        start.debug = debug ? true : nil
+        if let audio {
+            start.audioVolume = audio.master.volume
+            start.audioMuted = audio.master.isMuted
+        }
         let snapshot = world.snapshot()
         let host: EditorPlayHost
         do {
@@ -1363,6 +1380,7 @@ extension EditorSession {
             log.error("Play: couldn't start the game process (\(launcher.executable.path)): \(error)")
             return false
         }
+        host.onImportRequest = { [weak self] id, path in self?.importForPlayHost(id, path: path) ?? false }
         playSnapshot = snapshot
         playHost = host
         undo.isRecording = false
@@ -1374,14 +1392,30 @@ extension EditorSession {
         inputPlayer = InputPlayer()
         forwardedInput.removeAll()
         playtest = nil
-        mirroredLayouts = []
+        visualScriptStep = nil
+        mirroredViews = [:]
         // The game UI layer shows here, over the Game view: the mirrored UILayoutPlayers and the
-        // layouts game code shows (their values and list come with the frames).
+        // layouts on the game's layer (their values and list come with the frames). Widgets used
+        // here are delivered to the game's copy of the layout.
         let gameUI = world.addGameUI(assets: { [weak self] in self?.assets }, in: gameUIRoot)
         gameUI.images = gameUIImages
         gameUI.style = (project?.settings.runtime ?? ProjectRuntimeSettings()).ui
-        log.info(paused ? "Play (paused; the game runs in its own process)" : "Play (the game runs in its own process)")
-        // Play has started once the child sent its first frame (module, assets and scene loaded).
+        gameUI.isMirror = true
+        gameUI.mirrorEvents = { [weak self, weak host] event, entity in
+            guard let self, let host, let entity, let id = world.id(of: entity) else { return }
+            host.sendUIEvent(view: nil, entity: id, event)
+        }
+        // Conversations: the game's dialogue system runs there; the box here shows its state and
+        // sends the player's answers back.
+        if let box = dialoguePresenter as? DialogueBox {
+            dialogueCallbacks = (box.onAdvance, box.onChoose)
+            box.onAdvance = { [weak host] in host?.sendDialogue(PlayHostDialogueAnswer(advance: true)) }
+            box.onChoose = { [weak host] index in host?.sendDialogue(PlayHostDialogueAnswer(choose: index)) }
+        }
+        log.info(debug ? "Debug Play (the game runs in its own process, waiting for a debugger)"
+                 : paused ? "Play (paused; the game runs in its own process)" : "Play (the game runs in its own process)")
+        // Play has started once the child sent its first frame (module, assets and scene loaded);
+        // Debug Play goes on now and shows the game once the debugger let it continue.
         do {
             try host.waitUntilReady()
             syncFromPlayHost(host)
@@ -1395,43 +1429,147 @@ extension EditorSession {
         return true
     }
 
+    /// The live state of the visual script graph `asset` (its instances: variables, output
+    /// values, which nodes ran when) and the breakpoint trace while playing: from the runtime
+    /// here, or as the game's process sent it (for the graph the Visual Script tab watches).
+    public func visualScriptLive(watching asset: AssetID?) -> PlayHostVisualScripts? {
+        guard isPlaying else { return nil }
+        if let playHost {
+            guard let live = playHost.scripts else { return nil }
+            return live.watched == (asset?.description ?? "") || live.steps != nil ? live : nil
+        }
+        return visualScriptLiveState(watching: asset?.description ?? "")
+    }
+
+    /// `visualScriptLive` from this session's runtime (the play host sends it to the editor).
+    package func visualScriptLiveState(watching watched: String) -> PlayHostVisualScripts? {
+        guard let runtime = visualScriptRuntime else { return nil }
+        var instances: [PlayHostVisualScripts.Instance] = []
+        if !watched.isEmpty, let assets {
+            for instance in runtime.instances.values.sorted(by: { $0.entity.index < $1.entity.index })
+            where assets.visualScriptID(for: instance.key)?.description == watched {
+                var outputs: [String: [String: String]] = [:]
+                for node in instance.program.graph.nodes {
+                    let values = instance.outputs(of: node.id)
+                    if !values.isEmpty { outputs[node.id] = values.mapValues { String($0.asString.prefix(64)) } }
+                }
+                instances.append(PlayHostVisualScripts.Instance(entity: world.id(of: instance.entity), key: instance.key,
+                                                                variables: instance.variables.mapValues(\.asString), outputs: outputs,
+                                                                halted: instance.halted, pending: instance.pendingCount,
+                                                                activity: runtime.activity[instance.key] ?? [:]))
+            }
+        }
+        let trace = visualScriptStep == nil ? nil : runtime.trace
+        if instances.isEmpty && trace == nil && runtime.lastBreak == nil { return nil }
+        func text(_ values: [String: VisualScriptValue]) -> [String: String] { values.mapValues(\.asString) }
+        let steps = trace?.steps.map { step in
+            PlayHostVisualScripts.Step(graph: step.graph, entity: world.id(of: step.entity), function: step.function, node: step.node,
+                                       depth: step.depth, inputs: text(step.inputs), outputs: text(step.outputs), variables: text(step.variables),
+                                       error: step.error)
+        }
+        return PlayHostVisualScripts(watched: watched, instances: instances, steps: steps, step: trace == nil ? nil : visualScriptStep,
+                                     truncated: trace?.truncated ?? false, lastBreakNode: runtime.lastBreak?.node)
+    }
+
+    /// Debug Play: lets the game process go on (after attaching a debugger). False when it isn't waiting.
+    @discardableResult
+    public func continueDebugPlay() -> Bool {
+        guard let host = playHost, host.waitingForDebugger else { return false }
+        host.continueDebugging()
+        log.info("Debug Play: continuing (pid \(host.process.processIdentifier))")
+        changed()
+        return true
+    }
+
+    /// The asset the play host asked for, imported now (it waits). True when it imported.
+    fileprivate func importForPlayHost(_ id: AssetID, path: String) -> Bool {
+        guard let assets, assets.record(id) != nil else { return false }
+        let report = assets.reimport(id)
+        if let error = report.errors.first {
+            log.warning("Play: \(path) didn't import for the game: \(error.1)")
+            return false
+        }
+        return true
+    }
+
+    /// Out-of-process play ended: the dialogue box answers for in-process play again.
+    fileprivate func endMirroredPlay() {
+        if let box = dialoguePresenter as? DialogueBox, let callbacks = dialogueCallbacks {
+            box.onAdvance = callbacks.advance
+            box.onChoose = callbacks.choose
+            box.show(nil)
+        }
+        dialogueCallbacks = nil
+        mirroredViews = [:]
+        visualScriptStep = nil
+    }
+
     /// One editor frame of out-of-process play: the child's frames are applied to the world.
     fileprivate func tickOutOfProcess(_ host: EditorPlayHost, dt: Double) {
-        if let crash = host.update(dt: isPaused ? nil : dt, screenSize: gameInput.screenSize) {
+        if let audio = audioProvider?() { host.setAudio(volume: audio.master.volume, muted: audio.master.isMuted) }
+        host.watch(script: openVisualScript)
+        if let crash = host.update(dt: isPaused || host.waitingForDebugger ? nil : dt, screenSize: gameInput.screenSize) {
             handlePlayCrash(crash)
             return
         }
         syncFromPlayHost(host)
     }
 
-    /// The play state, the mouse capture and the game UI from the child's last frame.
+    /// The play state, the mouse capture, the game UI, the dialogue and the visual script
+    /// debugger from the child's last frame.
     fileprivate func syncFromPlayHost(_ host: EditorPlayHost) {
         if let state = host.state {
             playFrame = state.frame
             playTime = state.time
+            // A pause that started there (a breakpoint, game code), or a resume (vscript.step continue).
+            if host.childStateIsCurrent, state.paused != isPaused {
+                isPaused = state.paused
+                log.info(isPaused ? "Paused at frame \(playFrame) (by the game)" : "Resumed")
+                changed()
+            }
+        }
+        let step = host.scripts?.step
+        if step != visualScriptStep {
+            visualScriptStep = step
+            changed()
         }
         gameInput.isMouseCaptured = host.mouseCaptured
         world.propagateTransforms()
+        if let dialogue = host.takeDialogueChange(), let box = dialoguePresenter as? DialogueBox {
+            box.show(dialogue.state)
+        }
         if let layer = world.gameUI {
-            if let ui = host.takeUIChange() {
-                layer.set(ui.values)
-                let wanted = ui.layouts
-                var kept: [(layout: PlayHostShownLayout, view: UIBuildView)] = []
-                var remaining = wanted
-                for entry in mirroredLayouts {
-                    if let i = remaining.firstIndex(of: entry.layout) {
-                        remaining.remove(at: i)
-                        kept.append(entry)
-                    } else {
-                        layer.hide(entry.view)
-                    }
-                }
-                for layout in remaining {
-                    if let view = layer.show(layout.layout, order: layout.order) { kept.append((layout, view)) }
-                }
-                mirroredLayouts = kept
-            }
+            if let ui = host.takeUIChange() { syncGameUI(ui, layer: layer, host: host) }
             layer.update()
+        }
+    }
+
+    /// Shows the child's layouts on this side's layer: new ones made (from the same file, or the
+    /// same layout when built in code), gone ones hidden, values set.
+    private func syncGameUI(_ ui: PlayHostUIState, layer: GameUILayer, host: EditorPlayHost) {
+        layer.set(ui.values)
+        var kept: [Int: (info: PlayHostUIView, view: UIBuildView)] = [:]
+        for info in ui.views {
+            if var entry = mirroredViews[info.id], entry.info.source == info.source, entry.info.build == info.build {
+                for key in entry.info.values.keys where info.values[key] == nil { entry.view.clear(key) }
+                if entry.info.values != info.values { entry.view.set(info.values) }
+                entry.info = info
+                kept[info.id] = entry
+                continue
+            }
+            if let old = mirroredViews[info.id] { layer.hide(old.view) }
+            let made: UIBuildView? = if let source = info.source { layer.show(source, order: info.order) }
+                else { info.build.map { layer.show($0, order: info.order) } }
+            guard let view = made else { continue }
+            view.set(info.values)
+            let id = info.id
+            view.onEvent = { [weak host] event in host?.sendUIEvent(view: id, entity: nil, event) }
+            kept[id] = (info, view)
+        }
+        for (id, entry) in mirroredViews where kept[id] == nil { layer.hide(entry.view) }
+        mirroredViews = kept
+        for (id, values) in ui.entityValues ?? [:] {
+            if let entity = world.entity(for: id), let view = layer.view(for: entity), view.values != values { view.set(values) }
         }
     }
 
