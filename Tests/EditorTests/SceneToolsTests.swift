@@ -400,3 +400,62 @@ extension JSON {
         return items[index]
     }
 }
+
+/// A scene that fails to open (bug 2026-12-18 #4): the session remembers it, Save won't write
+/// the untitled scene shown over it, and it opens by itself once it can.
+@MainActor @Test func aSceneThatFailsToOpenIsRememberedAndNotOverwritten() throws {
+    let session = makeSession()
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("FailedOpen-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    session.startFolder = folder
+    let scene = folder.appendingPathComponent("Main.scene")
+    let broken = Data(#"{"format":"Acro.Scene","version":2,"entities":[{"id":0,"components":{"Name":{"value":"#.utf8)
+    try broken.write(to: scene)
+
+    let failures = session.failedSceneOpenCount
+    #expect(!session.open(path: scene.path))
+    let failed = try #require(session.failedSceneOpen)
+    #expect(failed.path == scene.path)
+    #expect(session.failedSceneOpenCount == failures + 1)
+    #expect(session.document.url == nil)
+    #expect(session.world.entityCount == 0)  // not the starter scene makeSession showed
+    // Over MCP the error says why and that the previous scene stays.
+    #expect(throws: CommandError.self) { try session.commands.run(SceneOpenCommand.self, .init(path: scene.path)) }
+
+    // Save As onto the failed scene is refused; the file is untouched.
+    #expect(!session.save(as: scene.path))
+    #expect(try Data(contentsOf: scene) == broken)
+
+    // Fixed on disk: a retry (as after a game reload) opens it.
+    let world = World()
+    world.spawn(Name("Fixed"))
+    try world.save().write(to: scene)
+    #expect(session.retryFailedSceneOpen())
+    #expect(session.document.url?.standardizedFileURL.path == scene.standardizedFileURL.path)
+    #expect(session.failedSceneOpen == nil)
+}
+
+/// "entities[0].components.VoxelPlayer: missing field 'riding'", not DecodingError's dump.
+@Test func sceneDecodingErrorsNameTheEntityAndField() {
+    struct Key: CodingKey {
+        var stringValue: String; var intValue: Int?
+        init(_ s: String) { stringValue = s }
+        init(_ i: Int) { stringValue = "\(i)"; intValue = i }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { self.init(intValue) }
+    }
+    let error = DecodingError.keyNotFound(Key("riding"), .init(codingPath: [Key("entities"), Key(0), Key("components"), Key("VoxelPlayer")],
+                                                               debugDescription: "No value"))
+    #expect(EditorSession.describeSceneError(error) == "entities[0].components.VoxelPlayer: missing field 'riding'")
+}
+
+/// New scenes start empty; the starter scene is asked for by name.
+@MainActor @Test func newScenesStartEmpty() throws {
+    let session = makeSession()  // the starter scene
+    #expect(session.world.entityCount > 0)
+    _ = try session.commands.run(SceneNewCommand.self, .init())
+    #expect(session.world.entityCount == 0)
+    _ = try session.commands.run(SceneNewCommand.self, .init(template: "starter"))
+    #expect(session.world.entityCount > 0)
+}

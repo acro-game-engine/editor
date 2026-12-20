@@ -4,6 +4,12 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- **New scenes start empty**: New Scene, `scene.new`, `files.newScene`, the editor's start and Close Project give a scene with no entities. The starter scene (camera, sun, floor, primitives) is `scene.new` with `template: "starter"` or the Starter project template; screenshot runs (`ENGINE_SCREENSHOT`) still start with it.
+- **Fixed: a project's main scene not opening after the game code changed** (four problems that came together):
+  - Opening a project builds the game first when its sources changed since the last build, instead of loading the old code.
+  - Switching projects unloads the previous project's game whole: its components aren't reported as removed from the new game, and its saved state isn't handed to it.
+  - A scene saved before a component gained a field opens, with the field's default (engine 1.30: `World.load`); the Console says which fields were filled in.
+  - A scene that fails to open never shows the starter scene in its place: the editor keeps an empty scene behind a dialog, naming the entity and field, with **Reload Game Code and Retry**; the empty scene can't be saved over it, and it opens by itself after a successful reload. Over MCP, `scene.open` returns the same error.
 - **Export Windows games from a Mac**: the Export dialog's **Windows (cross-compiled: .exe and DLLs)** builds an x86_64 `.exe` with the engine and runtime DLLs beside it, and so does `--build-game --platform windows` (x86_64 by default on a Mac). Run the engine's `Scripts/windows-cross-setup.sh` once first (engine docs/WindowsCross.md; engine 1.29.0).
 - **Start a new window from the app icon**:
   - **macOS:** right-click or hold Acro's Dock icon ▸ New Window; it's also in the Acro menu, with ⇧⌘N.

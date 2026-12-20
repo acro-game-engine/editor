@@ -56,6 +56,26 @@ private func load(_ target: String, into session: EditorSession) throws -> GameR
 }
 
 extension GameModuleTests {
+    /// Another project's game isn't an older version of this one (bug 2026-12-18 #2): its
+    /// types aren't reported as removed, and its willUnload state isn't handed over.
+    @Test func switchingProjectsUnloadsThePreviousGameWhole() throws {
+        let session = makeSession()
+        defer { try? session.gameModule.unload() }
+        try load(sampleGameTarget, into: session)
+        session.play(paused: true)
+        session.step(frames: 3, dt: 1.0 / 60)
+        session.stop()
+        // The next project's game, from another project folder.
+        let otherProject = FileManager.default.temporaryDirectory.appendingPathComponent("OtherProject-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: otherProject, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: otherProject) }
+        session.gameModule.configure(GameModuleSettings(target: "GameModuleTestFixture", package: packageRoot.path), base: otherProject)
+        let report = try #require(try session.gameModule.reload(build: false).outcome?.get())
+        #expect(report.removed.isEmpty)
+        #expect(report.carriedStateBytes == nil)
+        #expect(Set(report.added) == Set(report.components))
+    }
+
     @Test func reloadHooksCarryStateToTheNextVersion() throws {
         let session = makeSession()
         defer { try? session.gameModule.unload() }

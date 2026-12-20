@@ -3,7 +3,7 @@ import Foundation
 
 /// How the editor starts.
 public struct EditorOptions: Sendable {
-    /// A scene file to open; nil starts with the starter scene.
+    /// A scene file to open; nil starts with an empty scene (the starter scene when `deterministic`).
     public var scenePath: String?
     /// A project folder to open (`--project`); nil starts without a project.
     public var projectPath: String?
@@ -179,6 +179,8 @@ public final class EditorApp: Game, EditorHost {
     public private(set) var isLauncherShown = false
     /// Close Project from the UI: the project's thumbnail renders this frame, the project closes next frame.
     private var launcherPending = false
+    /// `session.failedSceneOpenCount` when the last "Couldn't open" dialog was shown.
+    private var shownSceneOpenFailures = 0
     /// The launcher page to show once a pending launcher appears (`requestCloseProject(then:)`).
     private var launcherPage: ((LauncherView) -> Void)?
     /// When to render the open project's launcher thumbnail (engine time), if it has none yet.
@@ -480,10 +482,13 @@ public final class EditorApp: Game, EditorHost {
         }
         if let path = options.projectPath { openProjectAsking(.init(path: path)) }
         if let path = options.scenePath {
-            if session.run(SceneOpenCommand.self, .init(path: path)) == nil { session.run(SceneNewCommand.self) }
+            // When it fails, the document stays empty and the "Couldn't open" dialog says why
+            // (a New Scene here would forget the failure).
+            _ = session.run(SceneOpenCommand.self, .init(path: path))
             scenePath = toolbarScenePath(session.document.url?.path ?? path)
         } else {
-            session.run(SceneNewCommand.self)
+            // An empty scene; screenshot runs keep the starter scene their reference images show.
+            session.run(SceneNewCommand.self, .init(template: options.deterministic ? "starter" : "empty"))
             scenePath = toolbarScenePath(prefs.lastScenePath ?? "scene.json")
         }
         if let reopen {
@@ -865,7 +870,7 @@ public final class EditorApp: Game, EditorHost {
             return false
         }
         if session.project != nil { session.closeProject() }
-        session.newDocument()
+        session.newDocument(empty: true)
         hierarchy.sync(force: true)
         setLauncherShown(true)
         return true
@@ -1175,6 +1180,10 @@ public final class EditorApp: Game, EditorHost {
         if let due = thumbnailDue, engine.time >= due, session.assets?.isLoading != true, !isLauncherShown {
             captureProjectThumbnail()
         }
+        if session.failedSceneOpenCount != shownSceneOpenFailures, ui.overlays.isEmpty, !isLauncherShown {
+            shownSceneOpenFailures = session.failedSceneOpenCount
+            showFailedSceneOpen()
+        }
         // Requests from MCP clients run here, between frames, before the UI reads the session.
         if let mcp {
             mcp.pump()
@@ -1281,6 +1290,30 @@ public final class EditorApp: Game, EditorHost {
             guard session.commands.isAvailable(id) else { return }
             session.run(id)
         }
+    }
+
+    /// A scene didn't open: the scene shown is the one from before (often the untitled starter
+    /// scene, which looks like a project's own), so say so in a dialog, not only in the Console.
+    /// Retry reloads the game code (its components may not match the file yet) and opens it again.
+    func showFailedSceneOpen() {
+        guard let failed = session.failedSceneOpen else { return }
+        let name = (failed.path as NSString).lastPathComponent
+        let shown = session.document.url != nil ? session.document.displayName
+            : session.world.entityCount == 0 ? "an empty, untitled scene" : "an untitled scene"
+        var message = "\(failed.error)\n\nThe editor still shows \(shown), not \(name). \(name) is unchanged on disk"
+        message += session.document.url == nil ? ", and Save won't write this scene over it." : "."
+        let gameLoaded = session.gameModule.loaded != nil || session.project?.settings.game != nil
+        let dialog = ConfirmDialog(title: "Couldn\u{2019}t open \u{201C}\(name)\u{201D}", message: message,
+                                   confirmTitle: gameLoaded ? "Reload Game Code and Retry" : "Retry", name: "sceneOpenFailedDialog")
+        dialog.onConfirm = { [unowned self] in
+            if gameLoaded, session.commands.isAvailable(GameReloadCommand.id) {
+                // A successful reload opens the scene again (EditorSession.retryFailedSceneOpen).
+                session.run(GameReloadCommand.self, .init())
+            } else {
+                session.retryFailedSceneOpen()
+            }
+        }
+        dialog.present(in: ui)
     }
 
     /// Asks in a modal dialog, then deletes the selected entities (`entity.delete`, one undo step).

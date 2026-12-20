@@ -369,10 +369,70 @@ public final class EditorSession {
 
     // MARK: Document
 
+    /// A scene file that failed to open, while the document shown is still the one from before
+    /// (often the untitled starter scene, which looks like a real scene): the editor shows it
+    /// (`failedSceneOpenCount` changes for each failure), Save refuses to write the untitled
+    /// document over it, and a successful game reload opens it again.
+    public struct FailedSceneOpen: Equatable, Sendable {
+        /// The scene file.
+        public var path: String
+        /// Why: for a scene that doesn't decode, the entity and field (`EditorSession.describeSceneError`).
+        public var error: String
+    }
+    public private(set) var failedSceneOpen: FailedSceneOpen?
+    /// Counts failures, so the editor can show each new one once.
+    public private(set) var failedSceneOpenCount = 0
+
+    /// A scene load error for people: a decoding error names where in the file it is
+    /// ("entities[0].components.VoxelPlayer: missing field 'riding'").
+    public nonisolated static func describeSceneError(_ error: any Error) -> String {
+        guard let error = error as? DecodingError else { return String(describing: error) }
+        func path(_ context: DecodingError.Context) -> String {
+            var text = ""
+            for key in context.codingPath {
+                if let index = key.intValue { text += "[\(index)]" } else { text += (text.isEmpty ? "" : ".") + key.stringValue }
+            }
+            return text.isEmpty ? "" : "\(text): "
+        }
+        switch error {
+        case .keyNotFound(let key, let c): return "\(path(c))missing field '\(key.stringValue)'"
+        case .typeMismatch(let type, let c): return "\(path(c))expected \(type) (\(c.debugDescription))"
+        case .valueNotFound(let type, let c): return "\(path(c))missing \(type) value"
+        case .dataCorrupted(let c): return "\(path(c))\(c.debugDescription)"
+        @unknown default: return String(describing: error)
+        }
+    }
+
+    /// Warns about what loading `url` had to work around (`World.lastLoadReport`): fields the
+    /// file didn't have, which took their defaults; fields reset; components kept as JSON.
+    func logLoadReport(of url: URL) {
+        let report = world.lastLoadReport
+        let name = url.lastPathComponent
+        for (component, fields) in report.defaultedFields.sorted(by: { $0.key < $1.key }) {
+            log.info("\(name): \(component) had no \(fields.sorted().joined(separator: ", ")) (added since it was saved): defaults used; save to keep them")
+        }
+        for (component, fields) in report.resetFields.sorted(by: { $0.key < $1.key }) {
+            log.warning("\(name): \(component)'s \(fields.sorted().joined(separator: ", ")) didn't decode and were reset to their defaults")
+        }
+        for (component, reason) in report.failures.sorted(by: { $0.key < $1.key }) {
+            log.warning("\(name): \(component) didn't decode (\(reason)); its data is kept and saved back unchanged")
+        }
+    }
+
+    /// Opens the scene that failed to open again (after the game code changed), when the
+    /// document shown is still an untitled one without changes. Returns whether it opened.
+    @discardableResult
+    func retryFailedSceneOpen() -> Bool {
+        guard let failed = failedSceneOpen, document.url == nil, !document.isDirty, !isPlaying else { return false }
+        log.info("Opening \((failed.path as NSString).lastPathComponent) again")
+        return open(path: failed.path)
+    }
+
     @discardableResult
     public func newDocument(empty: Bool = false) -> Bool {
         guard !refuseWhilePlaying("New") else { return false }
         onWillReplaceWorld?()
+        failedSceneOpen = nil
         document.newDocument(empty: empty)
         log.info("New scene")
         changed()
@@ -403,12 +463,25 @@ public final class EditorSession {
         onWillReplaceWorld?()
         do {
             try document.open(url)
+            failedSceneOpen = nil
             log.info("Opened \(url.lastPathComponent) (\(world.entityCount) entities)")
+            logLoadReport(of: url)
             noteSceneInProject()
             changed()
             return true
         } catch {
-            log.error("Couldn't open \(url.path): \(error)")
+            let reason = Self.describeSceneError(error)
+            log.error("Couldn't open \(url.path): \(reason)")
+            // Never leave a sample in its place: an untitled scene (the starter scene) or another
+            // project's scene, without unsaved changes, becomes an empty scene.
+            let elsewhere = document.url.map { scene in project.map { !scene.standardizedFileURL.path.hasPrefix($0.root.standardizedFileURL.path + "/") } ?? false } ?? true
+            if elsewhere, !document.isDirty, document.region == nil {
+                document.newDocument(empty: true)
+            }
+            // Say so where it shows, not just in the Console.
+            failedSceneOpen = FailedSceneOpen(path: url.path, error: reason)
+            failedSceneOpenCount += 1
+            changed()
             return false
         }
     }
@@ -440,6 +513,13 @@ public final class EditorSession {
     public func save(as path: String) -> Bool {
         guard !refuseWhilePlaying("Save As") else { return false }
         guard let url = fileURL(forPath: sceneSavePath(path), "Save As"), checkSceneSaveLocation(url, "Save As") else { return false }
+        // The scene that failed to open is still on disk; the document shown isn't it.
+        if let failed = failedSceneOpen, document.url == nil,
+           URL(fileURLWithPath: failed.path).standardizedFileURL.path == url.standardizedFileURL.path {
+            log.error("Not saved: \(url.lastPathComponent) failed to open (\(failed.error)), and this untitled scene would replace it. "
+                      + "Fix the error and open it again, or save under another name")
+            return false
+        }
         refreshPrefabOverrides()
         do {
             try document.save(to: url)

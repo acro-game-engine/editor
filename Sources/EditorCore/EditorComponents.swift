@@ -38,6 +38,8 @@ public enum EditorComponentCatalog {
     public static func register<C: Component>(_ type: C.Type, make: @escaping () -> C) {
         ComponentRegistry.register(type)
         factories[C.componentName] = make
+        // Scene files saved before a field existed load with the field's default (World.load).
+        ComponentRegistry.setDefault(named: C.componentName, make)
     }
 
     /// Makes `type` addable, created with `init()`.
@@ -191,6 +193,7 @@ public enum EditorComponentCatalog {
     /// whose types are only known as `any Component.Type`). Register the type first.
     public static func register(named name: String, make: @escaping () -> any Component) {
         factories[name] = make
+        ComponentRegistry.setDefault(named: name, make)
     }
 
     /// Makes the named components unaddable again (a game module was unloaded). Doesn't

@@ -156,6 +156,9 @@ public final class EditorGameModule {
     private var lastBuildStart: Date?
     /// What the last module's `willUnload` saved, for the next module's `didLoad`.
     private var carriedState: Data?
+    /// The project folder `loaded` came from: a module of another project isn't an older version
+    /// of this one (`swap` unloads it whole instead of reporting its types as removed).
+    private var loadedBase: URL?
     /// `--game-watch` (true) / `--no-game-watch` (false): wins over the project's `game.watch`
     /// and the editor setting.
     public var watchOverride: Bool? {
@@ -235,6 +238,8 @@ public final class EditorGameModule {
             guard settings != nil else { return }
             // While a build runs, forget the settings now; `poll` discards the build and unloads.
             if job != nil { configure(nil, base: base) } else { try? unload() }
+            // Its willUnload state belongs to that project's game, not the next one.
+            carriedState = nil
             return
         }
         // Same settings and same folder: already configured. Two projects can have equal settings
@@ -245,10 +250,21 @@ public final class EditorGameModule {
         // Not built with SwiftPM (a new project, or one only ever compiled directly): compile it
         // directly against the editor's modules in the background, which takes seconds; when
         // that isn't possible stay configured (Reload Game Code builds it with SwiftPM).
-        if let target = game.target, let package = try? packageURL(),
-           (try? GameModuleBuilder(packageURL: package, target: target).objectFiles()) == nil {
-            _ = try? reload(build: true, allowFullBuild: false)
-            return
+        if let target = game.target, let package = try? packageURL() {
+            var builder = GameModuleBuilder(packageURL: package, target: target, buildCommand: game.buildCommand)
+            if (try? builder.objectFiles()) == nil {
+                _ = try? reload(build: true, allowFullBuild: false)
+                return
+            }
+            // Built before, but the sources changed since (edited while the editor was closed, or
+            // in another window): linking the old objects would load old components, whose fields
+            // don't match the scene. Build first (a direct compile when it can, else SwiftPM).
+            builder.libraryTargets = (try? builder.describeTargets())?.libraryTargets ?? []
+            if builder.sourcesChangedSinceObjects() {
+                session.log.info("Game: \(target)'s sources changed since it was last built: building it")
+                _ = try? reload(build: true)
+                return
+            }
         }
         _ = try? reload(build: false)
     }
@@ -358,6 +374,7 @@ public final class EditorGameModule {
             carriedState = saveState(of: loaded) ?? carriedState
             try detach(loaded)
             self.loaded = nil
+            loadedBase = nil
             session.log.info("Game: unloaded \(loaded.module.name)")
         }
         configure(nil, base: baseURL)
@@ -436,6 +453,8 @@ public final class EditorGameModule {
             lastError = nil
             lastDiagnostics = []
             log(report)
+            // A scene that failed to open (its components didn't match the code then) may open now.
+            session.retryFailedSceneOpen()
             future.resolve(report)
         } catch {
             future.fail(fail(error))
@@ -525,8 +544,17 @@ public final class EditorGameModule {
         // New code is about to run: unsaved work goes to disk first.
         session.recovery?.checkpoint()
         defer { session.recovery?.invalidate() }
-        let old = loaded
-        let oldNames = Set(registeredNames)
+        var old = loaded
+        var oldNames = Set(registeredNames)
+        if let previous = old, let loadedBase, loadedBase.standardizedFileURL.path != baseURL.standardizedFileURL.path {
+            // Another project's game (the project changed while it was loaded): take it out whole.
+            // Its types aren't "removed" from this game, and its willUnload state isn't this game's.
+            try detach(previous)
+            session.log.info("Game: unloaded \(previous.module.name) (\(loadedBase.lastPathComponent)'s game)")
+            old = nil
+            oldNames = []
+            carriedState = nil
+        }
         if let old {
             carriedState = saveState(of: old) ?? carriedState
             try detach(old)
@@ -552,6 +580,7 @@ public final class EditorGameModule {
             }
         }
         loaded = new
+        loadedBase = baseURL
         registeredNames = names
         AssetChoices.resetCaches()
 

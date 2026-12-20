@@ -307,7 +307,7 @@ final class LauncherView {
         continueButton.icon = EditorIcons.named("file")
         newButton.tooltip = "Create a project from a template (\(shortcut)N)"
         openButton.tooltip = "Open a project folder (\(shortcut)O)"
-        continueButton.tooltip = "Use the editor without a project (the starter scene, no assets)"
+        continueButton.tooltip = "Use the editor without a project (an empty scene, no assets)"
         reopenCheckbox.tooltip = "Skip this screen at launch and reopen the last project"
         for button in [newButton, openButton, continueButton] { button.style.alignSelf = .stretch }
         let sidebar = VStack(spacing: 8, padding: EdgeInsets(20), name: "launcherSidebar", [

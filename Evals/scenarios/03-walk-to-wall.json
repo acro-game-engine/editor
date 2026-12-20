@@ -2,7 +2,7 @@
   "id": "walk-to-wall",
   "prompt": "Playtest: walk the Player forward until it hits a wall, then leave the game paused there.",
   "setup": [
-    {"tool": "scene.new", "arguments": {"confirm": true}},
+    {"tool": "scene.new", "arguments": {"template": "starter", "confirm": true}},
     {"tool": "entity.find", "arguments": {"name": "Floor", "exact": true}},
     {"tool": "component.add", "arguments": {"entity": "@1.entities.0.id", "component": "Collider"}},
     {"tool": "entity.create", "arguments": {"template": "cube", "name": "Player", "position": [0, 0.5, 4]}},

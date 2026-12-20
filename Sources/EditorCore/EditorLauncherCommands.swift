@@ -77,7 +77,7 @@ public enum LauncherShowCommand: EditorCommand {
 
     public static let id: CommandID = "launcher.show"
     public static let title = "Close Project and Show Launcher"
-    public static let doc = "Closes the open project (if any) and shows the launcher: the start screen with the recent projects, New Project and Open. The scene is replaced with a new starter scene, so unsaved changes are lost. Not while playing."
+    public static let doc = "Closes the open project (if any) and shows the launcher: the start screen with the recent projects, New Project and Open. The scene is replaced with a new empty scene, so unsaved changes are lost. Not while playing."
     public static let isDestructive = true
     public static let confirmsOnlyWhen: String? = "when the open scene has unsaved changes"
     public static func needsConfirmation(_ arguments: NoArguments, in session: EditorSession) -> Bool { session.document.isDirty }
@@ -96,7 +96,7 @@ public enum LauncherShowCommand: EditorCommand {
 public enum LauncherDismissCommand: EditorCommand {
     public static let id: CommandID = "launcher.dismiss"
     public static let title = "Continue Without a Project"
-    public static let doc = "Leaves the launcher for the editor without opening a project (the starter scene; no assets)."
+    public static let doc = "Leaves the launcher for the editor without opening a project (an empty scene; no assets)."
     public static let isIdempotent = true
     public static func isAvailable(in session: EditorSession) -> Bool { session.uiApp?.isLauncherShown == true }
     public static func unavailableReason(in session: EditorSession) -> String? {

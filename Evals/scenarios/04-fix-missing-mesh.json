@@ -2,7 +2,7 @@
   "id": "fix-missing-mesh",
   "prompt": "Find and fix the entity with a missing mesh.",
   "setup": [
-    {"tool": "scene.new", "arguments": {"confirm": true}},
+    {"tool": "scene.new", "arguments": {"template": "starter", "confirm": true}},
     {"tool": "entity.create", "arguments": {"template": "cube", "name": "Barrel", "position": [2, 0.5, -2]}},
     {"tool": "component.setField", "arguments": {"entity": "@1.entity", "path": "MeshRenderer.mesh", "value": "barrel_v2"}, "note": "a mesh key nothing provides"}
   ],

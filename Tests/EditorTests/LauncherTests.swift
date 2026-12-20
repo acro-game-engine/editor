@@ -456,7 +456,7 @@ private func temporaryDirectory() -> URL {
         try #require(app.ui.overlays.last as? ConfirmDialog).resolve(confirmed: true)
         app.syncPanels()
         #expect(app.isLauncherShown && session.project == nil)
-        #expect(!session.document.isDirty && session.world.entityCount > 5, "a new starter scene")
+        #expect(!session.document.isDirty && session.world.entityCount == 0, "a new, empty scene")
         #expect(app.toolbar.view.isHidden && app.dock.isHidden)
         let shown = app.ui.accessibilityElements().filter(\.isOnScreen)
         #expect(shown.contains { $0.label == "Closer" && $0.role == .listItem })

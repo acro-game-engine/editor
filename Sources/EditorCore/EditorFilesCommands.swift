@@ -124,7 +124,7 @@ public enum FilesNewSceneCommand: EditorCommand {
     public struct Arguments: Codable, Equatable, Sendable {
         /// The scene's file name ("Level 2" or "Level 2.scene").
         public var name: String
-        /// "starter" (default: a camera, a sun, a floor and a few primitives) or "empty".
+        /// "empty" (default: no entities) or "starter" (a camera, a sun, a floor and a few primitives).
         public var template: String?
         public init(name: String, template: String? = nil) {
             self.name = name

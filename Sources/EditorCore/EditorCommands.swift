@@ -85,18 +85,18 @@ public struct EntitiesResult: Codable, Equatable, Sendable {
 
 public enum SceneNewCommand: EditorCommand {
     public struct Arguments: Codable, Equatable, Sendable {
-        /// "starter" (default): a camera, a sun, a floor and a few primitives. "empty": no entities at all.
+        /// "empty" (default): no entities at all. "starter": a camera, a sun, a floor and a few primitives.
         public var template: String?
         public init(template: String? = nil) { self.template = template }
     }
 
     public static let id: CommandID = "scene.new"
     public static let title = "New Scene"
-    public static let doc = "Replaces the open scene with a new one: the starter scene (default) or, with `template: \"empty\"`, a scene with no entities. Clears the undo history; unsaved changes are lost. Not while playing."
+    public static let doc = "Replaces the open scene with a new one: an empty scene with no entities (default) or, with `template: \"starter\"`, the starter scene (a camera, a sun, a floor and a few primitives). Clears the undo history; unsaved changes are lost. Not while playing."
     public static let isDestructive = true
     public static func isAvailable(in session: EditorSession) -> Bool { !session.isPlaying }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> NoResult {
-        switch arguments.template ?? "starter" {
+        switch arguments.template ?? "empty" {
         case "starter": try session.commands.check(session.newDocument(), title)
         case "empty": try session.commands.check(session.newDocument(empty: true), title)
         default: throw CommandError.failed("Unknown scene template '\(arguments.template ?? "")': use \"starter\" or \"empty\"")
@@ -106,7 +106,7 @@ public enum SceneNewCommand: EditorCommand {
 }
 
 extension EditorSession {
-    /// New Scene (the starter scene) for the UI.
+    /// New Scene (an empty scene) for the UI.
     @discardableResult
     public func run(_ command: SceneNewCommand.Type) -> NoResult? { run(command, .init()) }
 }
@@ -130,7 +130,13 @@ public enum SceneOpenCommand: EditorCommand {
     public static let isIdempotent = true
     public static func isAvailable(in session: EditorSession) -> Bool { !session.isPlaying }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> PathResult {
-        try session.commands.check(session.open(path: arguments.path), title)
+        let opened = session.open(path: arguments.path)
+        if !opened, let failed = session.failedSceneOpen {
+            // Where in the file it failed (entity, component, field), and that the old scene stays.
+            throw CommandError.failed("Couldn't open \(failed.path): \(failed.error). The previous scene stays open; "
+                                      + "after game.reload succeeds the scene opens again by itself")
+        }
+        try session.commands.check(opened, title)
         return PathResult(path: session.document.url?.path ?? arguments.path)
     }
 }

@@ -273,16 +273,18 @@ private func forward(_ q: [Double]) -> [Double] {
         client.tool("scene.new", ["template": "empty", "confirm": true])
         #expect(client.session.world.roots.isEmpty)
         #expect(!client.session.document.isDirty)
-        client.tool("scene.new", ["confirm": true])
+        client.tool("scene.new", ["template": "starter", "confirm": true])
         #expect(client.session.world.roots.count > 3)
+        client.tool("scene.new", ["confirm": true])  // empty by default
+        #expect(client.session.world.roots.isEmpty)
         client.tool("scene.new", ["template": "starter", "confirm": true])
         #expect(client.session.world.roots.count > 3)
         #expect(client.failure("scene.new", ["template": "city", "confirm": true]).contains("starter"))
-        // The typed run (the New button) still makes the starter scene.
-        client.session.run(SceneNewCommand.self, .init(template: "empty"))
-        #expect(client.session.world.roots.isEmpty)
-        client.session.run(SceneNewCommand.self)
+        // The typed run (the New button) makes an empty scene too.
+        client.session.run(SceneNewCommand.self, .init(template: "starter"))
         #expect(client.session.world.roots.count > 3)
+        client.session.run(SceneNewCommand.self)
+        #expect(client.session.world.roots.isEmpty)
     }
 
     @Test func sceneSaveConfirmsOnlyWhenOverwritingAnotherFile() throws {

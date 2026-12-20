@@ -4473,7 +4473,7 @@ Result:
 
 **Continue Without a Project** · _idempotent_
 
-Leaves the launcher for the editor without opening a project (the starter scene; no assets).
+Leaves the launcher for the editor without opening a project (an empty scene; no assets).
 
 Arguments: none.
 
@@ -4496,7 +4496,7 @@ Result:
 
 **Close Project and Show Launcher** · _destructive_
 
-Closes the open project (if any) and shows the launcher: the start screen with the recent projects, New Project and Open. The scene is replaced with a new starter scene, so unsaved changes are lost. Not while playing. Destructive only when the open scene has unsaved changes: then pass confirm: true.
+Closes the open project (if any) and shows the launcher: the start screen with the recent projects, New Project and Open. The scene is replaced with a new empty scene, so unsaved changes are lost. Not while playing. Destructive only when the open scene has unsaved changes: then pass confirm: true.
 
 Arguments:
 
@@ -7865,7 +7865,7 @@ Result:
 
 **New Scene** · _destructive_
 
-Replaces the open scene with a new one: the starter scene (default) or, with `template: "empty"`, a scene with no entities. Clears the undo history; unsaved changes are lost. Not while playing. Destructive: pass confirm: true.
+Replaces the open scene with a new one: an empty scene with no entities (default) or, with `template: "starter"`, the starter scene (a camera, a sun, a floor and a few primitives). Clears the undo history; unsaved changes are lost. Not while playing. Destructive: pass confirm: true.
 
 Arguments:
 
