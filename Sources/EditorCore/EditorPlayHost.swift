@@ -646,7 +646,13 @@ public final class EditorPlayHost {
         #if os(macOS)
         if let path = ready?.modulePath, let base = ready?.moduleBase, !frames.isEmpty,
            let named = Self.atos(module: path, base: base, addresses: frames.map(\.address)), named.count == frames.count {
-            game = named
+            // "f() (in Game-2.dylib) (File.swift:12)" → "f() (File.swift:12)"; no line when unknown.
+            game = named.map { line in
+                var line = line.replacingOccurrences(of: " (in \((path as NSString).lastPathComponent))", with: "")
+                for unknown in [" (/<compiler-generated>:0)", " (<compiler-generated>:0)"] { line = line.replacingOccurrences(of: unknown, with: "") }
+                if let range = line.range(of: #" \([^()]*:0\)$"#, options: .regularExpression) { line.removeSubrange(range) }
+                return line
+            }
         }
         #endif
         for (i, index) in gameIndices.enumerated() { all[index] = "\(moduleImage ?? "game")  \(game[i])" }

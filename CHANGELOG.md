@@ -4,6 +4,8 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+- **Play mode runs the game in its own process** (Settings > Game code > "Run play mode in a separate process", on by default in the editor window): a crash, a failed precondition or an infinite loop in game code no longer takes the editor down. The game runs in `Editor --play-host`, the scene is mirrored into the editor every frame (EngineNet snapshot deltas; SampleGame: ~450 bytes a frame, ~1 ms round trip), input, Pause, Step, time scale and the input/step tools are forwarded. When the game crashes or stops answering for `playWatchdogSeconds` (default 10), play stops with the scene restored, a "Game crashed" dialog shows the reason and the game-code frames (Copy Report), the Console has them and a waiting `play.step` fails with the crash. `play.state` reports `separateProcess`, `hostPID` and `host` (IPC bytes, round trips). Headless editors, netplay and playtests play in-process, as does everything when the setting is off.
+
 ## [1.32.0] - 2026-12-20
 
 - **Installed editors build game code without the engine's source**: the release archives (macOS Editor.app, the Linux tarball, the Windows zip and MSI) carry the engine's compiled modules in `EngineModules` (`Editor.app/Contents/Resources/EngineModules` on macOS, beside `Editor` elsewhere; `Editor --export-engine-modules <folder>` writes it, from `make-editor-app.sh`, `package-release.sh` and `package-release.ps1`), and a new project's game code is compiled against them with one `swiftc` call: no `ACRO_ENGINE`, no engine checkout, no SwiftPM build of the engine in the project's `.build`. Needs the Swift toolchain the editor was built with. The release workflow checks the folder is in the macOS and Linux archives.

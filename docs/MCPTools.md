@@ -4029,7 +4029,7 @@ Arguments:
 Result:
 
 - `actionInputPending`: integer
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], frame: integer, gameCamera: boolean, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, stepped?: integer, time: number, timeScale: number}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], frame: integer, gameCamera: boolean, host?: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number}
 
 ### `input.actions`
 
@@ -4145,6 +4145,8 @@ Result:
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
@@ -4152,6 +4154,7 @@ Result:
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
@@ -4173,7 +4176,7 @@ Arguments:
 Result:
 
 - `actionInputPending`: integer
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], frame: integer, gameCamera: boolean, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, stepped?: integer, time: number, timeScale: number}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], frame: integer, gameCamera: boolean, host?: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number}
 
 ### `input.inject`
 
@@ -4189,7 +4192,7 @@ Arguments:
 Result:
 
 - `seconds`: number
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], frame: integer, gameCamera: boolean, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, stepped?: integer, time: number, timeScale: number}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], frame: integer, gameCamera: boolean, host?: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number}
 
 ### `input.state`
 
@@ -6771,6 +6774,8 @@ Result:
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
@@ -6778,6 +6783,7 @@ Result:
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
@@ -6797,6 +6803,8 @@ Result:
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
@@ -6804,6 +6812,7 @@ Result:
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
@@ -6823,6 +6832,8 @@ Result:
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
@@ -6830,6 +6841,7 @@ Result:
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
@@ -6847,6 +6859,8 @@ Result:
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
@@ -6854,6 +6868,7 @@ Result:
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
@@ -6876,6 +6891,8 @@ Result:
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
@@ -6883,6 +6900,7 @@ Result:
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
@@ -7030,6 +7048,8 @@ Result:
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
 - `frame`: integer
 - `gameCamera`: boolean
+- `host?`: {bytes: integer, firstFrameBytes: integer, frames: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}
+- `hostPID?`: integer
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
@@ -7037,6 +7057,7 @@ Result:
 - `physics`: boolean
 - `playing`: boolean
 - `reason?`: string
+- `separateProcess?`: boolean
 - `stepped?`: integer
 - `time`: number
 - `timeScale`: number
@@ -8105,7 +8126,7 @@ Arguments: none.
 Result:
 
 - `appearance?`: {effectiveUIScale: number, theme: string, themes: [string], uiScale: number}
-- `editor`: {cameraFieldOfView?: number, cameraFlySpeed?: number, checkForUpdates?: boolean, codeEditor?: string (7 cases), codeEditorCommand?: string, reloadGameOnSave?: boolean, snapRotateDegrees?: number, snapScale?: number, snapTranslate?: number}
+- `editor`: {cameraFieldOfView?: number, cameraFlySpeed?: number, checkForUpdates?: boolean, codeEditor?: string (7 cases), codeEditorCommand?: string, playInSeparateProcess?: boolean, playWatchdogSeconds?: number, reloadGameOnSave?: boolean, snapRotateDegrees?: number, snapScale?: number, snapTranslate?: number}
 - `gameTargets?`: [string]
 - `project?`: {build?: {android?: object, enginePackage?: string, include?: [string], ios?: object, mobile?: object, name?: string, output?: string, scenes?: [string], steam?: object, textureFamily?: "bc" \| "astc", textures?: "compress" \| "asImported", web?: object}, engineVersion?: string, game?: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}, memory?: {budgets: object}, name?: string, runtime?: {achievements?: object, network?: object, physics?: object, steam?: object, ui?: object, window?: object}, version?: integer}
 - `projectPath?`: string
@@ -8115,7 +8136,7 @@ Result:
 
 **Editor Settings** · _idempotent_
 
-Changes the user's editor settings (the Settings window's Editor tab) and saves them in the prefs: gizmo snap steps (`snapTranslate`, `snapRotateDegrees`, `snapScale`; tool.snapping turns snapping on) and the viewport camera (`cameraFlySpeed`, `cameraFieldOfView`) and the code editor file.openInCodeEditor uses (`codeEditor`; `codeEditorCommand` for custom, which AI clients can't change), and whether saving the game's Swift sources reloads the game code (`reloadGameOnSave`, default true), and whether the editor looks for a newer engine release once a day at startup (`checkForUpdates`, default true). Only the fields given change; `reset: true` goes back to the defaults first. A value outside its range is refused. Returns all of them.
+Changes the user's editor settings (the Settings window's Editor tab) and saves them in the prefs: gizmo snap steps (`snapTranslate`, `snapRotateDegrees`, `snapScale`; tool.snapping turns snapping on) and the viewport camera (`cameraFlySpeed`, `cameraFieldOfView`) and the code editor file.openInCodeEditor uses (`codeEditor`; `codeEditorCommand` for custom, which AI clients can't change), and whether saving the game's Swift sources reloads the game code (`reloadGameOnSave`, default true), and whether the editor looks for a newer engine release once a day at startup (`checkForUpdates`, default true), and whether play mode runs the game in a separate process (`playInSeparateProcess`, default true: a crash in game code ends play, not the editor) and how long it may stop answering before it is stopped (`playWatchdogSeconds`, 1-600, default 10). Only the fields given change; `reset: true` goes back to the defaults first. A value outside its range is refused. Returns all of them.
 
 Arguments:
 
@@ -8124,6 +8145,8 @@ Arguments:
 - `checkForUpdates?`: boolean
 - `codeEditor?`: "system" \| "vscode" \| "cursor" \| "xcode" \| "zed" \| "sublime" \| "custom"
 - `codeEditorCommand?`: string
+- `playInSeparateProcess?`: boolean
+- `playWatchdogSeconds?`: number
 - `reloadGameOnSave?`: boolean
 - `reset?`: boolean
 - `snapRotateDegrees?`: number
@@ -8137,6 +8160,8 @@ Result:
 - `checkForUpdates?`: boolean
 - `codeEditor?`: "system" \| "vscode" \| "cursor" \| "xcode" \| "zed" \| "sublime" \| "custom"
 - `codeEditorCommand?`: string
+- `playInSeparateProcess?`: boolean
+- `playWatchdogSeconds?`: number
 - `reloadGameOnSave?`: boolean
 - `snapRotateDegrees?`: number
 - `snapScale?`: number
