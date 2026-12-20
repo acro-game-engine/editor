@@ -125,7 +125,9 @@ public struct NetStatsResult: Codable, Equatable, Sendable {
 private let notNetPlaying = "network play isn't running (net.start first)"
 
 extension EditorSession {
-    var netPlayState: NetPlayStateResult { netPlay?.stateResult ?? .inactive }
+    var netPlayState: NetPlayStateResult { netPlay?.stateResult ?? playHost?.net?.state ?? .inactive }
+    /// Whether network play runs (here, or in the game's process when play runs there).
+    public var isNetPlaying: Bool { netPlay != nil || playHost?.net != nil }
 }
 
 public enum NetStartCommand: EditorCommand {
@@ -168,7 +170,8 @@ public enum NetStartCommand: EditorCommand {
     public static let id: CommandID = "net.start"
     public static let title = "Play with Clients"
     public static let doc = """
-        Plays the scene as a server with `clients` client worlds (1-8, default 2) in this process, on a simulated \
+        Plays the scene as a server with `clients` client worlds (1-8, default 2) in the game's process (the \
+        editor's own with in-process play), on a simulated \
         network (`latencyMs` one way, `jitterMs`, `loss` and `duplicate` fractions; default perfect). Starts play mode \
         if needed; each client loaded the scene as play started, so entities are matched by id, and what the server \
         does reaches them as snapshots (30 Hz, interpolated 100 ms behind). Clients only display: systems, physics and \
@@ -210,7 +213,7 @@ public enum NetStopCommand: EditorCommand {
     public static let id: CommandID = "net.stop"
     public static let title = "Stop Network Play"
     public static let doc = "Disconnects the clients and drops their worlds; play mode goes on with the server's world alone (play.stop ends both)."
-    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func isAvailable(in session: EditorSession) -> Bool { session.isNetPlaying }
     public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
     public static func run(_ arguments: NoArguments, in session: EditorSession) throws -> NetPlayStateResult {
         session.endNetPlay(reason: nil)
@@ -233,7 +236,7 @@ public enum NetViewCommand: EditorCommand {
         view (Game View off) always shows the server.
         """
     public static let isIdempotent = true
-    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func isAvailable(in session: EditorSession) -> Bool { session.isNetPlaying }
     public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> NetPlayStateResult {
         guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }
@@ -283,7 +286,7 @@ public enum NetSetConditionsCommand: EditorCommand {
         from now on. Returns the network play state with every client's conditions.
         """
     public static let isIdempotent = true
-    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func isAvailable(in session: EditorSession) -> Bool { session.isNetPlaying }
     public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> NetPlayStateResult {
         guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }
@@ -312,7 +315,7 @@ public enum NetStatsCommand: EditorCommand {
         """
     public static let isReadOnly = true
     public static let isIdempotent = true
-    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func isAvailable(in session: EditorSession) -> Bool { session.isNetPlaying }
     public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
     public static func run(_ arguments: NoArguments, in session: EditorSession) throws -> NetStatsResult {
         guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }
@@ -330,7 +333,7 @@ public enum NetOverlayCommand: EditorCommand {
     public static let id: CommandID = "net.overlay"
     public static let title = "Network Stats Overlay"
     public static let doc = "Whether the viewport shows the network stats overlay during network play (RTT, loss, kbit/s, interpolation buffer per client). On by default."
-    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func isAvailable(in session: EditorSession) -> Bool { session.isNetPlaying }
     public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> NetPlayStateResult {
         guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }
@@ -390,7 +393,7 @@ public enum NetRelevanceCommand: EditorCommand {
         their band, snapshot bytes per second by component). `viewpoint` [x, y, z] moves the client's viewpoint \
         (it follows the scene's camera otherwise). Turn interest management on with net.start {relevanceRadius}.
         """
-    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func isAvailable(in session: EditorSession) -> Bool { session.isNetPlaying }
     public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> NetRelevanceResult {
         guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }
@@ -436,7 +439,7 @@ public enum ServerProfileCommand: EditorCommand {
         "send") and every system's time per tick, slowest first; the job system's threads, clients and entities. \
         `reset` starts a fresh window. Start network play with net.start.
         """
-    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func isAvailable(in session: EditorSession) -> Bool { session.isNetPlaying }
     public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> ServerProfileReport {
         guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }
@@ -500,7 +503,7 @@ public enum NetBandwidthCommand: EditorCommand {
         """
     public static let isReadOnly = true
     public static let isIdempotent = true
-    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func isAvailable(in session: EditorSession) -> Bool { session.isNetPlaying }
     public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> NetBandwidthResult {
         guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }
@@ -567,7 +570,7 @@ public enum NetDesyncStartCommand: EditorCommand {
         its world and encoded the same way). Drops an earlier recording. Then play (play.step), and net.desync.report \
         compares the two and names the first diverging tick, entity and component; net.desync.stop stops recording.
         """
-    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func isAvailable(in session: EditorSession) -> Bool { session.isNetPlaying }
     public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> NetDesyncStateResult {
         guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }
@@ -584,7 +587,7 @@ public enum NetDesyncStopCommand: EditorCommand {
     public static let title = "Stop Recording Desync"
     public static let doc = "Stops desync replay's recording (net.desync.start); what was recorded stays for net.desync.report until network play ends or recording starts again."
     public static let isIdempotent = true
-    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func isAvailable(in session: EditorSession) -> Bool { session.isNetPlaying }
     public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
     public static func run(_ arguments: NoArguments, in session: EditorSession) throws -> NetDesyncStateResult {
         guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }
@@ -624,7 +627,7 @@ public enum NetDesyncReportCommand: EditorCommand {
         components) isn't a desync. Works while recording and after net.desync.stop.
         """
     public static let isReadOnly = true
-    public static func isAvailable(in session: EditorSession) -> Bool { session.netPlay != nil }
+    public static func isAvailable(in session: EditorSession) -> Bool { session.isNetPlaying }
     public static func unavailableReason(in session: EditorSession) -> String? { notNetPlaying }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> NetDesyncReportResult {
         guard let net = session.netPlay else { throw CommandError.failed(notNetPlaying) }

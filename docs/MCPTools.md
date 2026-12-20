@@ -4029,7 +4029,7 @@ Arguments:
 Result:
 
 - `actionInputPending`: integer
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], crashes?: integer, debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], lastCrash?: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}, paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
 
 ### `input.actions`
 
@@ -4143,6 +4143,7 @@ Arguments: none.
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
 - `debug?`: boolean
 - `debuggerAttached?`: boolean
 - `frame`: integer
@@ -4152,6 +4153,7 @@ Result:
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
@@ -4179,7 +4181,7 @@ Arguments:
 Result:
 
 - `actionInputPending`: integer
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], crashes?: integer, debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], lastCrash?: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}, paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
 
 ### `input.inject`
 
@@ -4195,7 +4197,7 @@ Arguments:
 Result:
 
 - `seconds`: number
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], crashes?: integer, debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], lastCrash?: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}, paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
 
 ### `input.state`
 
@@ -6306,7 +6308,7 @@ Result:
 
 **Play with Clients**
 
-Plays the scene as a server with `clients` client worlds (1-8, default 2) in this process, on a simulated network (`latencyMs` one way, `jitterMs`, `loss` and `duplicate` fractions; default perfect). Starts play mode if needed; each client loaded the scene as play started, so entities are matched by id, and what the server does reaches them as snapshots (30 Hz, interpolated 100 ms behind). Clients only display: systems, physics and input run on the server. `replicate`: "marked" sends entities with a Replicated component; "all" gives every entity with a Transform one (Transform, MeshRenderer, Name), also ones spawned later; "auto" (default) is "marked" when the scene has Replicated components, else "all". `relevanceRadius` turns on interest management (each client gets the entities within that many meters of its viewpoint, its player or the scene's camera unless net.relevance sets one; 20/10/5 Hz by distance); `bandwidth` caps snapshot bytes per second per client. Restarts network play when it runs. Typed messages and the networked gameplay services (abilities, targeting, inventory, loot, vendors, quests) run on both sides as on a dedicated server (the game module's protocol, handlers and `netGameplay` configuration). Each client gets a player entity on the server as it connects: `players` (entity ids, in client order), else the scene's entities with an Inventory in order, else with `avatars: true` a spawned "Player N" cube (else it has none); the server adds the Inventory, Attributes, Caster, Target and Health it lacks. Tools act as a client with their `client` argument (quest.state, inventory.move, inventory.equip, target.set, ability.cast, vendor.trade). Then: net.view, net.setConditions, net.stats, net.relevance; play.stop ends it.
+Plays the scene as a server with `clients` client worlds (1-8, default 2) in the game's process (the editor's own with in-process play), on a simulated network (`latencyMs` one way, `jitterMs`, `loss` and `duplicate` fractions; default perfect). Starts play mode if needed; each client loaded the scene as play started, so entities are matched by id, and what the server does reaches them as snapshots (30 Hz, interpolated 100 ms behind). Clients only display: systems, physics and input run on the server. `replicate`: "marked" sends entities with a Replicated component; "all" gives every entity with a Transform one (Transform, MeshRenderer, Name), also ones spawned later; "auto" (default) is "marked" when the scene has Replicated components, else "all". `relevanceRadius` turns on interest management (each client gets the entities within that many meters of its viewpoint, its player or the scene's camera unless net.relevance sets one; 20/10/5 Hz by distance); `bandwidth` caps snapshot bytes per second per client. Restarts network play when it runs. Typed messages and the networked gameplay services (abilities, targeting, inventory, loot, vendors, quests) run on both sides as on a dedicated server (the game module's protocol, handlers and `netGameplay` configuration). Each client gets a player entity on the server as it connects: `players` (entity ids, in client order), else the scene's entities with an Inventory in order, else with `avatars: true` a spawned "Player N" cube (else it has none); the server adds the Inventory, Attributes, Caster, Target and Health it lacks. Tools act as a client with their `client` argument (quest.state, inventory.move, inventory.equip, target.set, ability.cast, vendor.trade). Then: net.view, net.setConditions, net.stats, net.relevance; play.stop ends it.
 
 Arguments:
 
@@ -6773,6 +6775,7 @@ Arguments: none.
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
 - `debug?`: boolean
 - `debuggerAttached?`: boolean
 - `frame`: integer
@@ -6782,6 +6785,7 @@ Result:
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
@@ -6805,6 +6809,7 @@ Arguments:
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
 - `debug?`: boolean
 - `debuggerAttached?`: boolean
 - `frame`: integer
@@ -6814,6 +6819,7 @@ Result:
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
@@ -6837,6 +6843,7 @@ Arguments:
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
 - `debug?`: boolean
 - `debuggerAttached?`: boolean
 - `frame`: integer
@@ -6846,6 +6853,7 @@ Result:
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
@@ -6870,6 +6878,7 @@ Arguments:
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
 - `debug?`: boolean
 - `debuggerAttached?`: boolean
 - `frame`: integer
@@ -6879,6 +6888,7 @@ Result:
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
@@ -6900,6 +6910,7 @@ Arguments: none.
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
 - `debug?`: boolean
 - `debuggerAttached?`: boolean
 - `frame`: integer
@@ -6909,6 +6920,7 @@ Result:
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
@@ -6935,6 +6947,7 @@ Arguments:
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
 - `debug?`: boolean
 - `debuggerAttached?`: boolean
 - `frame`: integer
@@ -6944,6 +6957,7 @@ Result:
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean
@@ -7095,6 +7109,7 @@ Arguments:
 Result:
 
 - `buttons`: ["left" \| "right" \| "middle" \| "back" \| "forward"]
+- `crashes?`: integer
 - `debug?`: boolean
 - `debuggerAttached?`: boolean
 - `frame`: integer
@@ -7104,6 +7119,7 @@ Result:
 - `inputPending`: integer
 - `inputSeconds`: number
 - `keys`: [string (97 cases)]
+- `lastCrash?`: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}
 - `paused`: boolean
 - `physics`: boolean
 - `playing`: boolean

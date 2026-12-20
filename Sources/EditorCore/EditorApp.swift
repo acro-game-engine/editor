@@ -1064,6 +1064,8 @@ public final class EditorApp: Game, EditorHost {
         if session.document.isDirty { notes.append("the scene had unsaved changes") }
         let line = "Editor: quitting (\(quitReason ?? "the main loop ended"))" + (notes.isEmpty ? "" : ": " + notes.joined(separator: "; "))
         FileHandle.standardError.write(Data((line + "\n").utf8))
+        // No game process outlives the editor (out-of-process play).
+        session.playHost?.terminateNow()
         savePrefs()
         session.recovery?.finish(quitReason: quitReason)
     }
@@ -1276,7 +1278,7 @@ public final class EditorApp: Game, EditorHost {
         viewportWidget.texture = scenePostFX.texture(for: target, settings: session.scenePostFX) ?? target.texture
         viewportWidget.billboards = transformTool.billboards
         gameWidget.texture = gameCurrentView != nil ? gameTarget.texture : nil
-        gameWidget.overlayLines = session.netPlay.map { $0.showsOverlay ? $0.overlayLines() : [] } ?? []
+        gameWidget.overlayLines = session.netPlay.map { $0.showsOverlay ? $0.overlayLines() : [] } ?? session.playHost?.net?.overlay ?? []
         updateViewportCaption()
         viewportWidget.isPlaying = session.isPlaying
         gameWidget.isPlaying = session.isPlaying
@@ -1512,7 +1514,8 @@ public final class EditorApp: Game, EditorHost {
     private func gameCaption() -> String {
         let world = session.gameWorld
         guard let camera = RenderPrep.findCamera(in: world)?.entity else { return "No camera" }
-        let source = session.netPlay.map { $0.viewedClient.map { "Client \($0) · " } ?? "Server · " } ?? ""
+        let viewed = session.netPlay.map { $0.viewedClient } ?? session.playHost?.net.map { $0.viewedClient }
+        let source = viewed.map { $0.map { "Client \($0) · " } ?? "Server · " } ?? ""
         let name = world === session.world ? session.displayName(of: camera) : world.get(Name.self, for: camera)?.value ?? "Camera"
         // The camera rig driving it while playing (unless it is the camera itself, or named the same).
         let rigName = session.isPlaying ? world.liveCameraRig.map { world.get(Name.self, for: $0)?.value ?? "Camera Rig" } : nil
@@ -2745,7 +2748,7 @@ final class Toolbar {
         if gameViewButton.role != gameRole { gameViewButton.role = gameRole }
         let touchRole: Button.Role = session.simulatesTouch ? .primary : .normal
         if touchButton.role != touchRole { touchButton.role = touchRole }
-        let netRole: Button.Role = session.netPlay != nil ? .primary : .normal
+        let netRole: Button.Role = session.isNetPlaying ? .primary : .normal
         if netButton.role != netRole { netButton.role = netRole }
         if let index = Self.timeScales.firstIndex(of: session.timeScale), timeScale.selectedIndex != index { timeScale.select(index) }
         let game = session.gameModule

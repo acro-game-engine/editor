@@ -297,6 +297,13 @@ public final class EditorSession {
             }
         }
     }
+    /// This session is the play host's (EditorPlayHostChild.swift): play commands that start
+    /// play (playtest.start, playtest.run) find it playing already.
+    package var isPlayHostChild = false
+    /// A playtest runs in the game's process (out-of-process play), and its result and recording
+    /// as of Stop (playtest.result and playtest.save read them after Stop).
+    var playHostPlaytestActive = false
+    var playHostPlaytest: PlayHostPlaytest?
     /// How Play starts the game in a child process (EditorPlayHost.swift): set by the editor app
     /// to its own executable. Nil (tests, headless editors) plays in this process.
     public var playHostLauncher: PlayHostLauncher?
@@ -815,6 +822,9 @@ public final class EditorSession {
         playtest?.discardScheduledInput()
         endNetPlay(reason: nil)
         if let host = playHost {
+            // A playtest in the game's process: its result and recording stay readable here.
+            if playHostPlaytestActive, host.crash == nil { keepPlayHostPlaytest(host) }
+            playHostPlaytestActive = false
             host.stop()
             playHost = nil
             world.removeGameUI()
@@ -1496,6 +1506,29 @@ extension EditorSession {
         return true
     }
 
+    /// Fetches the child's playtest session (`host.playtest`) into `playHostPlaytest`.
+    @discardableResult
+    func keepPlayHostPlaytest(_ host: EditorPlayHost) -> PlayHostPlaytest? {
+        guard let data = try? host.call(PlayHostChild.playtestCommand, json: Data("{}".utf8)),
+              let state = try? JSONDecoder().decode(PlayHostPlaytest.self, from: data) else { return nil }
+        playHostPlaytest = state
+        return state
+    }
+
+    /// Game code was reloaded while playing out of process: the game's process swaps it in too.
+    func reloadPlayHostModule(_ host: EditorPlayHost, _ url: URL) {
+        do {
+            let report = try host.reloadModule(url)
+            log.info("Game: the game's process reloaded \(report.module) (\(report.restored) components restored)")
+            syncFromPlayHost(host)
+            changed()
+        } catch let crash as PlayCrashReport {
+            handlePlayCrash(crash)
+        } catch {
+            log.error("Game: the game's process couldn't load the new code (\(error)); it goes on with the old code")
+        }
+    }
+
     /// Out-of-process play ended: the dialogue box answers for in-process play again.
     fileprivate func endMirroredPlay() {
         if let box = dialoguePresenter as? DialogueBox, let callbacks = dialogueCallbacks {
@@ -1604,6 +1637,14 @@ extension EditorSession {
     /// The game crashed or hung: play ends (the scene comes back) and the app is told.
     func handlePlayCrash(_ crash: PlayCrashReport) {
         guard playHost != nil else { return }
+        if playHostPlaytestActive {
+            // The playtest fails with the crash (what it checked before stays in its result).
+            let before = playHostPlaytest?.result
+            let result = PlaytestResult(name: before?.name, checks: before?.checks ?? [], errors: (before?.errors ?? []) + [crash.text],
+                                        frames: crash.frame, time: playTime, recording: false, recordedSteps: before?.recordedSteps ?? 0)
+            playHostPlaytest = PlayHostPlaytest(result: result, recording: playHostPlaytest?.recording)
+            playHostPlaytestActive = false
+        }
         log.error(crash.description)
         for frame in crash.gameFrames.prefix(8) { log.error("  at \(frame)") }
         if crash.gameFrames.isEmpty, let file = crash.reportFile { log.error("  crash report: \(file)") }

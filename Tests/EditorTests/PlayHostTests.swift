@@ -238,10 +238,10 @@ import Testing
         session.play()
         #expect(session.isPlaying && !session.isPlayingOutOfProcess)
         session.stop()
-        // Playtests always play here.
+        // Playtests and network play follow the setting too (PlayHostSessionTests).
         session.playHostLauncher = PlayHostLauncher(executable: Self.executable)
         _ = try session.commands.run(PlaytestStartCommand.self, .init())
-        #expect(session.isPlaying && !session.isPlayingOutOfProcess)
+        #expect(session.isPlaying && session.isPlayingOutOfProcess)
         session.stop()
     }
 

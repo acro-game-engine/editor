@@ -1,4 +1,5 @@
 import Engine
+import EngineMCP
 import Foundation
 #if canImport(Darwin)
 import Darwin
@@ -56,6 +57,9 @@ public enum PlayHostChild {
     private static var profileMirror = 0.0
     private static var profileSystems: [String: UInt64] = [:]
     private static var lastProfile = Date()
+    /// Network play: what the editor was last sent, and the mirror of the client world the Game view shows.
+    private static var lastNet: PlayHostNet?
+    private static var viewMirror: (client: Int, source: WorldMirrorSource)?
 
     public static func run() -> Never {
         out = takeOverStandardOutput()
@@ -78,6 +82,11 @@ public enum PlayHostChild {
             }
             imports.cancelAll()
             messages.push(.closed)
+            // The editor is gone (Stop, quit, or it crashed). The main thread exits when it sees
+            // that; if game code keeps it busy (an endless loop), this thread ends the process so
+            // no orphan is left playing.
+            Thread.sleep(forTimeInterval: 2)
+            _exit(0)
         }
         reader.stackSize = 1 << 20
         reader.start()
@@ -152,11 +161,40 @@ public enum PlayHostChild {
             var reply = PlayHostReply(id: command.id)
             if let events = command.events { session.forwardToGame(events.compactMap(\.event)) }
             do {
-                let result = try session.commands.run(CommandID(command.command), json: Data(command.arguments.utf8))
+                let id = CommandID(command.command)
+                let arguments = Data(command.arguments.utf8)
+                let result = try id == PlayHostChild.playtestCommand ? PlayHostWire.json(playtestState(session))
+                    : session.commands.run(id, json: arguments)
                 reply.result = String(decoding: result, as: UTF8.self)
+                // A recording playtest records tool steps (network play, tools acting as a client)
+                // as the editor's MCP server does for in-process play.
+                if let playtest = session.playtest, playtest.isRecording, let json = try? JSONDecoder().decode(JSON.self, from: arguments),
+                   EditorSession.recordsAsPlaytestTool(id, json) {
+                    playtest.record(.tool(id.rawValue, json))
+                }
             } catch {
                 reply.error = "\(error)"
             }
+            sendFrame()
+            send(.reply, PlayHostWire.json(reply))
+        case .reloadModule?:
+            guard let session, let reload = try? JSONDecoder().decode(PlayHostReload.self, from: payload) else { return }
+            var reply = PlayHostReply(id: reload.id)
+            do {
+                let report = try session.gameModule.loadForPlayHost(URL(fileURLWithPath: reload.module))
+                reply.result = String(decoding: PlayHostWire.json(report), as: UTF8.self)
+                // Where the new code is, for symbolicating a later crash.
+                var ready = PlayHostReady(pid: ProcessInfo.processInfo.processIdentifier)
+                ready.moduleName = report.module
+                ready.modulePath = session.gameModule.loaded?.loadedURL.path
+                ready.moduleBase = ready.modulePath.flatMap(loadAddress(ofImageAt:))
+                send(.ready, PlayHostWire.json(ready))
+            } catch {
+                reply.error = "\(error)"
+            }
+            // The component types changed: every value is encoded again, in a full frame.
+            mirror?.invalidate()
+            viewMirror = nil
             sendFrame()
             send(.reply, PlayHostWire.json(reply))
         case .control?:
@@ -231,6 +269,7 @@ public enum PlayHostChild {
         let log = EditorLog()
         log.echoesToStandardOutput = false
         let session = EditorSession(document: EditorDocument(), log: log)
+        session.isPlayHostChild = true
         self.session = session
         if start.audio {
             let audio = AudioSystem.makeDefault()
@@ -282,8 +321,9 @@ public enum PlayHostChild {
         guard let session, let mirror else { return }
         inbox.drain(into: session.log)
         let started = Date()
-        let (bytes, _) = mirror.nextFrame()
+        var (bytes, _) = mirror.nextFrame()
         var header = PlayHostFrameHeader(state: session.playStateResult, mouseCaptured: session.gameInput.isMouseCaptured)
+        addNetwork(session, to: &header, bytes: &bytes)
         header.edits = mirror.appliedEdits
         header.control = controlSequence
         if let layer = session.world.gameUI {
@@ -313,6 +353,42 @@ public enum PlayHostChild {
         lastHeartbeat = Date()
         send(.frame, PlayHostWire.prefixed(PlayHostWire.json(header), Data(bytes)))
         flushLog()
+    }
+
+    /// Network play: its state when it changed, and the client world the Game view shows,
+    /// mirrored after the server's bytes.
+    private static func addNetwork(_ session: EditorSession, to header: inout PlayHostFrameHeader, bytes: inout [UInt8]) {
+        let net = session.netPlay
+        let state = net.map { net in
+            PlayHostNet(state: net.stateResult, viewedClient: net.viewedClient, overlay: net.showsOverlay ? net.overlayLines() : [],
+                        desync: net.desync.map { NetDesyncStateResult($0) }, relevanceRadius: net.server.relevance?.radius,
+                        bandwidthLimit: net.server.bandwidthLimit)
+        } ?? (lastNet == nil ? nil : PlayHostNet(state: .inactive, viewedClient: nil, overlay: []))
+        if state != lastNet {
+            header.net = state
+            lastNet = state?.state.active == true ? state : nil
+        }
+        guard let net, let index = net.viewedClient, let client = net.client(index) else {
+            viewMirror = nil
+            return
+        }
+        if viewMirror?.client != index || viewMirror?.source.world !== client.world {
+            viewMirror = (index, WorldMirrorSource(world: client.world))
+            header.viewReset = true
+        }
+        let view = viewMirror!.source.nextFrame().bytes
+        header.viewBytes = view.count
+        bytes += view
+    }
+
+    /// `host.playtest`: the child's playtest session (its result and recording) for the editor,
+    /// which keeps them after Stop (playtest.result, playtest.save).
+    static let playtestCommand: CommandID = "host.playtest"
+
+    private static func playtestState(_ session: EditorSession) -> PlayHostPlaytest {
+        guard let playtest = session.playtest else { return PlayHostPlaytest(result: session.playtestResult, recording: nil) }
+        let recording = playtest.finishedRecording()
+        return PlayHostPlaytest(result: playtest.result, recording: recording.steps.isEmpty ? nil : recording)
     }
 
     private static func noteFrame(seconds: Double) {

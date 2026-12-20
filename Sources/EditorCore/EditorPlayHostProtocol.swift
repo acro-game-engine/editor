@@ -38,6 +38,9 @@ enum PlayHostMessageKind: UInt8 {
     case assetsChanged = 20
     /// Debug Play: a debugger is attached (or the user went on without one): load and play.
     case debugContinue = 21
+    /// `PlayHostReload` JSON: the editor reloaded game code while playing: the child swaps the
+    /// module in as in-process reload does (answered by a full frame, then a reply).
+    case reloadModule = 22
 
     // Child → editor.
     /// `PlayHostReady` JSON: the game is loaded and play started (a full frame follows).
@@ -133,6 +136,36 @@ struct PlayHostFrameHeader: Codable, Equatable, Sendable {
     var dialogue: PlayHostDialogue? = nil
     /// The game process's timings and memory, every few frames.
     var profile: PlayHostProfile? = nil
+    /// Network play in the child (nil: unchanged; `state.active` false: none).
+    var net: PlayHostNet? = nil
+    /// Network play: bytes at the end of the mirror's that mirror the client world the Game view
+    /// shows (`net.view`); `viewReset` when they start a new one (a full frame for an empty world).
+    var viewBytes: Int? = nil
+    var viewReset: Bool? = nil
+}
+
+/// The child's network play (`EditorNetPlay`), for the editor's Network menu, panel and overlay.
+public struct PlayHostNet: Codable, Equatable, Sendable {
+    public var state: NetPlayStateResult
+    /// The client the Game view shows (nil: the server).
+    public var viewedClient: Int?
+    /// The viewport overlay's lines (empty when it is off).
+    public var overlay: [String]
+    public var desync: NetDesyncStateResult?
+    public var relevanceRadius: Float?
+    public var bandwidthLimit: Int?
+}
+
+/// The child's playtest session (`host.playtest`).
+struct PlayHostPlaytest: Codable, Equatable, Sendable {
+    var result: PlaytestResult
+    var recording: Playtest?
+}
+
+struct PlayHostReload: Codable, Equatable, Sendable {
+    var id: Int
+    /// The new module's library (the editor's mapped copy).
+    var module: String
 }
 
 /// The child's game UI layer: values every layout reads, the `UILayoutPlayer` layouts' own

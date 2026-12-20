@@ -436,8 +436,11 @@ public final class CommandRegistry {
         }
         logMarks.append(mark)
         defer { logMarks.removeLast() }
+        // Network play starts play first (in the game's process when play runs there).
+        if C.id == NetStartCommand.id, !session.isPlaying, !session.isPlayHostChild { session.play() }
         // Out-of-process play: the play commands run in the game's process.
-        if let host = session.playHost, EditorPlayHost.forwardedCommands.contains(C.id) {
+        if let host = session.playHost,
+           EditorPlayHost.forwardedCommands.contains(C.id) || EditorPlayHost.forwards(C.id, arguments: try? JSONEncoder().encode(arguments)) {
             do {
                 return try session.runInPlayHost(host, C.self, arguments)
             } catch {

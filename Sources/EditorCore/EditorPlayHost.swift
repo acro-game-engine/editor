@@ -202,13 +202,41 @@ final class PlayHostInbox: @unchecked Sendable {
 /// The editor's side of one out-of-process play session (see the notes at the top).
 @MainActor
 public final class EditorPlayHost {
-    /// Play commands that run in the child (their results come from its session).
+    /// Play commands that run in the child (their results come from its session): everything
+    /// that reads or changes state the mirror doesn't have (docs/PlayHost.md, "Tools").
     public static let forwardedCommands: Set<CommandID> = [
         PlayStepCommand.id, InputInjectCommand.id, InputClearCommand.id, InputStateCommand.id, "input.action", "input.gamepad",
+        "input.actions",
         // Live physics and the character controller's state (the editor's world has no physics
         // while it mirrors), and the visual script debugger (the runtime and its trace are there).
         "physics.materialAt", "character.state", "character.action", "vscript.step",
+        // The gameplay runtimes (abilities, targeting and threat, inventory use, quests, vendors,
+        // loot, combat events, interactions, social), which live beside the world, not in components.
+        "ability.cast", "ability.state", "ability.log", "target.get", "target.set", "target.tab", "threat.get",
+        "inventory.get", "inventory.give", "inventory.move", "inventory.equip", "inventory.remove", "quest.state", "vendor.trade",
+        "loot.state", "loot.group", "combat.state", "combat.inspect", "combat.simulateHit", "interaction.list", "interaction.use",
+        "chat.send", "chat.log", "chat.mute", "chat.channel", "chat.friends", "group.state", "guild.state", "guild.bank",
+        "mail.send", "mail.state",
+        // The game's UI layer's settings and menu, its world streaming and its systems' timings.
+        "gameSettings.get", "gameSettings.set", "gameMenu.show", "world.state", "profiler.systems",
+        // Network play runs in the game's process (server and client worlds).
+        "net.start", "net.stop", "net.view", "net.setConditions", "net.stats", "net.overlay", "net.relevance", "net.bandwidth",
+        "net.desync.start", "net.desync.stop", "net.desync.report", "server.profile",
     ]
+
+    /// Whether `id` with `arguments` (JSON) runs in the child while playing out of process: a
+    /// forwarded command, a tool acting as a network play client (`client`), the play weather
+    /// (`weather.force {play: true}`) or a player's key bindings (`input.bindings.* {player}`).
+    public static func forwards(_ id: CommandID, arguments: Data?) -> Bool {
+        if forwardedCommands.contains(id) { return true }
+        guard let arguments, let object = try? JSONSerialization.jsonObject(with: arguments) as? [String: Any] else { return false }
+        if let client = object["client"], !(client is NSNull) { return true }
+        if id == "weather.force", object["play"] as? Bool == true { return true }
+        if id.rawValue.hasPrefix("input.bindings."), let player = object["player"], !(player is NSNull) {
+            return (player as? Bool) ?? true
+        }
+        return false
+    }
     /// How long a tick waits for its frame before the editor goes on with its own frame.
     public static var sameFrameBudget = 0.006
 
@@ -237,6 +265,12 @@ public final class EditorPlayHost {
     /// of the last frame that changed them.
     private(set) var dialogue: PlayHostDialogue?
     private(set) var dialogueChanged = false
+    /// Network play in the child (nil: none), and the client world the Game view shows, mirrored.
+    public private(set) var net: PlayHostNet?
+    public private(set) var viewWorld: World?
+    private var viewTarget: WorldMirrorTarget?
+    /// The client world the Game view shows during network play (nil: the server's, this world).
+    public var viewedWorld: World? { net?.viewedClient == nil ? nil : viewWorld }
     public private(set) var scripts: PlayHostVisualScripts?
     public private(set) var profile: PlayHostProfile?
     /// Debug Play: no watchdog; `waitingForDebugger` until `continueDebugging()`.
@@ -263,6 +297,8 @@ public final class EditorPlayHost {
     private var replies: [Int: PlayHostReply] = [:]
     private var stopping = false
     private var startError: String?
+    /// The file names of every game module copy the child mapped (the first and reloaded ones).
+    private var gameImages: Set<String> = []
 
     private init(process: Process, toChild: FileHandle, crashFolder: URL, mirror: WorldMirrorTarget, session: EditorSession, watchdog: Double,
                  debug: Bool) {
@@ -426,6 +462,17 @@ public final class EditorPlayHost {
         }
     }
 
+    /// The editor is quitting: stops the child now (killed if it doesn't exit within half a
+    /// second), so no game process outlives the editor.
+    func terminateNow() {
+        stop()
+        waitForExit(0.5)
+        if process.isRunning {
+            Self.kill(process, hard: true)
+            waitForExit(1)
+        }
+    }
+
     // MARK: Frames
 
     /// One editor frame: takes what the child sent, then (unless `dt` is nil: paused) sends a
@@ -512,12 +559,24 @@ public final class EditorPlayHost {
     private func handle(_ kind: UInt8, _ payload: Data) {
         switch PlayHostMessageKind(rawValue: kind) {
         case .ready?:
+            // Also after a reload: the new module's copy and where it is mapped.
             ready = try? JSONDecoder().decode(PlayHostReady.self, from: payload)
+            if let path = ready?.modulePath { gameImages.insert((path as NSString).lastPathComponent) }
         case .frame?:
-            guard let (json, bytes) = PlayHostWire.split(payload),
+            guard let (json, payloadBytes) = PlayHostWire.split(payload),
                   let header = try? JSONDecoder().decode(PlayHostFrameHeader.self, from: json) else { return }
+            var bytes = [UInt8](payloadBytes)
+            if let net = header.net { self.net = net.state.active ? net : nil }
+            if let count = header.viewBytes, count <= bytes.count {
+                let view = Array(bytes.suffix(count))
+                bytes.removeLast(count)
+                applyView(view, reset: header.viewReset == true)
+            } else if net?.viewedClient == nil {
+                viewWorld = nil
+                viewTarget = nil
+            }
             do {
-                let applied = try mirror.apply([UInt8](bytes), acknowledging: header.edits)
+                let applied = try mirror.apply(bytes, acknowledging: header.edits)
                 if stats.frames == 0 {
                     stats.firstFrameBytes = applied.bytes
                 } else {
@@ -596,6 +655,49 @@ public final class EditorPlayHost {
         }
     }
 
+    /// The viewed client world's frame (a new, empty world first when `reset`).
+    private func applyView(_ bytes: [UInt8], reset: Bool) {
+        if reset || viewTarget == nil {
+            let world = World()
+            viewWorld = world
+            viewTarget = WorldMirrorTarget(world: world, baseline: [:])
+        }
+        do {
+            try viewTarget?.apply(bytes)
+            viewWorld?.propagateTransforms()
+        } catch {
+            // Out of step: the next view reset (net.view) starts over.
+            session.log.warning("Play: the network client view didn't apply (\(error))")
+            viewTarget = nil
+            viewWorld = nil
+        }
+    }
+
+    /// Game code was reloaded here while playing: the child swaps the new module in (its
+    /// willUnload / didLoad hooks run and its components are re-decoded, as in-process reload
+    /// does) and answers with a full frame. The mirror takes the world's re-decoded values as
+    /// written first, so they don't go back as edits. Throws the crash report when the new code
+    /// crashed, or the child's error when it couldn't load it (the old code goes on then).
+    func reloadModule(_ url: URL) throws -> GameReloadReport {
+        if let crash { throw crash }
+        mirror.rememberWorld()
+        gameImages.insert(url.lastPathComponent)
+        let id = nextID
+        nextID += 1
+        send(.reloadModule, PlayHostWire.json(PlayHostReload(id: id, module: url.path)))
+        lastHeard = Date()
+        while replies[id] == nil {
+            handleEvents(inbox.take(waitingUntil: Date().addingTimeInterval(0.1)))
+            if replies[id] != nil { break }
+            // Loading the module (didLoad) may take a while: as long as starting does.
+            checkWatchdog(waiting: true, limit: max(watchdog, 30))
+            if let crash { throw crash }
+        }
+        let reply = replies.removeValue(forKey: id)!
+        if let error = reply.error { throw CommandError.failed(error) }
+        return try JSONDecoder().decode(GameReloadReport.self, from: Data((reply.result ?? "{}").utf8))
+    }
+
     /// Takes the UI layer's state if a frame changed it since the last call.
     func takeUIChange() -> PlayHostUIState? {
         guard uiChanged else { return nil }
@@ -613,7 +715,7 @@ public final class EditorPlayHost {
     private var lastTraceCheck = Date.distantPast
     private var lastTraced = false
 
-    private func checkWatchdog(waiting: Bool = false) {
+    private func checkWatchdog(waiting: Bool = false, limit longer: Double? = nil) {
         guard crash == nil, !stopping, !debug, !waitingForDebugger, waiting || ticksInFlight > 0 || startPending else { return }
         // Stopped in a debugger (a breakpoint in game code): not hung.
         if Date().timeIntervalSince(lastHeard) > min(watchdog, 1) {
@@ -627,7 +729,7 @@ public final class EditorPlayHost {
             }
         }
         // Starting loads the module, the project's assets and the scene: give it longer.
-        let limit = startPending ? max(watchdog, 30) : watchdog
+        let limit = startPending ? max(watchdog, 30) : longer ?? watchdog
         if Date().timeIntervalSince(lastHeard) > limit { crash = collectCrash(hung: true) }
     }
 
@@ -780,6 +882,8 @@ public final class EditorPlayHost {
         var all: [String] = []
         var gameIndices: [Int] = []
         var frames: [Frame] = []
+        // Frames of an older or newer copy of the module (a reload) are named but not symbolicated.
+        var otherCopies: [Int: String] = [:]
         for line in lines {
             guard let frame = Self.parse(line) else {
                 all.append(line)
@@ -788,6 +892,8 @@ public final class EditorPlayHost {
             if let moduleImage, frame.image == moduleImage {
                 gameIndices.append(all.count)
                 frames.append(frame)
+            } else if gameImages.contains(frame.image) {
+                otherCopies[all.count] = Self.demangle(frame.symbol)
             }
             all.append("\(frame.image)  \(Self.demangle(frame.symbol))")
         }
@@ -809,6 +915,12 @@ public final class EditorPlayHost {
         }
         #endif
         for (i, index) in gameIndices.enumerated() { all[index] = "\(moduleImage ?? "game")  \(game[i])" }
+        if !otherCopies.isEmpty {
+            // In backtrace order with the symbolicated ones.
+            var ordered = Dictionary(uniqueKeysWithValues: zip(gameIndices, game))
+            ordered.merge(otherCopies) { a, _ in a }
+            game = ordered.keys.sorted().map { ordered[$0]! }
+        }
         // A leaf function that faulted shows its caller twice (its return address and the frame's).
         game = game.enumerated().filter { $0.offset == 0 || game[$0.offset - 1] != $0.element }.map(\.element)
         return (all, game)

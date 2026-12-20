@@ -1,4 +1,5 @@
 import Engine
+import Foundation
 
 // A game that crashes on purpose, for PlayHostTests (out-of-process play): a `Crasher` goes off
 // after `afterFrames` frames, or when `key` is down, by calling `fatalError`, writing through a
@@ -30,12 +31,36 @@ public struct Spinner: Component, Equatable, Sendable {
     public init() {}
 }
 
+/// How many times this game's code was loaded in this process (carried across reloads by the
+/// willUnload / didLoad hooks), shown in every `LoadCounter`.
+public struct LoadCounter: Component, Equatable, Sendable {
+    public static let componentName = "LoadCounter"
+    public var loads: Int = 0
+
+    public init() {}
+}
+
+nonisolated(unsafe) var crashFixtureLoads = 0
+
 @_cdecl("acro_module_v1")
 public func registerCrashFixture(_ module: UnsafeMutableRawPointer) -> Int32 {
     GameModule.register(module) { game in
         game.name = "CrashFixture"
         game.component(Crasher.self) { Crasher() }
         game.component(Spinner.self) { Spinner() }
+        game.component(LoadCounter.self) { LoadCounter() }
+        game.willUnload { crashFixtureLoads }
+        game.didLoad(Int.self) { loads in
+            crashFixtureLoads = (loads ?? 0) + 1
+            // PlayHostTests: new code that crashes as it loads (in the play host only).
+            if CommandLine.arguments.contains("--play-host"), let flag = ProcessInfo.processInfo.environment["ACRO_CRASH_FIXTURE_ON_LOAD"],
+               FileManager.default.fileExists(atPath: flag) {
+                crasherCallsFatalError()
+            }
+        }
+        game.system("crash.loads") { world, _ in
+            world.queryMutating(LoadCounter.self) { _, counter in counter.loads = crashFixtureLoads }
+        }
         game.system("crash.spin") { world, _ in
             let dt = world.time.delta
             var spawns: [Entity] = []

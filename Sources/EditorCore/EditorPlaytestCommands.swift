@@ -165,10 +165,20 @@ public enum PlaytestStartCommand: EditorCommand {
         """
     public static func unavailableReason(in session: EditorSession) -> String? { nil }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> Result {
-        if session.isPlaying { session.stop() }
-        // In process: the playtest driver feeds the game's input frame by frame.
-        session.play(paused: true, inProcess: true)
-        guard session.isPlaying else { throw CommandError.failed("Start Playtest: play mode didn't start") }
+        // The play host's session is playing already (paused at frame 0, started by the editor).
+        if !session.isPlayHostChild {
+            if session.isPlaying { session.stop() }
+            session.playHostPlaytest = nil
+            session.play(paused: true)
+            guard session.isPlaying else { throw CommandError.failed("Start Playtest: play mode didn't start") }
+            // Out of process: the playtest driver runs in the game's process, beside the game.
+            if let host = session.playHost {
+                let state = try session.runInPlayHost(host, PlaytestStartCommand.self, arguments)
+                session.playHostPlaytestActive = true
+                session.log.info("Playtest\(arguments.name.map { " '\($0)'" } ?? "") started\(arguments.record == false ? "" : ", recording") (in the game's process)")
+                return state
+            }
+        }
         session.playtest = session.makePlaytestDriver(name: arguments.name, record: arguments.record ?? true,
                                                       actions: arguments.actions ?? [:])
         session.log.info("Playtest\(arguments.name.map { " '\($0)'" } ?? "") started\(arguments.record == false ? "" : ", recording")")
@@ -193,6 +203,13 @@ public enum PlaytestAssertCommand: EditorCommand {
         """
     public static func unavailableReason(in session: EditorSession) -> String? { nil }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> Result {
+        if let host = session.playHost {
+            // The game's process has the playtest (and the visual scripts' variables).
+            session.playHostPlaytestActive = true
+            let check = try session.runInPlayHost(host, PlaytestAssertCommand.self, arguments)
+            if !check.passed { session.log.warning("Playtest assertion failed: \(check.label): \(check.message)") }
+            return check
+        }
         let driver = session.ensurePlaytest()
         let check = try driver.perform(.assert(arguments)) ?? driver.check(arguments)
         if !check.passed { session.log.warning("Playtest assertion failed: \(check.label): \(check.message)") }
@@ -210,7 +227,11 @@ public enum PlaytestResultCommand: EditorCommand {
     public static let isIdempotent = true
     public static func unavailableReason(in session: EditorSession) -> String? { nil }
     public static func run(_ arguments: NoArguments, in session: EditorSession) throws -> Result {
-        session.playtestResult
+        if let host = session.playHost, session.playHostPlaytestActive {
+            return try session.keepPlayHostPlaytest(host).orThrow("Playtest Result: the game's process didn't answer").result
+        }
+        if session.playtest == nil, let kept = session.playHostPlaytest { return kept.result }
+        return session.playtestResult
     }
 }
 
@@ -228,8 +249,15 @@ public enum PlaytestSaveCommand: EditorCommand {
         """
     public static func unavailableReason(in session: EditorSession) -> String? { nil }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> Result {
-        guard let driver = session.playtest else { throw CommandError.failed("Save Playtest: no playtest session (playtest.start first)") }
-        let recording = driver.finishedRecording()
+        let recording: Playtest
+        if let host = session.playHost, session.playHostPlaytestActive {
+            recording = session.keepPlayHostPlaytest(host)?.recording ?? Playtest(name: nil, steps: [])
+        } else if session.playtest == nil, let kept = session.playHostPlaytest {
+            recording = kept.recording ?? Playtest(name: nil, steps: [])
+        } else {
+            guard let driver = session.playtest else { throw CommandError.failed("Save Playtest: no playtest session (playtest.start first)") }
+            recording = driver.finishedRecording()
+        }
         guard !recording.steps.isEmpty else {
             throw CommandError.failed("Save Playtest: nothing recorded (playtest.start records; start one with `record` true)")
         }
@@ -260,10 +288,18 @@ public enum PlaytestStopCommand: EditorCommand {
     public static let doc = "Ends the playtest session's recording and stops play mode (the scene is restored; `keepPlaying` keeps it running). Returns the session's result; playtest.save still saves the recording."
     public static func unavailableReason(in session: EditorSession) -> String? { nil }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> Result {
-        session.playtest?.stopRecording()
-        let result = session.playtestResult
-        if arguments.keepPlaying != true && session.isPlaying { session.stop() }
-        if session.playtest != nil {
+        let result: PlaytestResult
+        if let host = session.playHost, session.playHostPlaytestActive {
+            result = try session.runInPlayHost(host, PlaytestStopCommand.self, .init(keepPlaying: true))
+            session.keepPlayHostPlaytest(host)
+        } else if session.playtest == nil, let kept = session.playHostPlaytest {
+            result = kept.result
+        } else {
+            session.playtest?.stopRecording()
+            result = session.playtestResult
+        }
+        if arguments.keepPlaying != true && session.isPlaying && !session.isPlayHostChild { session.stop() }
+        if session.playtest != nil || session.playHostPlaytest != nil {
             session.log.info("Playtest \(result.passed ? "passed" : "failed"): \(result.passedCount) of \(result.checks.count) assertions")
         }
         return result
@@ -311,13 +347,32 @@ public enum PlaytestRunCommand: EditorCommand {
         } else {
             throw CommandError.failed("Run Playtest: give `path` or `playtest`")
         }
+        let result: PlaytestResult
+        if session.isPlayHostChild {
+            // The editor opened the scene and started play (out of process) for it.
+            let driver = session.makePlaytestDriver(name: playtest.name, record: false)
+            session.playtest = driver
+            return driver.run(playtest)
+        }
         if let scene = playtest.scene { try openScene(scene, near: file, in: session) }
         if session.isPlaying { session.stop() }
-        session.play(paused: true, inProcess: true)
+        session.playHostPlaytest = nil
+        session.play(paused: true)
         guard session.isPlaying else { throw CommandError.failed("Run Playtest: play mode didn't start") }
-        let driver = session.makePlaytestDriver(name: playtest.name, record: false)
-        session.playtest = driver
-        let result = driver.run(playtest)
+        if let host = session.playHost {
+            // In the game's process: a crash fails the playtest with the report.
+            session.playHostPlaytestActive = true
+            do {
+                result = try session.runInPlayHost(host, PlaytestRunCommand.self, .init(playtest: playtest, keepPlaying: true))
+                session.playHostPlaytest = PlayHostPlaytest(result: result, recording: nil)
+            } catch {
+                result = try session.playHostPlaytest.map(\.result).orThrow("Run Playtest: \(error)")
+            }
+        } else {
+            let driver = session.makePlaytestDriver(name: playtest.name, record: false)
+            session.playtest = driver
+            result = driver.run(playtest)
+        }
         if arguments.keepPlaying != true { session.stop() }
         session.log.info("Playtest \(playtest.name.map { "'\($0)' " } ?? "")\(result.passed ? "passed" : "failed"): \(result.passedCount) of \(result.checks.count) assertions"
                          + (result.errors.isEmpty ? "" : ", \(result.errors.count) errors"))

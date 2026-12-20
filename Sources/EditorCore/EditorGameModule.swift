@@ -387,7 +387,8 @@ public final class EditorGameModule {
     func loadForPlayHost(_ url: URL) throws -> GameReloadReport {
         let settings = GameModuleSettings(library: url.path)
         commandLineSettings = settings
-        configure(settings, base: url.deletingLastPathComponent())
+        // A reload keeps the base: the same game (its willUnload state carries over).
+        configure(settings, base: loaded == nil ? url.deletingLastPathComponent() : baseURL)
         let new = try GameModuleLoader.load(url, copy: false)
         let report = try swap(to: new)
         lastReport = report
@@ -554,6 +555,8 @@ public final class EditorGameModule {
     private func swap(to new: LoadedGameModule) throws -> GameReloadReport {
         let start = Date()
         session.onWillReplaceWorld?()
+        // Out-of-process play: edits made here go to the game before its types change.
+        session.playHost?.sendEdits()
         // New code is about to run: unsaved work goes to disk first.
         session.recovery?.checkpoint()
         defer { session.recovery?.invalidate() }
@@ -688,12 +691,13 @@ public final class EditorGameModule {
 
     /// Play started: the module's systems join the world.
     func addSystems() {
-        // Out-of-process play: the game's process has the systems (it keeps the code it started
-        // with until the next Play).
-        guard let loaded, !systemsInWorld, session.playHost == nil else {
-            if session.playHost != nil, loaded != nil { session.log.info("Game: the new code runs from the next Play (the game runs in its own process)") }
+        // Out-of-process play: the game's process has the systems; a reload while playing
+        // swaps the new code in there too.
+        if let host = session.playHost {
+            if let loaded { session.reloadPlayHostModule(host, loaded.loadedURL) }
             return
         }
+        guard let loaded, !systemsInWorld else { return }
         session.recovery?.checkpoint()
         for warning in loaded.module.addSystems(to: session.world, context: context) { session.log.warning("Game: \(warning)") }
         systemsInWorld = true

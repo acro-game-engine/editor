@@ -51,10 +51,23 @@ public struct PlayStateResult: Codable, Equatable, Sendable {
     public var debug: Bool?
     public var waitingForDebugger: Bool?
     public var debuggerAttached: Bool?
+    /// The last time the game crashed or hung in its own process this session (play ended
+    /// then), and how many times; nil when it never did.
+    public var lastCrash: PlayCrashReport?
+    public var crashes: Int?
 }
 
 extension EditorSession {
     public var playStateResult: PlayStateResult {
+        var state = currentPlayState
+        if let crash = lastPlayCrash {
+            state.lastCrash = crash
+            state.crashes = playCrashCount
+        }
+        return state
+    }
+
+    private var currentPlayState: PlayStateResult {
         if let playHost, var state = playHost.state {
             // The child's frame, time, input and physics; this side's pause, scale and view.
             state.playing = true
