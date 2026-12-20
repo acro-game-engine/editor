@@ -4,6 +4,8 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.31.0] - 2026-12-19
+
 - **Builder headers lay out like toolbars** (every builder, one shared `BuilderToolbar`): the builder's icon and title on the left, Close pinned right, the controls between them; when they don't fit, the title ellipsizes (keeping a few letters) and the controls wrap onto rows under it, so Close and every control stay visible in a narrow column. The header icon is the builder's tab icon everywhere (GridMap, Path, Terrain, VFX, Data Table and Character showed a file icon; Groom and Post-FX another icon than the Inspector), titles no longer vanish or shrink to "…", and the Sky "Time", Cloth "Wind" and Music "Play" controls no longer sit on the icon.
 - **Builders always open in a tab beside the Scene view**: `panel.open`, the View menu's Builders list and the other ways of opening an empty builder put it where opening a file does, instead of a narrow column at the right (`EditorLayout.defaultPosition`).
 - **Table headers sit over their columns** (Strings, Data Table): the header row and the rows share one column layout (`BuilderGridColumns`); before, a growing spacer pushed the headers right. The rows' "…" buttons are now icons (Delete, and Strings' Edit in the sidebar) with tooltips, and the blank header cells above them say what they do. The Data Table sidebar explains that a row's id is its key, not one of the Columns.
