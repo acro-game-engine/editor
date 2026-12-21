@@ -141,7 +141,7 @@ public final class EditorMCP: MCPToolProvider, MCPResourceProvider {
         let config = URL(fileURLWithPath: projectPath).standardizedFileURL
             .appendingPathComponent(Project.libraryFolder).appendingPathComponent("mcp.json")
         guard let host = MCPStdioRelay.liveHost(configAt: config) else { return nil }
-        return MCPStdioRelay.run(config: host)
+        return MCPStdioRelay.run(config: host, configURL: config)
     }
 
     /// The stdio client closed its end: the editor should quit.

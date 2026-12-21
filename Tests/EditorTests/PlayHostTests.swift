@@ -14,11 +14,23 @@ import Testing
 // forwarded) and an endless loop (the watchdog), each ending play with the scene restored and a
 // report naming the game function, plus a play.step that was waiting failing with it.
 //
-// The child is `.build/debug/Editor` from the same build (SwiftPM builds it with the tests).
+// The child is `.build/debug/Editor` from the same build (SwiftPM builds it with the tests), run
+// through a hard link named `EditorPlayHostTests` (see `executable`).
 
 @MainActor @Suite(.serialized) struct PlayHostTests {
-    /// The editor executable of this build.
-    static let executable = editorPackageRoot.appendingPathComponent(".build/debug/Editor")
+    /// The editor executable of this build, run under another name. These tests crash it on
+    /// purpose, and macOS keeps at most 25 crash reports a day per process name: as `Editor` they
+    /// used up the quota, so a real editor crash later that day got no report (bug report
+    /// 2026-12-20). A hard link in the same folder is the same binary with the same resources.
+    static let executable: URL = {
+        let editor = editorPackageRoot.appendingPathComponent(".build/debug/Editor")
+        let link = editor.deletingLastPathComponent().appendingPathComponent("EditorPlayHostTests")
+        let files = FileManager.default
+        func inode(_ url: URL) -> NSNumber? { (try? files.attributesOfItem(atPath: url.path))?[.systemFileNumber] as? NSNumber }
+        if let current = inode(editor), inode(link) == current { return link }
+        try? files.removeItem(at: link)
+        return (try? files.linkItem(at: editor, to: link)) != nil ? link : editor
+    }()
 
     /// A session that plays out of process, with the crash fixture loaded.
     func makeSession(watchdog: Double = 10) throws -> EditorSession {

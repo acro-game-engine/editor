@@ -4,6 +4,14 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.33.3] - 2026-12-21
+
+### Fixed
+
+- **The editor crashed when a selected mesh-built model was re-imported or placed** (bug report 2026-12-20: `meshBuild.edit` then `meshBuild.preview`, or `asset.instantiate` of a mesh-built prefab, after earlier re-imports): the selection outline indexed meshes wrongly; fixed in engine 1.33.3.
+- **`Editor --mcp` tells the client when the editor it relays to restarted**: the next call fails once with "The editor restarted …" (the new editor has the project as last saved) and later calls reach the new editor; a client that reconnects after a crash finds the same notice in `initialize`'s instructions (engine `MCPStdioRelay`).
+- **Real editor crashes keep their macOS crash reports**: the play-host tests crash their child on purpose, and macOS keeps at most 25 reports a day per process name, so they used up `Editor`'s quota. They now run it through a hard link named `EditorPlayHostTests`.
+
 ## [1.33.2] - 2026-12-21
 
 ### Fixed
