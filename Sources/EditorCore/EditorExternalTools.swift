@@ -179,6 +179,23 @@ public enum ExternalLaunch {
     }
     #endif
 
+    /// Opens a web page (https only) in the default browser.
+    public static func browserCommand(_ url: String, platform: Platform = current) -> [String]? {
+        guard url.hasPrefix("https://"), !url.contains(where: { $0 == "\"" || $0 == "\n" || $0 == " " }) else { return nil }
+        switch platform {
+        case .macOS: return ["/usr/bin/open", url]
+        case .windows: return ["rundll32.exe", "url.dll,FileProtocolHandler", url]
+        case .linux: return ["/usr/bin/env", "xdg-open", url]
+        }
+    }
+
+    /// Opens `url` in the default browser; `failed` hears why it couldn't.
+    @MainActor
+    static func openInBrowser(_ url: String, failed: @escaping @MainActor (String) -> Void) {
+        guard let command = browserCommand(url) else { failed("not an https:// address"); return }
+        launch(command, failed: failed)
+    }
+
     /// Runs `command` without waiting; when it exits with an error, `failed` gets a message.
     @MainActor
     static func launch(_ command: [String], failed: @escaping @MainActor (String) -> Void) {
