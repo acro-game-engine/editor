@@ -5,7 +5,7 @@ import Foundation
 
 public enum EditorGameModuleCommands {
     public static let all: [any EditorCommand.Type] = [
-        GameReloadCommand.self, GameLoadCommand.self, GameUnloadCommand.self, GameInfoCommand.self,
+        GameReloadCommand.self, GameLoadCommand.self, GameUnloadCommand.self, GameInfoCommand.self, GameModulesCommand.self,
     ]
 }
 
@@ -32,7 +32,9 @@ public enum GameReloadCommand: EditorDeferredCommand {
         whose type is gone stay as JSON), the new code's didLoad given the state; play mode goes on with the new \
         systems. A failed build keeps the old code running and fails with the first compiler errors (file:line:column: \
         message); game.info's diagnostics has them all, structured. Returns what changed, how it was built \
-        and the build, link, load and swap times. Keeps the undo history.
+        and the build, link, load and swap times. Keeps the undo history. While the engine modules are being prepared for \
+        this machine's Swift toolchain (game.modules) it waits for them first; when they can't be used it fails saying why \
+        and what to do.
         """
     public static func isAvailable(in session: EditorSession) -> Bool {
         session.gameModule.isConfigured && !session.gameModule.isBusy && session.batch == nil
@@ -136,5 +138,26 @@ public enum GameInfoCommand: EditorCommand {
     public static func unavailableReason(in session: EditorSession) -> String? { nil }
     public static func run(_ arguments: NoArguments, in session: EditorSession) throws -> GameInfoResult {
         session.gameModule.info
+    }
+}
+
+public enum GameModulesCommand: EditorCommand {
+    public static let id: CommandID = "game.modules"
+    public static let title = "Engine Modules"
+    public static let doc = """
+        The compiled engine modules game code is compiled against (EngineModulesPreparation.swift): `state` checking, \
+        preparing (rebuilding them for this machine's Swift toolchain, one time: `done`/`total`, `module`, `seconds` so far), \
+        ready (`source`: bundle = the ones the editor ships, cache = rebuilt for this toolchain, buildProducts = a development \
+        build's, environment = ACRO_HOST_MODULES; `modules` is the folder), failed or unavailable (`message` says why and what \
+        to do: install or select Xcode / the Command Line Tools, or set ACRO_ENGINE), or none (an editor built without them). \
+        `bundle` and `bundleToolchain` are the shipped modules and the compiler and SDK that built them, `localToolchain` this \
+        machine's, `cache` and `key` the cache folder for it (~/Library/Caches/Acro/engine-modules/<hash>). While preparing, \
+        game.reload and game.load wait for it and play.start waits for the game code.
+        """
+    public static let isReadOnly = true
+    public static let isIdempotent = true
+    public static func unavailableReason(in session: EditorSession) -> String? { nil }
+    public static func run(_ arguments: NoArguments, in session: EditorSession) throws -> EngineModulesStatus {
+        session.engineModules.status
     }
 }

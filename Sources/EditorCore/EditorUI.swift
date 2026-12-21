@@ -224,7 +224,7 @@ final class StatusBar {
     /// "Building game code…" / "Exporting the game…" while a build runs.
     let buildStatus: Label = {
         let label = Label("", role: .caption, name: "buildStatus")
-        label.tooltip = "Game code or a game export is being built; progress is on the console"
+        label.tooltip = "Game code, a game export or the engine modules for your Swift toolchain are being built; progress is on the console"
         label.icon = EditorIcons.named("hammer")
         return label
     }()
@@ -251,6 +251,10 @@ final class StatusBar {
     /// What is being built, or nil.
     static func buildingStatus(app: EditorApp) -> String? {
         let session = app.session
+        if let preparing = session.engineModules.status.statusText {
+            return session.pendingPlay != nil ? preparing + " Play starts after it" : preparing
+        }
+        if session.pendingPlay != nil { return "Building game code… Play starts when it is loaded" }
         if session.gameModule.isBusy { return "Building game code…" }
         if session.gameExport.isBusy { return "Exporting the game…" }
         return nil

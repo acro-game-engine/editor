@@ -130,7 +130,7 @@ public enum ProjectScaffold {
     @discardableResult
     public static func write(into project: inout Project, engine: URL? = findEngine(), sources: URL? = nil,
                              editor: URL? = runningEditor(), editorPackage: URL? = findEditorPackage(),
-                             modules: GameModuleHost? = GameModuleHost.current) throws -> Result {
+                             modules: GameModuleHost? = GameModuleHost.currentIgnoringToolchain) throws -> Result {
         let fm = FileManager.default
         let root = project.root
         try addIgnores(in: root)

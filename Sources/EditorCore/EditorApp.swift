@@ -479,6 +479,9 @@ public final class EditorApp: Game, EditorHost {
                 startOnLauncher = true
             }
         }
+        // An installed editor's engine modules, checked against this machine's Swift toolchain
+        // (and rebuilt for it once when they differ) in the background; game builds wait for it.
+        session.engineModules.start()
         // Game code before the scene, so the scene's game components load typed.
         session.gameModule.watchOverride = options.gameWatch
         if let game = options.game {
@@ -2726,7 +2729,7 @@ final class Toolbar {
         set(undoButton, title: undo.undoTitle, enabled: session.commands.isAvailable(EditUndoCommand.self))
         set(redoButton, title: undo.redoTitle, enabled: session.commands.isAvailable(EditRedoCommand.self))
         for (id, button) in commandButtons { set(button, title: button.title, enabled: session.commands.isAvailable(id)) }
-        set(playButton, title: session.isPlaying ? "Stop" : "Play", enabled: true)
+        set(playButton, title: session.isPlaying ? "Stop" : session.pendingPlay != nil ? "Waiting…" : "Play", enabled: true)
         setIcon(playButton, session.isPlaying ? "square" : "play")
         setIcon(pauseButton, session.isPaused ? "play" : "pause")
         setIcon(reloadGameButton, session.gameModule.isBusy ? "loader" : "refresh-cw")
@@ -2784,9 +2787,24 @@ final class Toolbar {
         }
         let title = session.document.displayName + (session.isPlaying ? " (playing)" : "")
         if titleLabel.text != title { titleLabel.text = title }
-        if playStateLabel.isHidden == session.isPlaying { playStateLabel.isHidden = !session.isPlaying }
-        if session.isPlaying {
-            let state = session.isPaused ? "Paused" : "Playing"
+        let showsPlayState = session.isPlaying || session.pendingPlay != nil
+        if playStateLabel.isHidden == showsPlayState { playStateLabel.isHidden = !showsPlayState }
+        if session.pendingPlay != nil && !session.isPlaying {
+            let state = "Waiting for game code…"
+            if playStateLabel.text != state { playStateLabel.text = state }
+            let tint = Self.playTint(view.theme, paused: true)
+            if playStateLabel.background != tint {
+                playStateLabel.background = tint
+                playStateLabel.color = ColorSwatch.hexTextColor(on: tint)
+            }
+            let tip = "Play starts once the game code is built" + (session.gameModule.isWaitingForEngineModules
+                ? " (the engine modules are being prepared for your Swift toolchain first, one time)" : "") + "; press Play again to cancel"
+            if playStateLabel.tooltip != tip { playStateLabel.tooltip = tip }
+        } else if session.isPlaying {
+            let missing = session.playingWithoutGameCode
+            let state = (session.isPaused ? "Paused" : "Playing") + (missing != nil ? " · no game code" : "")
+            let tip = missing.map { "Playing without the game code (its components and systems don't run): \($0)" }
+            if playStateLabel.tooltip != tip { playStateLabel.tooltip = tip }
             if playStateLabel.text != state { playStateLabel.text = state }
             let tint = Self.playTint(view.theme, paused: session.isPaused)
             if playStateLabel.background != tint {

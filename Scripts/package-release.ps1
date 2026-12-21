@@ -12,7 +12,8 @@
 # <OutDir>\Acro-<version>-windows-x64.zip containing Editor.exe, Engine.dll and the engine module
 # DLLs, their import libraries Engine.lib, EngineCore.lib ... (game modules link against them), the
 # engine's and the editor's resource folders, EngineModules (the engine's compiled modules, which
-# game code can be compiled against without an engine checkout: Editor --export-engine-modules),
+# game code can be compiled against without an engine checkout: Editor --export-engine-modules,
+# with EngineSource, their source, beside it; Windows doesn't rebuild them for another toolchain),
 # and the Swift runtime DLLs and
 # zlib DLL (zlib1.dll, z.dll or libz.dll) it needs next to it. vulkan-1.dll comes with the GPU driver; GLFW is linked statically.
 # -Msi also writes <OutDir>\Acro-<version>-windows-x64.msi, an installer of the same files with
@@ -71,8 +72,9 @@ if (-not (Get-ChildItem $Stage -Directory | Where-Object Name -match '^EngineCor
     throw "The engine's resource bundle (EngineCore_EngineCore.bundle) is missing from $Bin"
 }
 # The engine's compiled modules (Engine.swiftmodule, what it imports, the C modules' maps and
-# headers; GameModuleHost.swift in the engine). Not fatal: on Windows game modules are still built
-# with swift build (the direct swiftc path is macOS and Linux only), so the release works without.
+# headers; GameModuleHost.swift in the engine), and EngineSource beside them. Not fatal: on Windows
+# game modules are still built with swift build (the direct swiftc path is macOS and Linux only, and
+# so is rebuilding the modules for another toolchain), so the release works without.
 & (Join-Path $Bin 'Editor.exe') --export-engine-modules (Join-Path $Stage 'EngineModules') --from $Bin
 if ($LASTEXITCODE -ne 0) { Write-Warning "Couldn't copy the engine's compiled modules into the release (Editor.exe --export-engine-modules)" }
 Copy-Item README.md, LICENSE, CHANGELOG.md $Stage

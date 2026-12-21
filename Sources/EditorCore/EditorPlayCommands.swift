@@ -55,11 +55,23 @@ public struct PlayStateResult: Codable, Equatable, Sendable {
     /// then), and how many times; nil when it never did.
     public var lastCrash: PlayCrashReport?
     public var crashes: Int?
+    /// Play waits for the game code to build (or for the engine modules to be prepared for this
+    /// Swift toolchain, game.modules): it starts by itself when it is; play.state says when.
+    public var waitingForGameCode: String?
+    /// The project has game code, but it isn't loaded: this play session runs without its
+    /// components and systems. Why (the build error, the engine modules' problem).
+    public var withoutGameCode: String?
 }
 
 extension EditorSession {
     public var playStateResult: PlayStateResult {
         var state = currentPlayState
+        if pendingPlay != nil {
+            state.waitingForGameCode = gameModule.isWaitingForEngineModules
+                ? "the engine modules are being prepared for this Swift toolchain (game.modules), then the game code builds"
+                : "the game code is building"
+        }
+        if isPlaying, gameModule.loaded == nil, let reason = playingWithoutGameCode { state.withoutGameCode = reason }
         if let crash = lastPlayCrash {
             state.lastCrash = crash
             state.crashes = playCrashCount
