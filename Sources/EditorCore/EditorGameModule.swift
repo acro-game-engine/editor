@@ -148,6 +148,11 @@ public final class EditorGameModule {
     private var registeredNames: [String] = []
     private var systemsInWorld = false
     private var job: ReloadJob?
+    /// A reload asked for while the engine modules were being prepared for this toolchain
+    /// (EngineModulesPreparation.swift): it starts when they are ready.
+    private var pendingReload: (future: CommandFuture<GameReloadReport>, allowFullBuild: Bool)?
+    /// The engine modules' state last seen (`observeEngineModules`).
+    private var seenModulesState: EngineModulesStatus.State?
     private var watchers: [FileWatcher] = []
     /// The folders to watch while `isWatching`: the game target's, then its library targets'.
     private var watchedFolders: [URL] = []
@@ -173,8 +178,10 @@ public final class EditorGameModule {
 
     /// Whether a module source is configured.
     public var isConfigured: Bool { settings != nil }
-    /// Whether a build or reload is running.
-    public var isBusy: Bool { job != nil }
+    /// Whether a build or reload is running (or waiting for the engine modules).
+    public var isBusy: Bool { job != nil || pendingReload != nil }
+    /// Whether a reload waits for the engine modules to be prepared.
+    public var isWaitingForEngineModules: Bool { pendingReload != nil }
     /// Whether saving the game's sources reloads it (GameSourceWatch.swift): a target is
     /// configured and `watchOverride`, else the project's `game.watch`, else the editor setting
     /// `reloadGameOnSave` (on by default) says so.
@@ -292,9 +299,17 @@ public final class EditorGameModule {
         guard let settings else {
             throw CommandError.failed("No game module: start the editor with --game <target | library>, or set \"game\" in Project.json")
         }
-        guard job == nil else { throw CommandError.failed("The game is already being rebuilt") }
+        guard job == nil, pendingReload == nil else { throw CommandError.failed("The game is already being rebuilt") }
         let start = Date()
         let future = CommandFuture<GameReloadReport>()
+        if build, settings.target != nil, settings.buildCommand == nil, session.engineModules.isPending {
+            // Compiled against the engine modules, which are being made ready for this
+            // toolchain: build once they are (`poll`).
+            pendingReload = (future, allowFullBuild)
+            session.log.info("Game: waiting for the engine modules to be prepared for your Swift toolchain (one time) before building")
+            onChange?()
+            return future
+        }
         if let target = settings.target {
             var builder = GameModuleBuilder(packageURL: try packageURL(), target: target, buildCommand: settings.buildCommand)
             let output = try GameModuleLoader.uniqueCopyURL(for: URL(fileURLWithPath: "\(target).\(GameModuleLoader.libraryExtension)"))
@@ -397,6 +412,21 @@ public final class EditorGameModule {
 
     /// Called every frame: finishes a background build, and starts one for watched changes.
     func poll() {
+        observeEngineModules()
+        if let pending = pendingReload, !session.engineModules.isPending {
+            pendingReload = nil
+            do {
+                try reload(build: true, allowFullBuild: pending.allowFullBuild).onFinish { result in
+                    switch result {
+                    case .success(let report): pending.future.resolve(report)
+                    case .failure(let error): pending.future.fail(error)
+                    }
+                }
+            } catch {
+                pending.future.fail(error)
+            }
+            onChange?()
+        }
         if let job, job.isDone {
             self.job = nil
             if job.settings != settings || job.base.path != baseURL.path {
@@ -420,6 +450,26 @@ public final class EditorGameModule {
         }
     }
 
+    /// Logs the engine modules' preparation as it changes (each window's console).
+    private func observeEngineModules() {
+        let status = session.engineModules.status
+        guard status.state != seenModulesState else { return }
+        let previous = seenModulesState
+        seenModulesState = status.state
+        switch status.state {
+        case .preparing:
+            session.log.info("Engine modules: \(status.message ?? "built with another toolchain"). Preparing them for your Swift toolchain (\(status.localToolchain ?? "")), one time, in the background: a few minutes")
+        case .ready where previous == .preparing:
+            let seconds = status.seconds.map { String(format: " in %.0f s", $0) } ?? ""
+            session.log.info("Engine modules: ready for your Swift toolchain (built\(seconds), \(status.modules ?? ""))")
+        case .failed, .unavailable:
+            session.log.error("Engine modules: \(status.problemText)")
+        default:
+            break
+        }
+        onChange?()
+    }
+
     private func startJob(future: CommandFuture<GameReloadReport>, start: Date, output: URL, copy: Bool = false,
                           _ work: @escaping @Sendable (ReloadJob.Outcome) -> Void) {
         let job = ReloadJob(future: future, start: start, outcome: ReloadJob.Outcome(output: output, copy: copy),
@@ -436,6 +486,15 @@ public final class EditorGameModule {
     /// After building and linking: load, swap, report.
     private func finish(_ future: CommandFuture<GameReloadReport>, outcome: ReloadJob.Outcome, start: Date) {
         if let skipped = outcome.skipped {
+            let modules = session.engineModules.status
+            if modules.isProblem {
+                // Not a "build it later": game code can't be compiled until the toolchain is fixed.
+                lastError = modules.problemText
+                lastDiagnostics = []
+                onChange?()
+                future.fail(CommandError.failed(modules.problemText))
+                return
+            }
             let reason = skipped.split(separator: "\n").first.map(String.init) ?? skipped
             session.log.info("Game: not built yet; Reload Game Code builds it (\(reason))")
             future.fail(CommandError.failed("Not built: \(reason)"))

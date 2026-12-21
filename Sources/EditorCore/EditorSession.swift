@@ -89,6 +89,12 @@ public final class EditorSession {
     /// Called after the open project's settings were saved (`saveProjectSettings`).
     public var onProjectSettingsChange: (() -> Void)?
     public private(set) var playState: PlayState = .editing
+    /// Play asked for while the game code was building (or waiting for the engine modules): it
+    /// starts when the build finishes (`tick`), or says why it didn't.
+    public private(set) var pendingPlay: (paused: Bool, inProcess: Bool, debug: Bool)?
+    /// Why the game code isn't loaded in this play session (it plays without the game's
+    /// components and systems); nil when it is, or the project has none.
+    public private(set) var playingWithoutGameCode: String?
     /// Called after the tool, the play state or the document changed (toolbar refresh).
     public var onChange: (() -> Void)?
     /// Called before play / stop / reload, to end in-progress edits (an inspector drag's undo group).
@@ -280,6 +286,9 @@ public final class EditorSession {
     public private(set) var isPaused = false
     /// The game code (EditorGameModule.swift): loaded from a library, reloaded with the scene kept.
     public private(set) lazy var gameModule = EditorGameModule(session: self)
+    /// The engine modules game code is compiled against, made ready for this machine's Swift
+    /// toolchain (EngineModulesPreparation.swift; the process's, tests may give their own).
+    public var engineModules = EngineModulesPreparation.shared
     /// Build Game (EditorBuildGame.swift): cooking and exporting in the background.
     public private(set) lazy var gameExport = EditorGameExport(session: self)
     /// Engine updates: update.check / update.install / update.restart (EditorUpdater.swift).
@@ -390,6 +399,14 @@ public final class EditorSession {
     /// while paused), only transforms (and the `editAnimation` preview) while editing.
     public func tick(dt: Double) {
         gameModule.poll()
+        if pendingPlay != nil { startPendingPlay() }
+        if isPlaying, playingWithoutGameCode == Self.gameCodeStillBuilding, !gameModule.isBusy, gameModule.loaded == nil,
+           gameModule.isConfigured {
+            // The build that was running when Play started failed: say so (it doesn't join).
+            let reason = gameModule.lastError ?? "the game code didn't load"
+            playingWithoutGameCode = reason.split(separator: "\n").first.map(String.init) ?? reason
+            log.error("Play: running without the game code: its components and systems don't run. \(reason)")
+        }
         gameExport.poll()
         updater.poll()
         if let host = playHost {
@@ -796,6 +813,30 @@ public final class EditorSession {
     /// attach before it loads anything (`continueDebugPlay()` lets it go on), with no watchdog.
     public func play(paused: Bool = false, inProcess: Bool = false, debug: Bool = false) {
         guard !isPlaying else { return }
+        // Never play a game without its code silently: wait while the engine modules are prepared
+        // (then the build), else say so.
+        playingWithoutGameCode = nil
+        if gameModule.isConfigured, gameModule.loaded == nil {
+            if gameModule.isWaitingForEngineModules {
+                // Minutes, once: play when the game code is in, rather than without it.
+                if pendingPlay == nil {
+                    log.info("Play: starts once the engine modules are prepared for your Swift toolchain and the game code is built")
+                }
+                pendingPlay = (paused, inProcess, debug)
+                changed()
+                return
+            }
+            if gameModule.isBusy && !engineModules.status.isProblem {
+                // Seconds: its components and systems join this play session when it loads.
+                playingWithoutGameCode = Self.gameCodeStillBuilding
+                log.info("Play: the game code is still building; its systems join this play session when it loads")
+            } else {
+                let reason = gameModule.lastError ?? (engineModules.status.isProblem ? engineModules.status.problemText : nil)
+                    ?? "the game code isn't built yet (Reload Game builds it)"
+                playingWithoutGameCode = reason.split(separator: "\n").first.map(String.init) ?? reason
+                log.error("Play: without the game code: its components and systems don't run. \(reason)")
+            }
+        }
         if !inProcess, editorSettings.playInSeparateProcess || debug, let launcher = playHostLauncher {
             if playOutOfProcess(launcher, paused: paused, debug: debug) { return }
             log.warning("Playing in the editor's process instead")
@@ -821,6 +862,7 @@ public final class EditorSession {
 
     public func stop() {
         guard isPlaying, let snapshot = playSnapshot else { return }
+        playingWithoutGameCode = nil
         onWillReplaceWorld?()
         playtest?.stopRecording()
         playtest?.discardScheduledInput()
@@ -853,7 +895,31 @@ public final class EditorSession {
         changed()
     }
 
-    public func togglePlay() { if isPlaying { stop() } else { play() } }
+    public func togglePlay() {
+        if pendingPlay != nil {
+            pendingPlay = nil
+            log.info("Play: cancelled (no longer waiting for the game code)")
+            changed()
+            return
+        }
+        if isPlaying { stop() } else { play() }
+    }
+
+    static let gameCodeStillBuilding = "the game code is still building; it joins this play session when it loads"
+
+    /// Starts the Play asked for while the game code built, once it has (or says why not).
+    private func startPendingPlay() {
+        guard let pending = pendingPlay, !gameModule.isBusy else { return }
+        pendingPlay = nil
+        guard !isPlaying else { return }
+        if gameModule.loaded == nil {
+            let reason = gameModule.lastError ?? "the game code didn't load"
+            log.error("Play: not started, the game code isn't loaded: \(reason)")
+            changed()
+            return
+        }
+        play(paused: pending.paused, inProcess: pending.inProcess, debug: pending.debug)
+    }
 
     /// Pauses or resumes play mode. Paused, the world doesn't update (edits still apply) and
     /// scheduled input waits.

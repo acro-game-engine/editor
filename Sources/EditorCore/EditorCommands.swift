@@ -237,7 +237,7 @@ public enum PlayStartCommand: EditorCommand {
 
     public static let id: CommandID = "play.start"
     public static let title = "Play"
-    public static let doc = "Snapshots the scene and runs its systems (with physics when it has colliders); edits while playing apply to the live world (in the game's process when it has its own) and are discarded on stop. `paused` starts paused, for play.step. `debug` (Debug Play) starts the game's process waiting for a debugger: the console and play.state give its pid and an `lldb -p <pid>` line; play.continue lets it go on."
+    public static let doc = "Snapshots the scene and runs its systems (with physics when it has colliders); edits while playing apply to the live world (in the game's process when it has its own) and are discarded on stop. `paused` starts paused, for play.step. `debug` (Debug Play) starts the game's process waiting for a debugger: the console and play.state give its pid and an `lldb -p <pid>` line; play.continue lets it go on. Game code is never left out silently: while it builds (or the engine modules are prepared for this Swift toolchain, game.modules) play waits and starts by itself (`waitingForGameCode` says why; play.state shows when it started); when it can't be loaded, play runs without it and `withoutGameCode` says why (also an error on the console)."
     public static let isIdempotent = true
     public static func isAvailable(in session: EditorSession) -> Bool { !session.isPlaying }
     public static func unavailableReason(in session: EditorSession) -> String? { "already playing" }

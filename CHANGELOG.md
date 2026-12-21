@@ -4,6 +4,10 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+### Fixed
+
+- **Installed editors build game code on Macs whose Xcode SDK differs from the release machine's** (1.32 to 1.33.1 couldn't: the shipped engine modules only load with the SDK that built them, and play silently ran without the game code). The release archives now carry the engine's source for those modules (`EngineSource`, beside `EngineModules`; about 4 MB compressed) and `modules.json` records the SDK and each module's exact compile settings, captured from the release build (`Editor --export-engine-modules`, run by `make-editor-app.sh` and `package-release.sh`/`.ps1`; the release workflow checks both are in the macOS and Linux archives). At launch the editor compares them with the local `swiftc` and SDK in the background; when they differ it rebuilds the modules once into `~/Library/Caches/Acro/engine-modules/<key>` (Linux `~/.cache/acro/engine-modules`; a few minutes, never again for the same toolchain; again after an Xcode update). Meanwhile the status bar says "Preparing engine modules for your Swift toolchain… (one time)" with progress, `game.reload`/`game.load` and a project's first build wait for it, and Play waits for the game code ("Waiting for game code…"; press Play again to cancel). When the modules can't be used (no toolchain, a failed rebuild) the Console says why, naming the compilers and SDKs, and what to do (install or select Xcode / the Command Line Tools, or set `ACRO_ENGINE`), game builds fail with that message, and Play never runs without game code silently: it says so on the Console, in the toolbar ("Playing · no game code") and in `play.state` (`withoutGameCode`; `waitingForGameCode` while it waits). New `game.modules` tool: the modules in use (shipped, rebuilt, development build), the shipped and local toolchains, the cache folder and key, and the rebuild's progress and time. `Editor --prepare-engine-modules [--modules <folder>] [--force]` does the same in a terminal. Windows doesn't rebuild (game code is built with `swift build` there).
+
 ## [1.33.1] - 2026-12-20
 
 ### Fixed

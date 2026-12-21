@@ -104,11 +104,15 @@ if MemoryCheckCLI.handles(arguments) {
 
 // The release archives' copy of the engine's compiled modules, which game code is compiled
 // against without an engine checkout (GameModuleHost.swift in the engine):
-// `Editor --export-engine-modules <folder> [--from <build products folder>]`, by default from
-// the build this executable is in. Scripts/make-editor-app.sh and package-release.* run it.
+// `Editor --export-engine-modules <folder> [--from <build products folder>] [--source <folder>]`,
+// by default from the build this executable is in. Also writes the engine's source the modules
+// were compiled from, with the compile settings in modules.json, to `--source` (default
+// EngineSource beside <folder>): an editor whose SDK or compiler differs rebuilds the modules
+// from it (GameModuleRebuild.swift in the engine). Scripts/make-editor-app.sh and
+// package-release.* run it.
 if arguments.first == "--export-engine-modules" {
     guard arguments.count >= 2 else {
-        print("Usage: Editor --export-engine-modules <folder> [--from <build products folder>]")
+        print("Usage: Editor --export-engine-modules <folder> [--from <build products folder>] [--source <folder>]")
         exit(2)
     }
     let destination = URL(fileURLWithPath: arguments[1], isDirectory: true).standardizedFileURL
@@ -120,14 +124,33 @@ if arguments.first == "--export-engine-modules" {
         print("error: no engine modules (Engine.swiftmodule) and engine package for the build in \(products?.path ?? "?")")
         exit(1)
     }
+    var source = destination.deletingLastPathComponent().appendingPathComponent(GameModuleBundle.sourceFolderName, isDirectory: true)
+    if let index = arguments.firstIndex(of: "--source"), index + 1 < arguments.count {
+        source = URL(fileURLWithPath: arguments[index + 1], isDirectory: true).standardizedFileURL
+    }
     do {
-        let bundle = try GameModuleBundle.write(from: host, to: destination)
-        print("\(destination.path): \(bundle.swiftModules.count) Swift modules, \(bundle.moduleMaps.count) C modules (\(bundle.compiler))")
+        var warning: String?
+        let bundle = try GameModuleBundle.write(from: host, to: destination, sourceDestination: source, products: products, warning: &warning)
+        let sdk = bundle.sdk.map { $0.isEmpty ? "" : ", SDK \($0)" } ?? ""
+        print("\(destination.path): \(bundle.swiftModules.count) Swift modules, \(bundle.moduleMaps.count) C modules (\(bundle.compiler)\(sdk))")
+        if let recipes = bundle.recipes {
+            print("\(source.path): the source of \(recipes.count) Swift modules (\(recipes.reduce(0) { $0 + $1.sources.count }) files), recorded to rebuild them for another SDK or compiler")
+        }
+        if let warning { print("warning: \(warning)") }
         exit(0)
     } catch {
         print("error: \(error)")
         exit(1)
     }
+}
+
+// `Editor --prepare-engine-modules [--modules <EngineModules folder>] [--force]`: what the editor
+// does in the background at launch (EngineModulesPreparation.swift), in the terminal: when the
+// shipped engine modules were built with another compiler or SDK, rebuilds them for this one
+// into the cache (GameModuleRebuild.swift in the engine) and prints where and how long it took.
+// `--force` rebuilds even when the shipped ones can be read.
+if arguments.first == "--prepare-engine-modules" {
+    exit(EngineModulesPreparation.runCommandLine(Array(arguments.dropFirst())))
 }
 
 // Cooking and exporting run without a window (EditorPackagingCLI).

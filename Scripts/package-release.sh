@@ -14,7 +14,9 @@
 # which archive this is, so the editor can update itself from the next release (docs/Updating.md),
 # and EngineModules (in Editor.app/Contents/Resources on macOS, next to Editor on Linux): the
 # engine's compiled modules, which game code is compiled against without an engine checkout
-# (Editor --export-engine-modules; GameModuleHost.swift in the engine).
+# (Editor --export-engine-modules; GameModuleHost.swift in the engine), and EngineSource beside
+# it: the source of those modules, which an editor whose SDK or Swift compiler differs from the
+# build machine's rebuilds them from (GameModuleRebuild.swift in the engine).
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -65,7 +67,7 @@ swift build -c release --product Editor
 BIN=$(swift build -c release --show-bin-path)
 cp "$BIN/Editor" "$STAGE/"
 install_marker "$STAGE/acro-install.json" tar.gz
-"$BIN/Editor" --export-engine-modules "$STAGE/EngineModules" --from "$BIN" >/dev/null
+"$BIN/Editor" --export-engine-modules "$STAGE/EngineModules" --from "$BIN" >/dev/null  # and $STAGE/EngineSource
 # SwiftPM resource folders, named <package>_<target>: the engine's (Acro_EngineCore: shaders,
 # fonts) and the editor's (AcroEditor_EditorBuildersAudio: instruments); the demo's isn't needed.
 for bundle in "$BIN"/Acro_*.resources "$BIN"/AcroEditor_*.resources; do

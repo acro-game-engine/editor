@@ -18,6 +18,10 @@
 # (Editor --export-engine-modules; GameModuleHost.swift in the engine): game code is compiled
 # against them with the Swift toolchain alone, no engine checkout and no SwiftPM build of the
 # engine (games the direct compile can't handle still need ACRO_ENGINE or the engine's release).
+# Beside it, Contents/Resources/EngineSource holds the source those modules were compiled from
+# and modules.json the exact compile settings: an editor on a Mac whose SDK or Swift compiler
+# differs (the modules only load with the ones that built them) rebuilds them once into
+# ~/Library/Caches/Acro/engine-modules (GameModuleRebuild.swift in the engine).
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -50,7 +54,9 @@ for bundle in "$BIN"/Acro_Engine*.bundle "$BIN"/AcroEditor_Editor*.bundle; do
 done
 [ -f "$ROOT/logos/AppIcon.icns" ] && cp "$ROOT/logos/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 # The engine's compiled modules (Engine.swiftmodule, what it imports, the C modules' maps and
-# headers), which game code is compiled against.
+# headers), which game code is compiled against, and their source with the compile settings
+# (EngineSource) to rebuild them for another SDK. Run right after the build: the settings come
+# from that build's description (swift-build's task store in .build/out).
 "$BIN/$NAME" --export-engine-modules "$APP/Contents/Resources/EngineModules" --from "$BIN" >/dev/null
 
 if [ -n "${PORTABLE:-}" ]; then

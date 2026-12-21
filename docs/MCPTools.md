@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 551 tools.
+named by its id (see README › Use the editor › AI control). 552 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -41,7 +41,7 @@ optional arguments.
 | `factions` | [`factions.get`](#factionsget), [`factions.newTable`](#factionsnewtable) |
 | `file` | [`file.openInCodeEditor`](#fileopenincodeeditor), [`file.reveal`](#filereveal) |
 | `files` | [`files.list`](#fileslist), [`files.newScene`](#filesnewscene), [`files.open`](#filesopen) |
-| `game` | [`game.build`](#gamebuild), [`game.buildServer`](#gamebuildserver), [`game.info`](#gameinfo), [`game.load`](#gameload), [`game.playInBrowser`](#gameplayinbrowser), [`game.reload`](#gamereload), [`game.stopWebServer`](#gamestopwebserver), [`game.unload`](#gameunload) |
+| `game` | [`game.build`](#gamebuild), [`game.buildServer`](#gamebuildserver), [`game.info`](#gameinfo), [`game.load`](#gameload), [`game.modules`](#gamemodules), [`game.playInBrowser`](#gameplayinbrowser), [`game.reload`](#gamereload), [`game.stopWebServer`](#gamestopwebserver), [`game.unload`](#gameunload) |
 | `gameMenu` | [`gameMenu.show`](#gamemenushow) |
 | `gameSettings` | [`gameSettings.get`](#gamesettingsget), [`gameSettings.set`](#gamesettingsset) |
 | `gridMap` | [`gridMap.edit`](#gridmapedit), [`gridMap.erase`](#gridmaperase), [`gridMap.fill`](#gridmapfill), [`gridMap.get`](#gridmapget), [`gridMap.new`](#gridmapnew), [`gridMap.open`](#gridmapopen), [`gridMap.paint`](#gridmappaint), [`gridMap.set`](#gridmapset) |
@@ -3341,6 +3341,18 @@ Result:
 - `undoValuesRestored?`: integer
 - `warnings`: [string]
 
+### `game.modules`
+
+**Engine Modules** · _read-only_, _idempotent_
+
+The compiled engine modules game code is compiled against (EngineModulesPreparation.swift): `state` checking, preparing (rebuilding them for this machine's Swift toolchain, one time: `done`/`total`, `module`, `seconds` so far), ready (`source`: bundle = the ones the editor ships, cache = rebuilt for this toolchain, buildProducts = a development build's, environment = ACRO_HOST_MODULES; `modules` is the folder), failed or unavailable (`message` says why and what to do: install or select Xcode / the Command Line Tools, or set ACRO_ENGINE), or none (an editor built without them). `bundle` and `bundleToolchain` are the shipped modules and the compiler and SDK that built them, `localToolchain` this machine's, `cache` and `key` the cache folder for it (~/Library/Caches/Acro/engine-modules/<hash>). While preparing, game.reload and game.load wait for it and play.start waits for the game code.
+
+Arguments: none.
+
+Result:
+
+- `state`: string
+
 ### `game.playInBrowser`
 
 **Play in Browser** · _deferred_
@@ -3378,7 +3390,7 @@ Result:
 
 **Reload Game Code** · _deferred_
 
-Rebuilds the game module in the background (one direct `swiftc` call for the game target once a build plan is cached, else `swift build --target <game>`, or its build command), then swaps it in with the scene kept: game components (scene, play snapshot, undo history) are serialized, the old code's willUnload state saved, the new types registered and the components restored (new fields get defaults, removed fields are dropped, components whose type is gone stay as JSON), the new code's didLoad given the state; play mode goes on with the new systems. A failed build keeps the old code running and fails with the first compiler errors (file:line:column: message); game.info's diagnostics has them all, structured. Returns what changed, how it was built and the build, link, load and swap times. Keeps the undo history.
+Rebuilds the game module in the background (one direct `swiftc` call for the game target once a build plan is cached, else `swift build --target <game>`, or its build command), then swaps it in with the scene kept: game components (scene, play snapshot, undo history) are serialized, the old code's willUnload state saved, the new types registered and the components restored (new fields get defaults, removed fields are dropped, components whose type is gone stay as JSON), the new code's didLoad given the state; play mode goes on with the new systems. A failed build keeps the old code running and fails with the first compiler errors (file:line:column: message); game.info's diagnostics has them all, structured. Returns what changed, how it was built and the build, link, load and swap times. Keeps the undo history. While the engine modules are being prepared for this machine's Swift toolchain (game.modules) it waits for them first; when they can't be used it fails saying why and what to do.
 
 Arguments:
 
@@ -4029,7 +4041,7 @@ Arguments:
 Result:
 
 - `actionInputPending`: integer
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], crashes?: integer, debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], lastCrash?: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}, paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], crashes?: integer, debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], lastCrash?: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}, paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean, waitingForGameCode?: string, withoutGameCode?: string}
 
 ### `input.actions`
 
@@ -4163,6 +4175,8 @@ Result:
 - `time`: number
 - `timeScale`: number
 - `waitingForDebugger?`: boolean
+- `waitingForGameCode?`: string
+- `withoutGameCode?`: string
 
 ### `input.gamepad`
 
@@ -4181,7 +4195,7 @@ Arguments:
 Result:
 
 - `actionInputPending`: integer
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], crashes?: integer, debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], lastCrash?: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}, paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], crashes?: integer, debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], lastCrash?: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}, paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean, waitingForGameCode?: string, withoutGameCode?: string}
 
 ### `input.inject`
 
@@ -4197,7 +4211,7 @@ Arguments:
 Result:
 
 - `seconds`: number
-- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], crashes?: integer, debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], lastCrash?: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}, paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean}
+- `state`: {buttons: ["left" \| "right" \| "middle" \| "back" \| "forward"], crashes?: integer, debug?: boolean, debuggerAttached?: boolean, frame: integer, gameCamera: boolean, host?: {bytes: integer, edits: integer, firstFrameBytes: integer, frames: integer, game?: object, importRequests: integer, lastFrameBytes: integer, lastRoundTrip: number, maxFrameBytes: integer, maxRoundTrip: number, meanRoundTrip: number, mirrorBytes: integer, nextFrame: integer, sameFrame: integer, startSeconds: number}, hostPID?: integer, inputPending: integer, inputSeconds: number, keys: [string (97 cases)], lastCrash?: {backtrace: [string], exitStatus?: integer, frame: integer, gameFrames: [string], kind: string, message?: string, output: [string], reason: string, reportFile?: string, signal?: integer}, paused: boolean, physics: boolean, playing: boolean, reason?: string, separateProcess?: boolean, stepped?: integer, time: number, timeScale: number, waitingForDebugger?: boolean, waitingForGameCode?: string, withoutGameCode?: string}
 
 ### `input.state`
 
@@ -6795,6 +6809,8 @@ Result:
 - `time`: number
 - `timeScale`: number
 - `waitingForDebugger?`: boolean
+- `waitingForGameCode?`: string
+- `withoutGameCode?`: string
 
 ### `play.pause`
 
@@ -6829,6 +6845,8 @@ Result:
 - `time`: number
 - `timeScale`: number
 - `waitingForDebugger?`: boolean
+- `waitingForGameCode?`: string
+- `withoutGameCode?`: string
 
 ### `play.setTimeScale`
 
@@ -6863,12 +6881,14 @@ Result:
 - `time`: number
 - `timeScale`: number
 - `waitingForDebugger?`: boolean
+- `waitingForGameCode?`: string
+- `withoutGameCode?`: string
 
 ### `play.start`
 
 **Play** · _idempotent_
 
-Snapshots the scene and runs its systems (with physics when it has colliders); edits while playing apply to the live world (in the game's process when it has its own) and are discarded on stop. `paused` starts paused, for play.step. `debug` (Debug Play) starts the game's process waiting for a debugger: the console and play.state give its pid and an `lldb -p <pid>` line; play.continue lets it go on.
+Snapshots the scene and runs its systems (with physics when it has colliders); edits while playing apply to the live world (in the game's process when it has its own) and are discarded on stop. `paused` starts paused, for play.step. `debug` (Debug Play) starts the game's process waiting for a debugger: the console and play.state give its pid and an `lldb -p <pid>` line; play.continue lets it go on. Game code is never left out silently: while it builds (or the engine modules are prepared for this Swift toolchain, game.modules) play waits and starts by itself (`waitingForGameCode` says why; play.state shows when it started); when it can't be loaded, play runs without it and `withoutGameCode` says why (also an error on the console).
 
 Arguments:
 
@@ -6898,6 +6918,8 @@ Result:
 - `time`: number
 - `timeScale`: number
 - `waitingForDebugger?`: boolean
+- `waitingForGameCode?`: string
+- `withoutGameCode?`: string
 
 ### `play.state`
 
@@ -6930,6 +6952,8 @@ Result:
 - `time`: number
 - `timeScale`: number
 - `waitingForDebugger?`: boolean
+- `waitingForGameCode?`: string
+- `withoutGameCode?`: string
 
 ### `play.step`
 
@@ -6967,6 +6991,8 @@ Result:
 - `time`: number
 - `timeScale`: number
 - `waitingForDebugger?`: boolean
+- `waitingForGameCode?`: string
+- `withoutGameCode?`: string
 
 ### `play.stop`
 
@@ -7129,6 +7155,8 @@ Result:
 - `time`: number
 - `timeScale`: number
 - `waitingForDebugger?`: boolean
+- `waitingForGameCode?`: string
+- `withoutGameCode?`: string
 
 ### `playtest.stop`
 
