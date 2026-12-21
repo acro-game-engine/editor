@@ -8232,7 +8232,7 @@ Result:
 
 **Editor Settings** · _idempotent_
 
-Changes the user's editor settings (the Settings window's Editor tab) and saves them in the prefs: gizmo snap steps (`snapTranslate`, `snapRotateDegrees`, `snapScale`; tool.snapping turns snapping on) and the viewport camera (`cameraFlySpeed`, `cameraFieldOfView`) and the code editor file.openInCodeEditor uses (`codeEditor`; `codeEditorCommand` for custom, which AI clients can't change), and whether saving the game's Swift sources reloads the game code (`reloadGameOnSave`, default true), and whether the editor looks for a newer engine release once a day at startup (`checkForUpdates`, default true), and whether play mode runs the game in a separate process (`playInSeparateProcess`, default true: a crash in game code ends play, not the editor) and how long it may stop answering before it is stopped (`playWatchdogSeconds`, 1-600, default 10). Only the fields given change; `reset: true` goes back to the defaults first. A value outside its range is refused. Returns all of them.
+Changes the user's editor settings (the Settings window's Editor pages) and saves them in the prefs: gizmo snap steps (`snapTranslate`, `snapRotateDegrees`, `snapScale`; tool.snapping turns snapping on) and the viewport camera (`cameraFlySpeed`, `cameraFieldOfView`) and the code editor file.openInCodeEditor uses (`codeEditor`; `codeEditorCommand` for custom, which AI clients can't change), and whether saving the game's Swift sources reloads the game code (`reloadGameOnSave`, default true), and whether the editor looks for a newer engine release once a day at startup (`checkForUpdates`, default true), and whether play mode runs the game in a separate process (`playInSeparateProcess`, default true: a crash in game code ends play, not the editor) and how long it may stop answering before it is stopped (`playWatchdogSeconds`, 1-600, default 10). Only the fields given change; `reset: true` goes back to the defaults first. A value outside its range is refused. Returns all of them.
 
 Arguments:
 
@@ -8267,7 +8267,7 @@ Result:
 
 **Project Settings** · _idempotent_
 
-Changes the open project's settings (the Settings window's Project tab) and writes Project.json. `name` sets the display name; `game`, `build` and `runtime` each replace their whole section (read it with settings.get, change it, send it back); `clear` removes sections. `runtime.window` (title, width, height, vsync, quality low|medium|high|ultra, showDebugOverlay, renderResolution native|720p|1080p|4k|<w>x<h>|quality|balanced|performance|ultraperformance|<factor>x, upscaler bilinear|fsr1|metalfx|metalfx-temporal|taau|fsr3, upscalerSharpness 0-4 stops, msaa 1|2|4|8, backend metal|vulkan, minWidth, minHeight, allowLargerThanScreen) applies to exported games; `runtime.physics` (gravity [x,y,z], gravity2D [x,y], fixedTimestep in seconds) applies in play mode and exported games; `runtime.network.serverURL` (ws://host:7778, wss://host:7778 or host:7777) makes exported games join that dedicated server as clients (web builds need ws:// or wss://). `runtime.achievements` (table, toastLayout, toasts, toastSeconds 0.5-30) and `runtime.steam` (enabled, appID, cloudSaves, richPresence, pauseOnOverlay, restartThroughSteam, steamInput) set up achievements and Steam in play mode and exported games; `build.steam` (appID, depots {windows, macos, linux}, description, branch, output) is what steam.depots lays out (Roadmap 7C). AI clients can't change `game`, `build.enginePackage`, `build.output` or `build.steam.output` (they decide what code runs and where files go): change those in the editor. Not while playing.
+Changes the open project's settings (the Settings window's Project pages) and writes Project.json. `name` sets the display name; `game`, `build` and `runtime` each replace their whole section (read it with settings.get, change it, send it back); `clear` removes sections. `runtime.window` (title, width, height, vsync, quality low|medium|high|ultra, showDebugOverlay, renderResolution native|720p|1080p|4k|<w>x<h>|quality|balanced|performance|ultraperformance|<factor>x, upscaler bilinear|fsr1|metalfx|metalfx-temporal|taau|fsr3, upscalerSharpness 0-4 stops, msaa 1|2|4|8, backend metal|vulkan, minWidth, minHeight, allowLargerThanScreen) applies to exported games; `runtime.physics` (gravity [x,y,z], gravity2D [x,y], fixedTimestep in seconds) applies in play mode and exported games; `runtime.network.serverURL` (ws://host:7778, wss://host:7778 or host:7777) makes exported games join that dedicated server as clients (web builds need ws:// or wss://). `runtime.achievements` (table, toastLayout, toasts, toastSeconds 0.5-30) and `runtime.steam` (enabled, appID, cloudSaves, richPresence, pauseOnOverlay, restartThroughSteam, steamInput) set up achievements and Steam in play mode and exported games; `build.steam` (appID, depots {windows, macos, linux}, description, branch, output) is what steam.depots lays out (Roadmap 7C). AI clients can't change `game`, `build.enginePackage`, `build.output` or `build.steam.output` (they decide what code runs and where files go): change those in the editor. Not while playing.
 
 Arguments:
 
@@ -10690,12 +10690,14 @@ Result:
 - `asset?`: string
 - `assetSize?`: integer
 - `cannotInstallReason?`: string
+- `checkedAt?`: string
 - `current`: string
 - `error?`: string
 - `installable`: boolean
 - `latest?`: string
 - `message`: string
 - `notes?`: string
+- `progress?`: {bytesPerSecond?: number, expected?: integer, received: integer, step: "checking" \| "downloading" \| "verifying" \| "unpacking"}
 - `publishedAt?`: string
 - `releaseTitle?`: string
 - `releaseURL?`: string
@@ -10718,12 +10720,14 @@ Result:
 - `asset?`: string
 - `assetSize?`: integer
 - `cannotInstallReason?`: string
+- `checkedAt?`: string
 - `current`: string
 - `error?`: string
 - `installable`: boolean
 - `latest?`: string
 - `message`: string
 - `notes?`: string
+- `progress?`: {bytesPerSecond?: number, expected?: integer, received: integer, step: "checking" \| "downloading" \| "verifying" \| "unpacking"}
 - `publishedAt?`: string
 - `releaseTitle?`: string
 - `releaseURL?`: string

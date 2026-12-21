@@ -193,6 +193,101 @@ private func temporaryDirectory() -> URL {
         #expect(app.settingsDialog == nil && !ui.overlays.contains { $0 === dialog })
     }
 
+    /// The sidebar's pages, the search across them, and the project pages without a project.
+    @Test func settingsWindowPagesAndSearch() throws {
+        let app = EditorApp(options: EditorOptions(deterministic: true))
+        app.setupWithoutWindow()
+        let session = app.session
+        app.showSettings(page: .viewport)
+        app.syncPanels()
+        let dialog = try #require(app.settingsDialog)
+        #expect(dialog.page == .viewport && dialog.tab == .editor)
+        /// Whether any widget called `name` shows (it and every parent not hidden).
+        func visible(_ name: String) -> Bool {
+            var found: [Widget] = []
+            func visit(_ widget: Widget) {
+                if widget.name == name { found.append(widget) }
+                widget.children.forEach(visit)
+            }
+            visit(dialog)
+            return found.contains { widget in
+                var node: Widget? = widget
+                while let each = node { if each.isHidden { return false }; node = each.parent }
+                return true
+            }
+        }
+        #expect(visible("settingsFlySpeed") && !visible("settingsAIReadOnly"))
+        // No project: the project pages can't be picked, and say why.
+        let projectItem = try #require(widget(named: "settingsPage.window", in: dialog))
+        #expect(!projectItem.isEnabled)
+        dialog.select(.window)
+        app.syncPanels()
+        #expect(visible("settingsNoProject"))
+
+        // Search: rows from every page whose text matches, nothing else.
+        let search = try #require(widget(named: "settingsSearch", in: dialog) as? TextField)
+        search.text = "read-only"
+        search.onChange?(search.text)
+        #expect(visible("settingsAIReadOnly") && !visible("settingsFlySpeed") && !visible("settingsNoMatches"))
+        search.text = "snap step"
+        search.onChange?(search.text)
+        #expect(visible("settingsSnapTranslate") && visible("settingsSnapRotate") && !visible("settingsAIReadOnly"))
+        search.text = "zzzz nothing"
+        search.onChange?(search.text)
+        #expect(visible("settingsNoMatches"))
+        // Picking a page leaves the search.
+        dialog.select(.ai)
+        #expect(search.text.isEmpty && visible("settingsAIReadOnly") && !visible("settingsFlySpeed"))
+
+        // A project opens: its pages are built and can be picked.
+        let root = temporaryDirectory().appendingPathComponent("Game")
+        try session.commands.run(ProjectNewCommand.self, .init(path: root.path))
+        app.syncPanels()
+        #expect(projectItem.isEnabled || widget(named: "settingsPage.window", in: dialog)?.isEnabled == true)
+        app.showSettings(page: .window)
+        app.syncPanels()
+        #expect(visible("settingsWindowWidth"))
+    }
+
+    /// The Updates page's numbers and the release notes' Markdown.
+    @Test func updatePageFormatting() {
+        typealias View = UpdateProgressView
+        var snapshot = View.Snapshot(progress: EngineUpdateProgress(step: .downloading, received: 18_800_000, expected: 40_000_000,
+                                                                    bytesPerSecond: 2_900_000), version: "1.34.0")
+        #expect(View.detail(snapshot) == "18.8 MB of 40.0 MB")
+        #expect(View.speed(snapshot) == "2.9 MB/s · about 8 s left")
+        #expect(View.stepIndex(snapshot) == 0)
+        snapshot.progress?.step = .unpacking
+        #expect(View.stepIndex(snapshot) == 2 && View.speed(snapshot) == nil)
+        snapshot.isStaged = true
+        #expect(View.stepIndex(snapshot) == 3 && View.detail(snapshot).hasPrefix("Acro 1.34.0 is ready"))
+        #expect(View.formatDuration(150) == "about 3 min left" && View.formatBytes(2_500_000_000) == "2.50 GB")
+
+        #expect(ReleaseNotesView.plain("**New** `Settings` window: [notes](https://x.test/a)") == "New Settings window: notes")
+        let widgets = ReleaseNotesView.widgets("## Highlights\n- One\n- Two\n\nA paragraph\nthat continues.\n### Fixed\n* Three")
+        let texts = widgets.compactMap { ($0 as? Label)?.text }
+        #expect(texts.contains("Highlights"))
+        #expect(widgets.filter { $0.name == "releaseNotesBullet" }.count == 3)
+        #expect(texts.contains("A paragraph that continues."))
+
+        #expect(ExternalLaunch.browserCommand("https://github.com/x", platform: .macOS) ?? [] == ["/usr/bin/open", "https://github.com/x"])
+        #expect(ExternalLaunch.browserCommand("file:///etc/passwd") == nil && ExternalLaunch.browserCommand("https://a b") == nil)
+    }
+
+    /// A row whose description wraps grows to fit it.
+    @Test func settingsRowsGrowWithWrappedDescriptions() {
+        let ui = UIContext()
+        let short = SettingsRowLayout(text: Label("Title"), control: Button("Go"))
+        let caption = Label(String(repeating: "A long description that wraps. ", count: 8), role: .caption)
+        caption.wraps = true
+        let long = SettingsRowLayout(text: VStack(spacing: 3, [Label("Title"), caption]), control: Button("Go"))
+        let stack = VStack([short, long])
+        ui.root.addChild(stack)
+        stack.layout(in: UIRect(x: 0, y: 0, width: 500, height: 600))
+        #expect(long.frame.height > short.frame.height + 20)
+        #expect(caption.frame.maxY <= long.frame.maxY)
+    }
+
     @Test func gameTargetsAreTheModulesWithAnEntryPoint() {
         // The samples' package (the fixture's copy): SampleGame has an entry point.
         #expect(ProjectChoices.gameTargets(in: samplesFixture) == ["SampleGame"])

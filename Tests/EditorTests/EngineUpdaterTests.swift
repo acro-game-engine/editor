@@ -16,6 +16,25 @@ private struct FakeTransport: AcroHTTPTransport {
 
 private let api = "https://api.example.test/repos/acro/Acro"
 
+/// A `FakeTransport` that also downloads: a URL in `gated` reports half its body, waits for
+/// `gate`, then reports the rest and answers.
+private struct FakeDownloadTransport: AcroHTTPDownloadTransport {
+    var responses: [String: AcroHTTPResponse]
+    var gated: String
+    let gate = DispatchSemaphore(value: 0)
+    func send(_ request: AcroHTTPRequest, completion: @escaping @Sendable (Result<AcroHTTPResponse, AcroLoginError>) -> Void) {
+        completion(.success(responses[request.url] ?? AcroHTTPResponse(status: 404)))
+    }
+    func download(_ request: AcroHTTPRequest, maxBytes: Int, progress: @escaping AcroHTTPProgress,
+                  completion: @escaping @Sendable (Result<AcroHTTPResponse, AcroLoginError>) -> Void) {
+        guard request.url == gated else { return send(request, completion: completion) }
+        progress(50, 100)
+        _ = gate.wait(timeout: .now() + 20)
+        progress(100, 100)
+        send(request, completion: completion)
+    }
+}
+
 private func releaseJSON(_ version: String, assets: [String], draft: Bool = false) -> [UInt8] {
     let list = assets.map { #"{"name": "\#($0)", "browser_download_url": "https://dl.example.test/\#($0)", "size": 3}"# }
     return Array("""
@@ -198,6 +217,7 @@ private func makeInstall(in parent: URL, version: String, folderName: String? = 
         ]), apiRoot: api)
         let status = try waitForUpdater(session, try session.commands.start(UpdateCheckCommand.self, .init()))
         #expect(status.updateAvailable && status.latest == "999.0.0")
+        #expect(session.updater.lastChecked != nil && status.checkedAt != nil)
         #expect(!status.installable && status.cannotInstallReason?.contains("git pull") == true)
         #expect(!session.commands.isAvailable(UpdateInstallCommand.id))
         #expect(!session.commands.isAvailable(UpdateRestartCommand.id))
@@ -227,7 +247,7 @@ private func makeInstall(in parent: URL, version: String, folderName: String? = 
         let check = try #require(find("settingsUpdateCheck") as? Button)
         let install = try #require(find("settingsUpdateInstall") as? Button)
         let restart = try #require(find("settingsUpdateRestart") as? Button)
-        #expect(status.text == "This is Acro \(EngineVersion.current)")
+        #expect(status.text == "Not checked for updates yet.")
         #expect(install.isHidden && restart.isHidden && check.isEnabled)
 
         check.action?()
@@ -262,5 +282,53 @@ private func makeInstall(in parent: URL, version: String, folderName: String? = 
         }
         #expect(session.updater.staged == nil && session.updater.status.state == "failed")
         #expect(session.updater.status.error?.contains("checksum") == true)
+    }
+
+    /// update.install reports its steps and the download's bytes while it runs (the Updates page
+    /// draws them), then fails on a bad checksum after the download.
+    @Test func installReportsItsProgress() throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (root, executable) = try makeInstall(in: folder, version: EngineVersion.current)
+        let session = EditorSession(document: EditorDocument())
+        session.updater.install = EngineInstall.locate(executable: root.appendingPathComponent(executable))
+        session.updater.startHelper = { _ in Issue.record("the helper must not start") }
+        let asset = "Acro-999.0.0-\(hostPackage).\(hostFormat)"
+        let transport = FakeDownloadTransport(responses: [
+            "\(api)/releases/latest": AcroHTTPResponse(status: 200, body: releaseJSON("999.0.0", assets: [asset, "SHA256SUMS.txt"])),
+            "https://dl.example.test/SHA256SUMS.txt": AcroHTTPResponse(status: 200, body: Array("\(String(repeating: "0", count: 64))  \(asset)\n".utf8)),
+            "https://dl.example.test/\(asset)": AcroHTTPResponse(status: 200, body: Array("not it".utf8)),
+        ], gated: "https://dl.example.test/\(asset)")
+        session.updater.client = EngineUpdateClient(transport: transport, apiRoot: api)
+        #expect(session.updater.progress == nil)
+        let future = try session.commands.start(UpdateInstallCommand.self, .init(confirm: true))
+        // Halfway through the download.
+        let deadline = Date().addingTimeInterval(20)
+        while session.updater.progress?.received != 50 && Date() < deadline { Thread.sleep(forTimeInterval: 0.01) }
+        let halfway = try #require(session.updater.progress)
+        #expect(halfway.step == .downloading && halfway.expected == 100 && halfway.fraction == 0.5)
+        #expect(session.updater.status.progress == halfway)
+        #expect(session.updater.status.message.hasSuffix("50%"))
+        transport.gate.signal()
+        #expect(throws: (any Error).self) { _ = try waitForUpdater(session, future) }
+        #expect(session.updater.progress == nil && session.updater.status.error?.contains("checksum") == true)
+    }
+
+    /// The download's speed is measured over the last 3 seconds; the time left follows from it.
+    @Test func progressMeasuresSpeedAndTimeLeft() {
+        let job = EditorUpdater.Job(installs: true)
+        job.report(.checking, now: 0)
+        #expect(job.currentProgress?.step == .checking && job.currentProgress?.bytesPerSecond == nil)
+        job.report(.downloading, received: 0, expected: 10_000, now: 10)
+        job.report(.downloading, received: 1_000, expected: 10_000, now: 11)
+        #expect(job.currentProgress?.bytesPerSecond == 1_000)
+        #expect(job.currentProgress?.secondsLeft == 9)
+        // Samples older than 3 seconds drop out: the speed follows the recent rate.
+        job.report(.downloading, received: 9_000, expected: 10_000, now: 15)
+        job.report(.downloading, received: 9_500, expected: 10_000, now: 15.5)
+        #expect(job.currentProgress?.bytesPerSecond == 1_000)
+        // Verifying keeps the download's numbers.
+        job.report(.verifying, now: 16)
+        #expect(job.currentProgress?.step == .verifying && job.currentProgress?.received == 9_500 && job.currentProgress?.expected == 10_000)
     }
 }

@@ -4,6 +4,32 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- **A new Settings window**: a larger window with its pages in a sidebar (Editor: General, Appearance,
+  Viewport, Play & Code, AI Clients, Updates; Project: Project, Game Window, Video, Physics, Build,
+  Style, Game Code), a search field that finds settings on every page (⌘F / Ctrl+F), each setting a
+  row in a card with a line saying what it does, switches for on/off settings, and theme tiles that
+  preview each theme. Project pages say to open a project when none is open. `showSettings(page:)`
+  opens a page; `showSettings(tab:)` still works.
+
+### Added
+
+- **Settings ▸ Updates**: the version with a status mark, Check Now / Install / Restart Now, when the
+  last check ran, the release notes of the version found, the daily check, and the engine modules'
+  state (with progress while they are rebuilt for this toolchain). While an update installs it shows
+  the steps (Download, Verify, Unpack, Ready) with the current one pulsing, a striped progress bar,
+  the bytes received, the speed and the time left. The startup offer gets a **What's New…** button,
+  Install opens the page to show the download, and the "ready" dialog isn't shown over it.
+- `update.check` and `update.install` report `progress` (step, bytes received, expected size, bytes per
+  second) while an install runs, and `checkedAt`.
+
+### Fixed
+
+- **Installing an update on Linux and Windows failed** for archives over 4 MB (every release): the
+  engine's socket transport refused them. Updates now download with the engine's new
+  `AcroHTTPDownloadTransport`.
+
 ## [1.33.3] - 2026-12-21
 
 ### Fixed

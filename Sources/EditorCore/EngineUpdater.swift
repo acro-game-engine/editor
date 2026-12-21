@@ -236,13 +236,14 @@ public struct EngineUpdateClient: Sendable {
     }
 
     /// A release file's bytes (following redirects; HTTPS only unless the API root is plain HTTP, a test server).
-    public func download(_ url: String, timeout: Double = 1800) throws -> [UInt8] {
-        let response = try get(url, accept: "application/octet-stream", timeout: timeout)
+    /// `progress` hears how far the download is when the transport can tell (`AcroHTTPDownloadTransport`).
+    public func download(_ url: String, timeout: Double = 1800, progress: AcroHTTPProgress? = nil) throws -> [UInt8] {
+        let response = try get(url, accept: "application/octet-stream", timeout: timeout, progress: progress)
         guard response.status == 200 else { throw EngineUpdateError.network("HTTP \(response.status) downloading \(url)") }
         return response.body
     }
 
-    private func get(_ url: String, accept: String, timeout: Double) throws -> AcroHTTPResponse {
+    private func get(_ url: String, accept: String, timeout: Double, progress: AcroHTTPProgress? = nil) throws -> AcroHTTPResponse {
         var url = url
         let allowHTTP = apiRoot.hasPrefix("http://")
         for _ in 0..<6 {
@@ -251,7 +252,7 @@ public struct EngineUpdateClient: Sendable {
             }
             var headers = self.headers
             headers["Accept"] = accept
-            let response = try send(AcroHTTPRequest(method: "GET", url: url, headers: headers, timeout: timeout))
+            let response = try send(AcroHTTPRequest(method: "GET", url: url, headers: headers, timeout: timeout), progress: progress)
             guard (301...308).contains(response.status), response.status != 304, let location = response.headers["location"] else { return response }
             url = Self.resolve(location, against: url)
         }
@@ -263,12 +264,17 @@ public struct EngineUpdateClient: Sendable {
         return URL(string: location, relativeTo: URL(string: base))?.absoluteString ?? location
     }
 
-    private func send(_ request: AcroHTTPRequest) throws -> AcroHTTPResponse {
+    private func send(_ request: AcroHTTPRequest, progress: AcroHTTPProgress? = nil) throws -> AcroHTTPResponse {
         let semaphore = DispatchSemaphore(value: 0)
         let box = ResultBox()
-        transport.send(request) { result in
+        let done: @Sendable (Result<AcroHTTPResponse, AcroLoginError>) -> Void = { result in
             box.set(result)
             semaphore.signal()
+        }
+        if let progress, let downloader = transport as? any AcroHTTPDownloadTransport {
+            downloader.download(request, maxBytes: AcroHTTP.maxDownloadBytes, progress: progress, completion: done)
+        } else {
+            transport.send(request, completion: done)
         }
         semaphore.wait()
         switch box.get() {

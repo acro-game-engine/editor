@@ -554,11 +554,16 @@ public final class EditorApp: Game, EditorHost {
 
     /// Opens the Settings window (the View menu, Cmd/Ctrl+,) on `tab`, or switches the open one to it.
     public func showSettings(tab: SettingsDialog.Tab? = nil) {
+        showSettings(page: tab.map { $0 == .editor ? .general : .overview })
+    }
+
+    /// Opens the Settings window on `page`, or switches the open one to it.
+    public func showSettings(page: SettingsDialog.Page?) {
         if let open = settingsDialog {
-            if let tab { open.select(tab) }
+            if let page { open.select(page) }
             return
         }
-        let dialog = SettingsDialog(app: self, tab: tab ?? .editor)
+        let dialog = SettingsDialog(app: self, page: page ?? .general)
         dialog.onClose = { [unowned self, unowned dialog] in
             if settingsDialog === dialog { settingsDialog = nil }
         }
@@ -1106,7 +1111,7 @@ public final class EditorApp: Game, EditorHost {
         let dialog = ConfirmDialog(
             title: "Acro \(latest) is available",
             message: "You have Acro \(EngineVersion.current). Install downloads the new version\(size), checks it, and puts it in place when "
-                + "you quit or restart; your projects aren't changed. The release notes: \(status.releaseURL ?? "update.check").",
+                + "you quit or restart; your projects aren't changed.",
             confirmTitle: "Install", name: "updateDialog")
         dialog.cancelButton.title = "Not Now"
         dialog.command = UpdateInstallCommand.id.rawValue
@@ -1115,14 +1120,22 @@ public final class EditorApp: Game, EditorHost {
             prefsDirty = true
         }
         skip.tooltip = "Don't offer \(latest) again; a later release is still offered"
-        dialog.onConfirm = { [unowned self] in _ = try? session.commands.start(UpdateInstallCommand.self, .init(confirm: true)) }
+        dialog.onConfirm = { [unowned self] in
+            _ = try? session.commands.start(UpdateInstallCommand.self, .init(confirm: true))
+            showSettings(page: .updates)  // the download's progress, and Restart Now when it's ready
+        }
+        let details = dialog.addAlternative("What's New…", name: "updateDetails") { [unowned self] in showSettings(page: .updates) }
+        details.tooltip = "Open Settings › Updates: the release notes, and Install from there"
         dialog.present(in: ui)
     }
 
     /// When an update has been downloaded (from the dialog, or an AI client's update.install): offer to restart.
     private func updaterChanged() {
+        settingsDialog?.refresh()
         guard let staged = session.updater.staged, offeredRestartVersion != staged.version, canRender else { return }
         offeredRestartVersion = staged.version
+        // The Updates page shows it, with Restart Now: no dialog over it.
+        if let settings = settingsDialog, settings.page == .updates { return }
         let dialog = ConfirmDialog(
             title: "Acro \(staged.version) is ready",
             message: "Restart now to finish installing it, or keep working: it installs when you quit the editor. "

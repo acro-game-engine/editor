@@ -42,6 +42,47 @@ public struct EngineUpdateStatus: Codable, Equatable, Sendable {
     public var error: String?
     /// One line for people.
     public var message: String
+    /// While `update.install` runs: its step and the download's bytes, speed and time left.
+    public var progress: EngineUpdateProgress? = nil
+    /// When the last check finished (ISO 8601; nil before one).
+    public var checkedAt: String? = nil
+}
+
+/// How far `update.install` is (the Updates page in Settings draws it).
+public struct EngineUpdateProgress: Codable, Equatable, Sendable {
+    public enum Step: String, Codable, Sendable, CaseIterable {
+        /// Looking up the release.
+        case checking
+        /// Fetching the archive: `received` of `expected` bytes.
+        case downloading
+        /// Checking the archive against the release's SHA256SUMS.txt.
+        case verifying
+        /// Unpacking it next to the install and starting the helper that puts it in place.
+        case unpacking
+    }
+
+    public var step: Step
+    /// The archive's bytes received so far, and its size when known.
+    public var received: Int
+    public var expected: Int?
+    /// The download's speed over the last few seconds (nil until measured).
+    public var bytesPerSecond: Double?
+
+    public init(step: Step, received: Int = 0, expected: Int? = nil, bytesPerSecond: Double? = nil) {
+        (self.step, self.received, self.expected, self.bytesPerSecond) = (step, received, expected, bytesPerSecond)
+    }
+
+    /// 0…1 of the download, when its size is known.
+    public var fraction: Double? {
+        guard let expected, expected > 0 else { return nil }
+        return min(max(Double(received) / Double(expected), 0), 1)
+    }
+
+    /// Seconds until the download finishes at the current speed.
+    public var secondsLeft: Double? {
+        guard let expected, let speed = bytesPerSecond, speed > 0 else { return nil }
+        return Double(max(expected - received, 0)) / speed
+    }
 }
 
 @MainActor
@@ -63,20 +104,51 @@ public final class EditorUpdater {
     /// Starts the helper (tests replace it: they don't want a process waiting for theirs to exit).
     var startHelper: @Sendable (StagedEngineUpdate) throws -> Void = { try EngineUpdateInstaller.startHelper($0) }
 
-    private final class Job: @unchecked Sendable {
+    final class Job: @unchecked Sendable {
         private let lock = NSLock()
         private var outcome: Result<(EngineRelease, StagedEngineUpdate?), any Error>?
+        private var progress: EngineUpdateProgress?
+        /// Recent (seconds, bytes) of the download, for its speed.
+        private var samples: [(time: Double, bytes: Int)] = []
         var futures: [CommandFuture<EngineUpdateStatus>] = []
         let installs: Bool
         init(installs: Bool) { self.installs = installs }
         func finish(_ value: Result<(EngineRelease, StagedEngineUpdate?), any Error>) { lock.lock(); outcome = value; lock.unlock() }
         func take() -> Result<(EngineRelease, StagedEngineUpdate?), any Error>? { lock.lock(); defer { lock.unlock() }; return outcome }
+
+        /// Called from the work as it goes (any thread). The speed is measured over the last 3 seconds.
+        func report(_ step: EngineUpdateProgress.Step, received: Int = 0, expected: Int? = nil,
+                    now: Double = ProcessInfo.processInfo.systemUptime) {
+            lock.lock()
+            defer { lock.unlock() }
+            var speed = progress?.bytesPerSecond
+            if step == .downloading {
+                samples.append((now, received))
+                samples.removeAll { now - $0.time > 3 }
+                if let first = samples.first, let last = samples.last, last.time - first.time >= 0.25 {
+                    speed = Double(last.bytes - first.bytes) / (last.time - first.time)
+                }
+            }
+            progress = EngineUpdateProgress(step: step, received: step == .downloading ? received : progress?.received ?? received,
+                                            expected: expected ?? progress?.expected, bytesPerSecond: speed)
+        }
+
+        var currentProgress: EngineUpdateProgress? { lock.lock(); defer { lock.unlock() }; return progress }
     }
     private var job: Job?
 
     init(session: EditorSession) { self.session = session }
 
     public var isBusy: Bool { job != nil }
+
+    /// While an install runs: its step and the download's progress (read it every frame to animate).
+    public var progress: EngineUpdateProgress? {
+        guard let job, job.installs else { return nil }
+        return job.currentProgress ?? EngineUpdateProgress(step: .checking)
+    }
+
+    /// When the last check or install finished looking up the release.
+    public private(set) var lastChecked: Date?
 
     public var status: EngineUpdateStatus {
         let latest = release?.version
@@ -98,7 +170,15 @@ public final class EditorUpdater {
         } else if phase == .checking {
             message = "Checking for updates…"
         } else if phase == .downloading {
-            message = "Downloading Acro \(latest ?? "")…"
+            let progress = progress
+            switch progress?.step {
+            case .downloading?:
+                let percent = progress?.fraction.map { " \(Int(($0 * 100).rounded(.down)))%" } ?? ""
+                message = "Downloading Acro \(latest ?? "")…\(percent)"
+            case .verifying?: message = "Checking the download…"
+            case .unpacking?: message = "Unpacking Acro \(latest ?? "")…"
+            default: message = "Looking up the latest release…"
+            }
         } else if let latest, available {
             message = "Acro \(latest) is available (this is \(EngineVersion.current))" + (reason.map { ": \($0)" } ?? "")
         } else if latest != nil {
@@ -110,7 +190,8 @@ public final class EditorUpdater {
                                   releaseURL: release?.pageURL, notes: release?.notes, publishedAt: release?.publishedAt,
                                   installable: available && reason == nil && staged == nil, cannotInstallReason: available ? reason : nil,
                                   asset: asset?.name, assetSize: asset?.size, state: state, stagedVersion: staged?.version, error: error,
-                                  message: message)
+                                  message: message, progress: progress,
+                                  checkedAt: lastChecked.map { ISO8601DateFormatter().string(from: $0) })
     }
 
     /// Why `update.install` can't install the release found (nil: it can, or nothing was found).
@@ -152,7 +233,9 @@ public final class EditorUpdater {
         }
         let client = client
         let helper = startHelper
-        start(Job(installs: true), phase: .downloading, future: future) {
+        let job = Job(installs: true)
+        start(job, phase: .downloading, future: future) {
+            job.report(.checking)
             let release = try client.latestRelease()
             guard EngineUpdate.isNewer(release.version, than: EngineVersion.current) else {
                 throw EngineUpdateError.install("Acro \(EngineVersion.current) is up to date (latest: \(release.version))")
@@ -164,8 +247,14 @@ public final class EditorUpdater {
                 throw EngineUpdateError.checksum("the release has no SHA256SUMS.txt, so its files can't be checked")
             }
             let sums = EngineUpdate.parseChecksums(String(decoding: try client.download(sumsAsset.url, timeout: 60), as: UTF8.self))
-            let archive = try client.download(asset.url)
+            let size = asset.size > 0 ? asset.size : nil
+            job.report(.downloading, received: 0, expected: size)
+            let archive = try client.download(asset.url) { received, expected in
+                job.report(.downloading, received: received, expected: expected ?? size)
+            }
+            job.report(.verifying, expected: archive.count)
             try EngineUpdate.verify(archive, name: asset.name, sums: sums)
+            job.report(.unpacking)
             let staged = try EngineUpdateInstaller.stage(archive, release: release, install: install)
             try helper(staged)
             return (release, staged)
@@ -189,6 +278,7 @@ public final class EditorUpdater {
         switch outcome {
         case .success(let (release, staged)):
             self.release = release
+            lastChecked = Date()
             if let staged { self.staged = staged }
             phase = .idle
             let status = status

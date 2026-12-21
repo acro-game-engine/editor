@@ -294,7 +294,7 @@ public enum SettingsSetEditorCommand: EditorCommand {
     public static let id: CommandID = "settings.setEditor"
     public static let title = "Editor Settings"
     public static let doc = """
-        Changes the user's editor settings (the Settings window's Editor tab) and saves them in the prefs: gizmo \
+        Changes the user's editor settings (the Settings window's Editor pages) and saves them in the prefs: gizmo \
         snap steps (`snapTranslate`, `snapRotateDegrees`, `snapScale`; tool.snapping turns snapping on) and the \
         viewport camera (`cameraFlySpeed`, `cameraFieldOfView`) and the code editor file.openInCodeEditor uses \
         (`codeEditor`; `codeEditorCommand` for custom, which AI clients can't change), and whether saving the game's \
@@ -369,7 +369,7 @@ public enum SettingsSetProjectCommand: EditorCommand {
     public static let id: CommandID = "settings.setProject"
     public static let title = "Project Settings"
     public static let doc = """
-        Changes the open project's settings (the Settings window's Project tab) and writes Project.json. `name` sets \
+        Changes the open project's settings (the Settings window's Project pages) and writes Project.json. `name` sets \
         the display name; `game`, `build` and `runtime` each replace their whole section (read it with settings.get, \
         change it, send it back); `clear` removes sections. `runtime.window` (title, width, height, vsync, quality \
         low|medium|high|ultra, showDebugOverlay, renderResolution native|720p|1080p|4k|<w>x<h>|quality|balanced|\
