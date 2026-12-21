@@ -4,6 +4,16 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.34.1] - 2026-12-21
+
+### Fixed
+
+- **Updating from 1.33 or older to 1.34.0 failed on macOS** ("the update has no Contents/MacOS/Editor
+  where this install has it"): their updater looks for the new bundle under the installed one's name,
+  Editor.app, and 1.34.0's zip held Acro Editor.app. The macOS zip holds Editor.app again; the app
+  renames itself Acro Editor.app when it first quits (as 1.34.0 already did), and the release check
+  makes sure the zip keeps Editor.app. Nothing was changed on a failed update: the old install stays.
+
 ## [1.34.0] - 2026-12-21
 
 ### Changed
