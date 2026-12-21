@@ -110,6 +110,27 @@ if MemoryCheckCLI.handles(arguments) {
 // EngineSource beside <folder>): an editor whose SDK or compiler differs rebuilds the modules
 // from it (GameModuleRebuild.swift in the engine). Scripts/make-editor-app.sh and
 // package-release.* run it.
+// The macOS app icon as an .iconset folder (every size iconutil wants), drawn by EditorAppIcon:
+// `Editor --export-app-iconset <folder>`. Scripts/make-editor-app.sh turns it into AppIcon.icns,
+// what Finder, Spotlight and the Dock show while the editor isn't running.
+if arguments.first == "--export-app-iconset" {
+    guard arguments.count >= 2 else {
+        print("Usage: Editor --export-app-iconset <folder>")
+        exit(2)
+    }
+    do {
+        let folder = URL(fileURLWithPath: arguments[1], isDirectory: true)
+        for (name, size) in EditorAppIcon.iconsetFiles {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try EditorAppIcon.image(size: size).pngData().write(to: folder.appendingPathComponent(name))
+        }
+        exit(0)
+    } catch {
+        print("error: \(error)")
+        exit(1)
+    }
+}
+
 if arguments.first == "--export-engine-modules" {
     guard arguments.count >= 2 else {
         print("Usage: Editor --export-engine-modules <folder> [--from <build products folder>] [--source <folder>]")
@@ -254,6 +275,11 @@ do {
     let engine = try Engine(config: config)
     try engine.run(app)
     app.shutdown(quitReason: engine.quitReason)
+    // Releases before 1.34 were Editor.app; quitting renames one to Acro Editor.app (not while an
+    // update waits to swap it, which needs the old path).
+    if MainActor.assumeIsolated({ app.session.updater.staged == nil }) {
+        EditorBundleName.renameLegacyBundle()
+    }
 } catch {
     fail("Fatal: \(error)")
 }

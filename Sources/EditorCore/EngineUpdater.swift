@@ -9,7 +9,7 @@ import Foundation
 //   another API root (a test server).
 // - What can update: an editor installed from a release archive. The packaging scripts write
 //   `acro-install.json` into it (`EngineInstall`): next to `Editor` / `Editor.exe` on Linux and
-//   Windows, in `Editor.app/Contents/Resources` on macOS. It names the archive this install came
+//   Windows, in `Acro Editor.app/Contents/Resources` on macOS. It names the archive this install came
 //   from ("macos-arm64", "zip"), so the updater downloads the same kind. An editor built from a
 //   checkout has no marker: it can check, but it's told to `git pull` instead of overwriting itself.
 // - Trust: the archive's SHA-256 must match the release's `SHA256SUMS.txt`; a release without
@@ -47,7 +47,7 @@ public struct EngineInstallInfo: Codable, Equatable, Sendable {
 /// An editor installed from a release archive (see the notes at the top of EngineUpdater.swift).
 public struct EngineInstall: Equatable, Sendable {
     public var info: EngineInstallInfo
-    /// What an update replaces: `Editor.app` on macOS, else the folder that holds the executable.
+    /// What an update replaces: the app bundle on macOS, else the folder that holds the executable.
     public var root: URL
     /// The editor executable inside `root`, relative to it ("Contents/MacOS/Editor", "Editor", "Editor.exe").
     public var executablePath: String
@@ -297,8 +297,11 @@ public struct StagedEngineUpdate: Codable, Equatable, Sendable {
     public var version: String
     /// `.acro-update-<version>/` (or a temporary folder for an MSI).
     public var staging: String
-    /// What replaces the install: the new `Editor.app` or release folder (nil for an MSI).
+    /// What replaces the install: the new `Acro Editor.app` or release folder (nil for an MSI).
     public var newRoot: String?
+    /// Where the new version goes when it isn't `root`: the new app bundle's own name beside it
+    /// (an `Editor.app` from before 1.34 becomes `Acro Editor.app`).
+    public var destination: String? = nil
     /// The MSI to run (Windows installs made by the MSI).
     public var installer: String?
     /// The install it replaces.
@@ -307,6 +310,33 @@ public struct StagedEngineUpdate: Codable, Equatable, Sendable {
     /// The file whose presence tells the helper to start the new editor after swapping.
     public var relaunchFlag: String
     public var log: String
+}
+
+/// The macOS app's name: `Acro Editor.app` since 1.34, `Editor.app` before.
+public enum EditorBundleName {
+    public static let appName = "Acro Editor.app"
+    public static let legacyName = "Editor.app"
+
+    /// Renames a release install's `Editor.app` to `Acro Editor.app` (macOS; the editor calls it
+    /// as it quits). Nothing happens for a build from source, a bundle with another name, or when
+    /// `Acro Editor.app` already exists beside it. Returns the new bundle, or nil.
+    @discardableResult
+    public static func renameLegacyBundle(executable: URL? = Bundle.main.executableURL) -> URL? {
+        #if os(macOS)
+        guard let executable, let install = EngineInstall.locate(executable: executable),
+              install.root.lastPathComponent == legacyName else { return nil }
+        let renamed = install.root.deletingLastPathComponent().appendingPathComponent(appName, isDirectory: true)
+        guard !FileManager.default.fileExists(atPath: renamed.path) else { return nil }
+        do {
+            try FileManager.default.moveItem(at: install.root, to: renamed)
+            return renamed
+        } catch {
+            return nil
+        }
+        #else
+        return nil
+        #endif
+    }
 }
 
 /// Unpacks an update and starts the helper that swaps it in once the editor exits.
@@ -350,10 +380,22 @@ public enum EngineUpdateInstaller {
         try fm.createDirectory(at: unpacked, withIntermediateDirectories: true)
         try unpack(staging.appendingPathComponent(name), format: install.info.format, into: unpacked)
         try? fm.removeItem(at: staging.appendingPathComponent(name))
-        // The archive holds one folder, Acro-<version>-<package>/; on macOS the install is the Editor.app in it.
+        // The archive holds one folder, Acro-<version>-<package>/; on macOS the install is the app in it
+        // (Acro Editor.app; Editor.app before 1.34).
         let top = unpacked.appendingPathComponent("Acro-\(release.version)-\(install.info.package)", isDirectory: true)
         let isAppBundle = install.root.pathExtension == "app"
-        let newRoot = isAppBundle ? top.appendingPathComponent(install.root.lastPathComponent, isDirectory: true) : top
+        var newRoot = top
+        if isAppBundle {
+            let apps = ((try? fm.contentsOfDirectory(atPath: top.path)) ?? []).filter { $0.hasSuffix(".app") }.sorted()
+            let name = apps.contains(EditorBundleName.appName) ? EditorBundleName.appName : apps.first ?? install.root.lastPathComponent
+            newRoot = top.appendingPathComponent(name, isDirectory: true)
+            // A bundle renamed by hand keeps its name; Editor.app takes the new one, unless that is taken.
+            let renamed = install.root.deletingLastPathComponent().appendingPathComponent(name, isDirectory: true)
+            if name != install.root.lastPathComponent, install.root.lastPathComponent == EditorBundleName.legacyName,
+               !fm.fileExists(atPath: renamed.path) {
+                staged.destination = nativePath(renamed)
+            }
+        }
         let newExecutable = newRoot.appendingPathComponent(install.executablePath)
         guard fm.fileExists(atPath: newExecutable.path) else {
             throw EngineUpdateError.install("the update has no \(install.executablePath) where this install has it (\(newExecutable.path))")
@@ -402,8 +444,9 @@ public enum EngineUpdateInstaller {
     public static func helperScript(_ staged: StagedEngineUpdate, pid: Int32, windows: Bool) -> String {
         if windows { return powerShellScript(staged, pid: pid) }
         let q = shellQuote
-        let executable = q(staged.root + "/" + staged.executablePath)
-        let launch = staged.root.hasSuffix(".app") ? "/usr/bin/open \(q(staged.root))" : "\(executable) >/dev/null 2>&1 &"
+        let destination = staged.destination ?? staged.root
+        let executable = q(destination + "/" + staged.executablePath)
+        let launch = destination.hasSuffix(".app") ? "/usr/bin/open \(q(destination))" : "\(executable) >/dev/null 2>&1 &"
         return """
             #!/bin/sh
             # Acro update to \(staged.version): waits for the editor (pid \(pid)) to exit, then swaps the install.
@@ -411,11 +454,12 @@ public enum EngineUpdateInstaller {
             echo "$(date): waiting for pid \(pid) to exit (update to \(staged.version))"
             while kill -0 \(pid) 2>/dev/null; do sleep 0.5; done
             root=\(q(staged.root))
+            new=\(q(destination))
             old="$root.old-$$"
             if ! mv "$root" "$old"; then echo "couldn't move $root aside; update not installed"; exit 1; fi
-            if mv \(q(staged.newRoot ?? "")) "$root"; then
+            if mv \(q(staged.newRoot ?? "")) "$new"; then
                 rm -rf "$old"
-                echo "$(date): installed \(staged.version) at $root"
+                echo "$(date): installed \(staged.version) at $new"
             else
                 mv "$old" "$root"
                 echo "$(date): couldn't move the new version in; kept the old one"

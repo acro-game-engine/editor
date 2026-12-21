@@ -16,7 +16,7 @@ public enum EditorDesktopEntry {
         return """
             [Desktop Entry]
             Type=Application
-            Name=Acro
+            Name=Acro Editor
             GenericName=Game Editor
             Comment=Make games with the Acro engine
             Exec=\(exec) --launcher

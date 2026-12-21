@@ -4,6 +4,8 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.34.0] - 2026-12-21
+
 ### Changed
 
 - **A new Settings window**: a larger window with its pages in a sidebar (Editor: General, Appearance,
@@ -24,8 +26,17 @@ All notable changes to the Acro editor are documented in this file.
 - `update.check` and `update.install` report `progress` (step, bytes received, expected size, bytes per
   second) while an install runs, and `checkedAt`.
 
+- **The app is called Acro Editor**: the macOS bundle is `Acro Editor.app` (it was `Editor.app`), and
+  the Linux menu entry is "Acro Editor" (Windows shortcuts already were). Updating an `Editor.app`
+  installs `Acro Editor.app` in its place, and quitting a release's `Editor.app` renames it (not a
+  bundle renamed by hand, and not over another copy). The executable is still `Editor`.
+
 ### Fixed
 
+- **The macOS app had no icon while it wasn't running** (Finder, Spotlight, the Dock): the bundle
+  named `AppIcon.icns` but the packaging never made one. `Editor --export-app-iconset <folder>` now
+  writes the drawn icon at every size and `make-editor-app.sh` builds `AppIcon.icns` from it with
+  `iconutil` (failing instead of skipping it); the release check looks for it.
 - **Installing an update on Linux and Windows failed** for archives over 4 MB (every release): the
   engine's socket transport refused them. Updates now download with the engine's new
   `AcroHTTPDownloadTransport`.

@@ -25,7 +25,7 @@ public enum EditorWindows {
         return process.processIdentifier
     }
 
-    /// This editor's executable (inside Editor.app on macOS).
+    /// This editor's executable (inside Acro Editor.app on macOS).
     static var executable: URL {
         (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])).resolvingSymlinksInPath()
     }

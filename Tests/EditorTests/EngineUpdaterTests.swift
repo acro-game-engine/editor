@@ -67,13 +67,14 @@ private let hostPackage = "linux-x86_64", hostFormat = "tar.gz"
 #endif
 
 /// A release folder `Acro-<version>-<package>/` as the packaging scripts make it, under `parent`;
-/// returns the install root (Editor.app on macOS, else the folder) and the executable's path in it.
-private func makeInstall(in parent: URL, version: String, folderName: String? = nil) throws -> (root: URL, executable: String) {
+/// returns the install root (`appName` on macOS, else the folder) and the executable's path in it.
+private func makeInstall(in parent: URL, version: String, folderName: String? = nil,
+                         appName: String = EditorBundleName.legacyName) throws -> (root: URL, executable: String) {
     let fm = FileManager.default
     let top = parent.appendingPathComponent(folderName ?? "Acro-\(version)-\(hostPackage)", isDirectory: true)
     let marker = Data(#"{"package": "\#(hostPackage)", "format": "\#(hostFormat)", "version": "\#(version)"}"#.utf8)
     #if os(macOS)
-    let app = top.appendingPathComponent("Editor.app", isDirectory: true)
+    let app = top.appendingPathComponent(appName, isDirectory: true)
     try fm.createDirectory(at: app.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
     try fm.createDirectory(at: app.appendingPathComponent("Contents/Resources"), withIntermediateDirectories: true)
     try Data("editor \(version)".utf8).write(to: app.appendingPathComponent("Contents/MacOS/Editor"))
@@ -178,6 +179,56 @@ private func makeInstall(in parent: URL, version: String, folderName: String? = 
         #expect(!FileManager.default.fileExists(atPath: staged.staging))
         let leftovers = try FileManager.default.contentsOfDirectory(atPath: root.deletingLastPathComponent().path)
         #expect(!leftovers.contains { $0.contains(".old-") }, "the old install was removed: \(leftovers)")
+    }
+    #endif
+
+    #if os(macOS)
+    /// An Editor.app from before 1.34 updated to a release of Acro Editor.app: the new bundle goes
+    /// in under its own name, the old one is gone and the helper opens the new one.
+    @Test func updatingAnEditorAppInstallsAcroEditorApp() throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let installs = folder.appendingPathComponent("Apps", isDirectory: true)
+        let builds = folder.appendingPathComponent("build", isDirectory: true)
+        let (root, executable) = try makeInstall(in: installs, version: "0.79.5")
+        _ = try makeInstall(in: builds, version: "0.80.0", appName: EditorBundleName.appName)
+        let name = "Acro-0.80.0-\(hostPackage)"
+        let archive = builds.appendingPathComponent("\(name).\(hostFormat)")
+        try run(["/usr/bin/ditto", "-c", "-k", "--keepParent", builds.appendingPathComponent(name).path, archive.path])
+        let install = try #require(EngineInstall.locate(executable: root.appendingPathComponent(executable)))
+        let release = try EngineRelease.parse(github: releaseJSON("0.80.0", assets: ["\(name).\(hostFormat)"]))
+
+        let staged = try EngineUpdateInstaller.stage(Array(try Data(contentsOf: archive)), release: release, install: install)
+        let renamed = root.deletingLastPathComponent().appendingPathComponent(EditorBundleName.appName)
+        #expect(staged.newRoot?.hasSuffix("/" + EditorBundleName.appName) == true)
+        #expect(staged.destination == renamed.path)
+        let helper = EngineUpdateInstaller.helperScript(staged, pid: 999_999, windows: false)
+        #expect(helper.contains("/usr/bin/open '\(renamed.path)'"))
+        let script = folder.appendingPathComponent("helper.sh")
+        try helper.write(to: script, atomically: true, encoding: .utf8)
+        try run(["/bin/sh", script.path])
+        #expect(String(decoding: try Data(contentsOf: renamed.appendingPathComponent(executable)), as: UTF8.self) == "editor 0.80.0")
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+    }
+
+    /// Quitting a release's Editor.app renames it Acro Editor.app, once; other names stay.
+    @Test func quittingRenamesALegacyEditorApp() throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (root, executable) = try makeInstall(in: folder, version: "1.34.0")
+        let renamed = try #require(EditorBundleName.renameLegacyBundle(executable: root.appendingPathComponent(executable)))
+        #expect(renamed.lastPathComponent == EditorBundleName.appName)
+        #expect(FileManager.default.fileExists(atPath: renamed.appendingPathComponent(executable).path))
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+        #expect(EditorBundleName.renameLegacyBundle(executable: renamed.appendingPathComponent(executable)) == nil)
+        let (custom, customExecutable) = try makeInstall(in: folder, version: "1.34.0", folderName: "Mine", appName: "Acro 1.34.app")
+        #expect(EditorBundleName.renameLegacyBundle(executable: custom.appendingPathComponent(customExecutable)) == nil)
+        // Not over another copy.
+        let (legacy, legacyExecutable) = try makeInstall(in: folder, version: "1.33.3", folderName: "Both")
+        try FileManager.default.createDirectory(at: legacy.deletingLastPathComponent().appendingPathComponent(EditorBundleName.appName),
+                                                withIntermediateDirectories: true)
+        #expect(EditorBundleName.renameLegacyBundle(executable: legacy.appendingPathComponent(legacyExecutable)) == nil)
+        #expect(FileManager.default.fileExists(atPath: legacy.path))
     }
     #endif
 

@@ -86,7 +86,7 @@ jobs:
 
           | Platform | Archive | Needs |
           | --- | --- | --- |
-          | macOS 14+ (Apple silicon) | `Acro-*-macos-arm64.zip` | `Editor.app`. Metal only, nothing else to install. |
+          | macOS 14+ (Apple silicon) | `Acro-*-macos-arm64.zip` | `Acro Editor.app`. Metal only, nothing else to install. |
           | Linux x86-64 | `Acro-*-linux-x86_64.tar.gz` | Run `Editor`. Needs Vulkan, GLFW, zlib and ALSA, e.g. `apt install libvulkan1 libglfw3 zlib1g libasound2t64`. The Swift runtime is included. |
           | Windows x64 | `Acro-*-windows-x64.msi` | Installer: puts Acro in Program Files with Start Menu and desktop shortcuts (uninstall from Settings > Apps). Needs a GPU driver with Vulkan. |
           | Windows x64 | `Acro-*-windows-x64.zip` | The same files without installing: run `Editor.exe`. The Swift runtime and zlib DLLs are included next to it. |
@@ -124,12 +124,13 @@ jobs:
         # Game code in an installed editor is compiled against these (GameModuleHost.swift).
         run: |
           unzip -l dist/*.zip > listing.txt
-          grep -q 'Editor.app/Contents/Resources/EngineModules/Engine.swiftmodule/' listing.txt
-          grep -q 'Editor.app/Contents/Resources/EngineModules/modules.json' listing.txt
+          grep -q 'Acro Editor.app/Contents/Resources/EngineModules/Engine.swiftmodule/' listing.txt
+          grep -q 'Acro Editor.app/Contents/Resources/AppIcon.icns' listing.txt
+          grep -q 'Acro Editor.app/Contents/Resources/EngineModules/modules.json' listing.txt
           # The source and compile settings an editor rebuilds them from when its SDK or compiler
           # differs from this runner's (GameModuleRebuild.swift).
-          grep -q 'Editor.app/Contents/Resources/EngineSource/engine/Sources/Engine/' listing.txt
-          unzip -p dist/*.zip '*/Editor.app/Contents/Resources/EngineModules/modules.json' > modules.json
+          grep -q 'Acro Editor.app/Contents/Resources/EngineSource/engine/Sources/Engine/' listing.txt
+          unzip -p dist/*.zip '*/Acro Editor.app/Contents/Resources/EngineModules/modules.json' > modules.json
           grep -q '"recipes"' modules.json
           grep -q '"sdk" : "macosx' modules.json
 

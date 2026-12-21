@@ -1,9 +1,9 @@
 #!/bin/sh
-# Packages the Editor as a macOS app: Build/Editor.app (or the path given as $1).
+# Packages the Editor as a macOS app: Build/Acro Editor.app (or the path given as $1).
 #
-#   Scripts/make-editor-app.sh                  # release build -> Build/Editor.app
+#   Scripts/make-editor-app.sh                  # release build -> Build/Acro Editor.app
 #   CONFIG=debug Scripts/make-editor-app.sh     # debug build
-#   Scripts/make-editor-app.sh ~/Applications/Editor.app
+#   Scripts/make-editor-app.sh ~/Applications/"Acro Editor.app"
 #   PORTABLE=1 Scripts/make-editor-app.sh       # for distribution (Scripts/package-release.sh)
 #
 # The app is for this machine: Info.plist sets ACRO_ENGINE to the engine's package the editor
@@ -26,7 +26,7 @@ set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CONFIG=${CONFIG:-release}
-APP=${1:-"$ROOT/Build/Editor.app"}
+APP=${1:-"$ROOT/Build/Acro Editor.app"}
 NAME=Editor
 # The engine's package the editor builds against (as Package.swift picks it): $ACRO_ENGINE,
 # else ../engine beside this package, else SwiftPM's checkout of github.com/acro-game-engine/engine.
@@ -52,7 +52,12 @@ cp "$BIN/$NAME" "$APP/Contents/MacOS/$NAME"
 for bundle in "$BIN"/Acro_Engine*.bundle "$BIN"/AcroEditor_Editor*.bundle; do
     [ -e "$bundle" ] && cp -R "$bundle" "$APP/Contents/Resources/"
 done
-[ -f "$ROOT/logos/AppIcon.icns" ] && cp "$ROOT/logos/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+# The icon Finder, Spotlight and the Dock show while the editor isn't running (EditorAppIcon,
+# the same one it sets on the Dock as it runs).
+ICONSET=$(mktemp -d)/AppIcon.iconset
+"$BIN/$NAME" --export-app-iconset "$ICONSET"
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+rm -rf "$(dirname "$ICONSET")"
 # The engine's compiled modules (Engine.swiftmodule, what it imports, the C modules' maps and
 # headers), which game code is compiled against, and their source with the compile settings
 # (EngineSource) to rebuild them for another SDK. Run right after the build: the settings come
@@ -79,7 +84,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
 	<key>CFBundleExecutable</key><string>$NAME</string>
 	<key>CFBundleIdentifier</key><string>dev.acro.editor</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-	<key>CFBundleName</key><string>$NAME</string>
+	<key>CFBundleName</key><string>Acro Editor</string>
 	<key>CFBundleDisplayName</key><string>Acro Editor</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>$VERSION</string>

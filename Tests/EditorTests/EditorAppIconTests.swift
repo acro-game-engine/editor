@@ -27,3 +27,11 @@ import Engine
         try EditorAppIcon.image(size: 512).writePNG(to: URL(fileURLWithPath: path))
     }
 }
+
+/// The .iconset make-editor-app.sh turns into AppIcon.icns: every size iconutil needs.
+@Test func appIconsetHasEveryMacSize() {
+    let files = Dictionary(uniqueKeysWithValues: EditorAppIcon.iconsetFiles.map { ($0.name, $0.size) })
+    #expect(files.count == 10)
+    #expect(files["icon_16x16.png"] == 16 && files["icon_16x16@2x.png"] == 32)
+    #expect(files["icon_512x512.png"] == 512 && files["icon_512x512@2x.png"] == 1024)
+}

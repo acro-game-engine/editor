@@ -5,6 +5,11 @@ import Foundation
 /// yellow lit half and a cyan shadow half (the Arcade two-tone scheme), on a rounded near-black
 /// tile. Drawn in code so the executable needs no resource bundle.
 public enum EditorAppIcon {
+    /// The files of a macOS .iconset (`iconutil -c icns`) and their pixel sizes.
+    public static let iconsetFiles: [(name: String, size: Int)] = [16, 32, 128, 256, 512].flatMap { points in
+        [("icon_\(points)x\(points).png", points), ("icon_\(points)x\(points)@2x.png", points * 2)]
+    }
+
     /// The icon at `size` x `size` pixels. The tile follows the macOS icon grid (824 of 1024,
     /// with a soft shadow), so it sits in the Dock like other apps. Rows are drawn in parallel
     /// with scalar math, so it stays quick in debug builds too.

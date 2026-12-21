@@ -7,12 +7,12 @@
 #
 # Writes <out-dir>/Acro-<version>-<platform>-<arch>.zip (macOS) or .tar.gz (Linux) with README,
 # LICENSE and CHANGELOG plus:
-#   macOS: Editor.app, Metal only (no Homebrew Vulkan/GLFW to link).
+#   macOS: Acro Editor.app, Metal only (no Homebrew Vulkan/GLFW to link).
 #   Linux: the Editor executable, the engine's and the editor's resource folders and the Swift runtime libraries
 #          (found through $ORIGIN); Vulkan, GLFW, zlib and ALSA come from the system.
-# Both get acro-install.json (in Editor.app/Contents/Resources on macOS, next to Editor on Linux):
+# Both get acro-install.json (in Acro Editor.app/Contents/Resources on macOS, next to Editor on Linux):
 # which archive this is, so the editor can update itself from the next release (docs/Updating.md),
-# and EngineModules (in Editor.app/Contents/Resources on macOS, next to Editor on Linux): the
+# and EngineModules (in Acro Editor.app/Contents/Resources on macOS, next to Editor on Linux): the
 # engine's compiled modules, which game code is compiled against without an engine checkout
 # (Editor --export-engine-modules; GameModuleHost.swift in the engine), and EngineSource beside
 # it: the source of those modules, which an editor whose SDK or Swift compiler differs from the
@@ -54,9 +54,9 @@ install_marker() {  # file format
 
 if [ "$PLATFORM" = macos ]; then
     # Builds the Editor and copies its resource bundles into the app.
-    PORTABLE=1 Scripts/make-editor-app.sh "$STAGE/Editor.app" >/dev/null
-    install_marker "$STAGE/Editor.app/Contents/Resources/acro-install.json" zip
-    codesign --force --sign - "$STAGE/Editor.app" >/dev/null 2>&1 || echo "warning: ad-hoc signing failed" >&2
+    PORTABLE=1 Scripts/make-editor-app.sh "$STAGE/Acro Editor.app" >/dev/null
+    install_marker "$STAGE/Acro Editor.app/Contents/Resources/acro-install.json" zip
+    codesign --force --sign - "$STAGE/Acro Editor.app" >/dev/null 2>&1 || echo "warning: ad-hoc signing failed" >&2
     rm -f "$OUT/$NAME.zip"
     (cd "$OUT" && ditto -c -k --norsrc --noextattr --noacl --keepParent "$NAME" "$NAME.zip")
     echo "$OUT/$NAME.zip"
