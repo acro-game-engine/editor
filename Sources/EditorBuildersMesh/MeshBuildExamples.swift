@@ -90,8 +90,6 @@ public enum MeshBuildExamples {
         "Gear Train": "Extruded gears with holes and chamfered bevels on axles, a lathe guard.",
         "Sports Car": "A cage body welded to its mirror with creases, wheels in arches.",
         "Fox Head": "A cage head with a snout, cage ears, eyes, on a stand.",
-        "Stylized Human": "A stylized character of welded mirror cages, fitted to reference silhouettes.",
-        "Realistic Human": "A realistic adult man: cages fitted to reference silhouettes, skin, lips and eye looks, clothes.",
         "Mug on a Riveted Tray": "Relations: attach with flush and offset, an anchor, repeat along a path and over a surface.",
         "Sci-Fi Crate": "Hard surface: a bevelled box with exact cuts (vents, panel lines), text and decals.",
     ]
