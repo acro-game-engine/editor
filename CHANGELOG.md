@@ -4,6 +4,8 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.35.0] - 2026-12-21
+
 ### Removed
 
 - **The Stylized Human and Realistic Human Mesh Builder examples**, the scripts that generated them
@@ -11,6 +13,10 @@ All notable changes to the Acro editor are documented in this file.
   silhouettes in the samples. The Sports Car and Fox Head cage examples remain.
 - **The realistic humanoid character body** (engine): every humanoid in the Character Builder is
   the generic body of shapes per bone. Docs updated.
+
+### Added
+
+- `ai-usage.md`, linked from the README: says that AI tools were used to help with parts of Acro's development.
 
 ## [1.34.1] - 2026-12-21
 
