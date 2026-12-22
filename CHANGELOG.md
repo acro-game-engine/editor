@@ -4,6 +4,14 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+### Removed
+
+- **The Stylized Human and Realistic Human Mesh Builder examples**, the scripts that generated them
+  (`Scripts/make-realistic-human.py`, `Scripts/make-human-reference.py`) and their reference
+  silhouettes in the samples. The Sports Car and Fox Head cage examples remain.
+- **The realistic humanoid character body** (engine): every humanoid in the Character Builder is
+  the generic body of shapes per bone. Docs updated.
+
 ## [1.34.1] - 2026-12-21
 
 ### Fixed
