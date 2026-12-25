@@ -31,7 +31,11 @@ public enum EditorTilemapCommands {
         (empty) or a tile index + 65536 (flip x) + 131072 (flip y) + 262144 * quarter turns clockwise. `terrains` are auto-tiling \
         sets (name, mode edges (mask N1 E2 S4 W8) or blob (8 neighbors), first (edges: tile first+mask), tiles {"mask": tile}, \
         fill, edgesConnect). `objects` (name, type, position [x,y] world units from the bottom-left, size, trigger, properties) \
-        are points for game code. Every key is optional; paint with tilemap.paint / fill / erase rather than writing cells.
+        are points for game code. With `layout` "isometric" the cells are diamonds \
+        `cellHeight` px tall (0: half the tile width): x goes down-right, y down-left, world positions are from the center of cell \
+        [0, 0] (the top one), tiles stand on their diamond and may be taller, and turns are ignored. A layer with `ySort` is drawn \
+        tile by tile among the scene's sprites, lower ones in front (walls, trees); layers before it lie under the sprites, layers \
+        after it over them. Every key is optional; paint with tilemap.paint / fill / erase rather than writing cells.
         """
 }
 
@@ -76,13 +80,13 @@ extension EditorSession {
     }
 
     /// Writes the starter tile set image (`TilemapStarter`) as "`name`.png" in `folder`. Returns its path.
-    func createStarterTileset(in folder: String, name: String) -> String? {
+    func createStarterTileset(in folder: String, name: String, layout: TilemapLayout = .square) -> String? {
         guard let assets, checkAssetPaths([folder, name], "New Tilemap") else { return nil }
         let path = assets.uniquePath(Self.join(folder, name + ".png"))
         let url = assets.project.url(forAssetPath: path)
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try TilemapStarter.image().pngData().write(to: url, options: .atomic)
+            try (layout == .isometric ? TilemapStarterIsometric.image() : TilemapStarter.image()).pngData().write(to: url, options: .atomic)
             assets.refresh()
             return path
         } catch {
@@ -166,8 +170,9 @@ public struct TilemapResult: Codable, Equatable, Sendable {
     public var size: [Int]
     /// [width, height] in pixels.
     public var tileSize: [Int]
-    /// One cell in world units.
+    /// One cell in world units (an isometric cell's diamond, across and down).
     public var cellSize: Vec2
+    public var layout: TilemapLayout
     /// Tiles in the tile set (as imported).
     public var tileCount: Int
     public var layers: [String]
@@ -197,7 +202,7 @@ extension TilemapResult {
         var seen = Set<String>()
         all = all.filter { seen.insert($0).inserted }
         self.init(asset: id, path: session.assets?.path(of: id) ?? "", prefab: prefab, size: [m.cols, m.rowCount], tileSize: [m.tileW, m.tileH],
-                  cellSize: m.cellSize, tileCount: tileCount, layers: m.layers.map(\.name), painted: m.paintedCounts,
+                  cellSize: m.cellSize, layout: m.layout, tileCount: tileCount, layers: m.layers.map(\.name), painted: m.paintedCounts,
                   terrains: m.terrains.map(\.name), objects: m.objects.map(\.name), colliders: m.collisionShapes().count,
                   changed: changed, warnings: all, entities: entities)
     }
@@ -278,14 +283,18 @@ public enum TilemapNewCommand: EditorCommand {
         public var folder: String?
         /// Default "New Tilemap" (the file gets ".tilemap").
         public var name: String?
-        /// [width, height] in pixels (default [16, 16], or a `.sprite` tile set's frame size).
+        /// "square" or "isometric" (diamond cells). Default: isometric in a 2D isometric scene, else square.
+        public var layout: TilemapLayout?
+        /// An isometric cell's height in pixels (default 0: half the tile width).
+        public var cellHeight: Int?
+        /// [width, height] in pixels (default [16, 16], isometric [32, 32], or a `.sprite` tile set's frame size).
         public var tileSize: [Int]?
-        /// [columns, rows] (default [40, 22]).
+        /// [columns, rows] (default [40, 22], isometric [20, 20]).
         public var size: [Int]?
         /// An image path (a sprite sheet sliced by tileSize), a `.sprite` path (tile i = frame i) or a tileset object. Default: a starter tile set (dirt with
-        /// grass edges as the "Dirt" terrain, stone, brick, platform, ramps, spikes, water, torch, coin, ladder) written next to the map.
+        /// grass edges as the "Dirt" terrain, stone, brick, platform, ramps, spikes, water, torch, coin, ladder; isometric: floors, water, blocks, trees, props) written next to the map.
         public var tileset: JSONValue?
-        /// Layer names, back to front (default ["Background", "Ground", "Foreground"]; only "Ground" collides).
+        /// Layer names, back to front (default ["Background", "Ground", "Foreground"]; only "Ground" collides; isometric: ["Ground", "Objects", "Overlay"], where Ground and Objects collide and Objects has ySort).
         public var layers: [String]?
         /// Pixels per world unit (default 0: one tile is one unit wide).
         public var pixelsPerUnit: Float?
@@ -293,7 +302,7 @@ public enum TilemapNewCommand: EditorCommand {
         public var place: Bool?
         public var position: Vec3?
         public init(folder: String? = nil, name: String? = nil, tileSize: [Int]? = nil, size: [Int]? = nil, tileset: JSONValue? = nil,
-                    layers: [String]? = nil, pixelsPerUnit: Float? = nil, place: Bool? = nil, position: Vec3? = nil) {
+                    layers: [String]? = nil, pixelsPerUnit: Float? = nil, place: Bool? = nil, position: Vec3? = nil, layout: TilemapLayout? = nil, cellHeight: Int? = nil) {
             self.folder = folder
             self.name = name
             self.tileSize = tileSize
@@ -303,29 +312,33 @@ public enum TilemapNewCommand: EditorCommand {
             self.pixelsPerUnit = pixelsPerUnit
             self.place = place
             self.position = position
+            self.layout = layout
+            self.cellHeight = cellHeight
         }
     }
 
     public static let id: CommandID = "tilemap.new"
     public static let title = "New Tilemap"
-    public static let doc = "Writes a .tilemap file in `folder` (default: the Assets root) with empty layers, imported as a prefab of layer chunk meshes, merged Collider2D shapes and object points, optionally placed in the scene. Without `tileset` a 16 px starter tile set image is written next to it (tiles 0-15 the \"Dirt\" terrain by edge mask, 16 stone, 17 brick, 18 one-way platform, 19/20 ramps, 21 spikes, 22-25 animated water, 26-27 torch, 28 coin, 29 grass tuft, 30 back wall, 31 ladder). Then paint with tilemap.paint / tilemap.fill. " + EditorTilemapCommands.formatDoc
+    public static let doc = "Writes a .tilemap file in `folder` (default: the Assets root) with empty layers, imported as a prefab of layer chunk meshes, merged Collider2D shapes and object points, optionally placed in the scene. Without `tileset` a 16 px starter tile set image is written next to it (tiles 0-15 the \"Dirt\" terrain by edge mask, 16 stone, 17 brick, 18 one-way platform, 19/20 ramps, 21 spikes, 22-25 animated water, 26-27 torch, 28 coin, 29 grass tuft, 30 back wall, 31 ladder); an isometric map gets a 32 px one on 32 x 16 diamonds (0 grass, 1 flowers, 2 dirt, 3 sand, 4 stone, 5 planks, 6 cobble, 7 dark stone, 8 animated water, 12 grass block, 13 stone block, 14 brick wall, 15 crate, 16 tree, 17 bush, 18 rock, 19 pillar, 20 stone slab, 21 wood slab, 22 lamp; 8 and up collide). Then paint with tilemap.paint / tilemap.fill. " + EditorTilemapCommands.formatDoc
     public static func isAvailable(in session: EditorSession) -> Bool { hasProject(session) }
     public static func unavailableReason(in session: EditorSession) -> String? { noProjectReason }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> TilemapResult {
+        let isometric = (arguments.layout ?? (session.world.sceneMode == .isometric2D ? .isometric : .square)) == .isometric
         // A .sprite tile set's frames set the tile size unless it's given.
         var spriteTile: [Int]?
         if arguments.tileSize == nil, case .string(let path)? = arguments.tileset, case .sprite = TilesetSource(path: path),
            let id = session.assets?.id(forPath: TilemapImporter.normalized(path)), let sprite = session.assets?.pixelSprite(of: id) {
             spriteTile = [sprite.width, sprite.height]
         }
-        let tile = arguments.tileSize ?? spriteTile ?? [16, 16]
-        let size = arguments.size ?? [40, 22]
+        let tile = arguments.tileSize ?? spriteTile ?? (isometric ? [32, 32] : [16, 16])
+        let size = arguments.size ?? (isometric ? [20, 20] : [40, 22])
         guard tile.count == 2, tile.allSatisfy({ $0 >= 1 && $0 <= 1024 }) else { throw CommandError.failed("\(title): tileSize is [width, height], 1...1024 pixels") }
         guard size.count == 2, size.allSatisfy({ $0 >= 1 && $0 <= Tilemap.maxSide }) else {
             throw CommandError.failed("\(title): size is [columns, rows], 1...\(Tilemap.maxSide)")
         }
         let folder = arguments.folder ?? "", name = arguments.name ?? "New Tilemap"
-        var map = Tilemap(tileWidth: tile[0], tileHeight: tile[1], columns: size[0], rows: size[1], pixelsPerUnit: max(arguments.pixelsPerUnit ?? 0, 0))
+        var map = Tilemap(tileWidth: tile[0], tileHeight: tile[1], columns: size[0], rows: size[1], pixelsPerUnit: max(arguments.pixelsPerUnit ?? 0, 0),
+                          layout: isometric ? .isometric : .square, cellHeight: max(arguments.cellHeight ?? 0, 0))
         switch arguments.tileset {
         case .string(let path)?:
             map.tileset = TilemapTileset(source: TilesetSource(path: path))
@@ -334,17 +347,22 @@ public enum TilemapNewCommand: EditorCommand {
                 throw CommandError.failed("\(title): tileset: \(error)")
             }
         case nil, .null?:
-            guard tile == [TilemapStarter.tileSize, TilemapStarter.tileSize] else {
-                throw CommandError.failed("\(title): the starter tile set is 16 x 16 pixels; give a tileset for tileSize \(tile)")
+            let side = isometric ? TilemapStarterIsometric.tileSize : TilemapStarter.tileSize
+            guard tile == [side, side], !isometric || map.cellH == TilemapStarterIsometric.cellHeight else {
+                throw CommandError.failed("\(title): the starter tile set is \(side) x \(side) pixels\(isometric ? " on \(side) x \(side / 2) cells" : ""); give a tileset for tileSize \(tile)")
             }
-            let path = try session.commands.require(session.createStarterTileset(in: folder, name: name + " tiles"), title)
-            map.tileset = TilemapStarter.tileset(imagePath: path)
-            map.terrains = [TilemapStarter.terrain]
+            let path = try session.commands.require(session.createStarterTileset(in: folder, name: name + " tiles", layout: map.layout), title)
+            map.tileset = isometric ? TilemapStarterIsometric.tileset(imagePath: path) : TilemapStarter.tileset(imagePath: path)
+            map.terrains = isometric ? [] : [TilemapStarter.terrain]
         default:
             throw CommandError.failed("\(title): tileset is an image path or a tileset object")
         }
-        let names = arguments.layers ?? ["Background", "Ground", "Foreground"]
-        map.layers = names.map { TilemapLayer(name: $0, collision: arguments.layers == nil ? $0 == "Ground" : true) }
+        if arguments.layers == nil, isometric {
+            map.layers = [TilemapLayer(name: "Ground"), TilemapLayer(name: "Objects", ySort: true), TilemapLayer(name: "Overlay", collision: false)]
+        } else {
+            let names = arguments.layers ?? ["Background", "Ground", "Foreground"]
+            map.layers = names.map { TilemapLayer(name: $0, collision: arguments.layers == nil ? $0 == "Ground" : true) }
+        }
         map.normalize()
         let id = try session.commands.require(session.createTilemapAsset(in: folder, name: name, map: map), title)
         var entities: [EntityID]?
@@ -364,6 +382,7 @@ public struct TilemapLayerInfo: Codable, Equatable, Sendable {
     public var opacity: Float
     public var visible: Bool
     public var collision: Bool
+    public var ySort: Bool
     public var painted: Int
 }
 
@@ -423,7 +442,7 @@ public enum TilemapGetCommand: EditorCommand {
         let painted = map.paintedCounts
         let layers = map.layers.enumerated().map { i, l in
             TilemapLayerInfo(name: l.name, order: map.order(ofLayer: i), parallax: l.parallax, opacity: l.opacity, visible: l.visible,
-                             collision: l.collision, painted: painted[i])
+                             collision: l.collision, ySort: l.ySort, painted: painted[i])
         }
         return Result(summary: TilemapResult(id, map, warnings: [], in: session), pixelsPerUnit: map.pixelsPerUnit, chunkSize: map.chunk,
                       tileset: map.tileset, layers: layers, terrains: map.terrains, objects: map.objects, background: map.background,
@@ -469,6 +488,10 @@ public enum TilemapEditCommand: EditorCommand {
         public var anchorBottom: Bool?
         /// New [width, height] in pixels (the tile set is sliced again).
         public var tileSize: [Int]?
+        /// "square" or "isometric" (diamond cells; the cells keep their [x, y], objects their world position).
+        public var layout: TilemapLayout?
+        /// An isometric cell's height in pixels (0: half the tile width).
+        public var cellHeight: Int?
         public var pixelsPerUnit: Float?
         public var chunkSize: Int?
         /// sRGB [r, g, b, a] behind the map in the editor.
@@ -502,7 +525,8 @@ public enum TilemapEditCommand: EditorCommand {
                     filter: String? = nil, setTiles: [TilemapTile]? = nil, removeTiles: [Int]? = nil, removeLayers: [String]? = nil,
                     addLayers: [TilemapLayer]? = nil, updateLayers: [String: JSONValue]? = nil, layerOrder: [String]? = nil,
                     removeTerrains: [String]? = nil, addTerrains: [TilemapTerrainSet]? = nil, updateTerrains: [String: JSONValue]? = nil,
-                    removeObjects: [String]? = nil, addObjects: [TilemapObject]? = nil, updateObjects: [String: JSONValue]? = nil) {
+                    removeObjects: [String]? = nil, addObjects: [TilemapObject]? = nil, updateObjects: [String: JSONValue]? = nil,
+                    layout: TilemapLayout? = nil, cellHeight: Int? = nil) {
             self.asset = asset
             self.path = path
             self.size = size
@@ -525,12 +549,14 @@ public enum TilemapEditCommand: EditorCommand {
             self.removeObjects = removeObjects
             self.addObjects = addObjects
             self.updateObjects = updateObjects
+            self.layout = layout
+            self.cellHeight = cellHeight
         }
     }
 
     public static let id: CommandID = "tilemap.edit"
     public static let title = "Edit Tilemap"
-    public static let doc = "Changes a .tilemap file in one undoable step, in this order: size (anchorBottom keeps the bottom rows), tileSize, pixelsPerUnit, chunkSize, background, tilesetSource, filter, setTiles / removeTiles (per-tile collision, oneWay, tags, properties, animation), removeLayers, addLayers, updateLayers (name → fields; \"name\" renames), layerOrder, removeTerrains, addTerrains, updateTerrains, removeObjects, addObjects, updateObjects. Placed copies update. Cells are painted with tilemap.paint / fill / erase."
+    public static let doc = "Changes a .tilemap file in one undoable step, in this order: size (anchorBottom keeps the bottom rows), tileSize, layout, cellHeight, pixelsPerUnit, chunkSize, background, tilesetSource, filter, setTiles / removeTiles (per-tile collision, oneWay, tags, properties, animation), removeLayers, addLayers, updateLayers (name → fields; \"name\" renames), layerOrder, removeTerrains, addTerrains, updateTerrains, removeObjects, addObjects, updateObjects. Placed copies update. Cells are painted with tilemap.paint / fill / erase."
     public static let isUndoable = true
     public static func isAvailable(in session: EditorSession) -> Bool { hasProject(session) }
     public static func unavailableReason(in session: EditorSession) -> String? { noProjectReason }
@@ -555,6 +581,11 @@ public enum TilemapEditCommand: EditorCommand {
             guard tile.count == 2, tile.allSatisfy({ $0 >= 1 && $0 <= 1024 }) else { throw CommandError.failed("tileSize is [width, height], 1...1024") }
             m.tileWidth = tile[0]
             m.tileHeight = tile[1]
+        }
+        if let v = arguments.layout { m.layout = v }
+        if let v = arguments.cellHeight {
+            guard (0...1024).contains(v) else { throw CommandError.failed("cellHeight is 0...1024 pixels (0: half the tile width)") }
+            m.cellHeight = v
         }
         if let v = arguments.pixelsPerUnit { m.pixelsPerUnit = max(v, 0) }
         if let v = arguments.chunkSize { m.chunkSize = min(max(v, 1), 256) }

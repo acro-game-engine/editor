@@ -633,6 +633,7 @@ public final class EditorApp: Game, EditorHost {
         hierarchy.tree.onContextMenu = { [unowned self] row, point in showHierarchyMenu(onRow: row != nil, at: point) }
         hierarchy.spawnPosition = { [unowned self] in
             var p = viewport.camera.pivot
+            if session.world.sceneMode.isPlanar { return planarPosition(p, snapping: true) }
             p.y = max(p.y, 0.5)
             return p
         }
@@ -681,7 +682,7 @@ public final class EditorApp: Game, EditorHost {
         gameWidget.addChild(emptySceneHints.gameState)
         builderTabs = EditorBuilderRegistry.modules.map { $0.makeTab(self) }
         files.onOpen = { [unowned self] file in openFile(file) }
-        files.onNewScene = { [unowned self] name in newScene(named: name) }
+        files.onNewScene = { [unowned self] name, mode in newScene(named: name, mode: mode) }
 
         let viewportPanel = DockPanel(id: EditorLayout.viewport, title: "Scene", content: viewportWidget, isClosable: false,
                                       minSize: Vec2(200, 120))
@@ -1406,9 +1407,9 @@ public final class EditorApp: Game, EditorHost {
     }
 
     /// New Scene in the Files panel: asks first when the open scene has unsaved changes.
-    func newScene(named name: String) {
+    func newScene(named name: String, mode: SceneMode = .threeD) {
         replaceScene(title: "Create \(name)", confirm: "Discard and Create", command: FilesNewSceneCommand.id) { [unowned self] in
-            _ = session.run(FilesNewSceneCommand.self, .init(name: name))
+            _ = session.run(FilesNewSceneCommand.self, .init(name: name, template: mode.newSceneTemplate))
         }
     }
 
@@ -1486,11 +1487,32 @@ public final class EditorApp: Game, EditorHost {
 
     // MARK: Viewport
 
+    /// `point` on a 2D scene's plane, at the center of its cell when `snapping` in a 2D isometric one.
+    func planarPosition(_ point: Vec3, snapping: Bool) -> Vec3 {
+        guard snapping, let cell = session.isometricCell else { return Vec3(point.x, point.y, 0) }
+        let center = SceneMode.isometricCellCenter(at: Vec2(point.x, point.y), cell: cell)
+        return Vec3(center.x, center.y, 0)
+    }
+
+    /// The Scene view follows the scene's mode (`World.sceneMode`, which New, Open, undo and
+    /// `scene.setMode` change): 2D and isometric scenes are seen from their fixed angle, starting with what its camera shows.
+    func syncSceneMode() {
+        let mode = session.world.sceneMode
+        transformTool?.gizmo.is2D = mode.isPlanar
+        guard viewport.camera.mode != mode else { return }
+        viewport.cancelGesture()
+        viewport.camera.mode = mode
+        guard mode != .threeD, let main = RenderPrep.findCamera(in: session.world), main.camera.isOrthographic else { return }
+        let pose = Transform(matrix: session.world.worldMatrix(of: main.entity))
+        viewport.camera.pivot = SceneCameraConversion.center(of: pose, in: mode)
+        viewport.camera.viewHeight = main.camera.orthographicHeight * 1.25
+    }
+
     /// The viewport's caption: the camera and tool, and the play state.
     /// The viewport's caption goes in its panel's tab bar (it covered scene labels as a badge
     /// over the image); the badge only shows when the bar has no room for it.
     func updateViewportCaption() {
-        let scene = "Perspective · \(session.tool.title)" + (playState().map { " · \($0)" } ?? "")
+        let scene = (viewport.camera.isFlat ? viewport.camera.mode.title : "Perspective") + " · \(session.tool.title)" + (playState().map { " · \($0)" } ?? "")
             + (scenePostFX.caption(session.scenePostFX).map { " · \($0)" } ?? "")
         setCaption(scene, of: viewportWidget, panel: EditorLayout.viewport)
         setCaption(gameCaption(), of: gameWidget, panel: EditorLayout.game)
@@ -1809,11 +1831,13 @@ public final class EditorApp: Game, EditorHost {
     private func viewportClearColor() -> Vec4 { session.viewportClearColor }
 
     func toolContext(view: SceneView) -> ViewportToolContext {
-        ViewportToolContext(
+        var snapSteps = session.editorSettings.gizmoSnapping(enabled: session.snapping)
+        snapSteps.diamondCell = session.isometricCell
+        return ViewportToolContext(
             world: session.world, selection: session.selection, undo: session.undo, view: view, viewportRect: viewport.rect,
             pixelScale: ui.scale, toolMode: session.tool, isPlaying: session.isPlaying,
             meshBounds: { [unowned self] handle in meshBounds(handle) }, commands: session.commands, snapping: session.snapping,
-            snapSteps: session.editorSettings.gizmoSnapping(enabled: session.snapping))
+            snapSteps: snapSteps)
     }
 
     private func meshBounds(_ handle: MeshHandle) -> Bounds? {
@@ -1839,8 +1863,15 @@ public final class EditorApp: Game, EditorHost {
     private func fillGizmos(_ draw: DebugDraw, context: ViewportToolContext, grid: Bool, gizmos: Bool) {
         let world = session.world
         draw.removeAll()
-        if grid {
-            draw.grid = DebugGrid(height: 0.005, spacing: 1, majorEvery: 10, fadeDistance: 80,
+        if grid, SceneGrid2D.draw(into: draw, view: ViewportProjection(context.view, size: context.viewportSize, pixelScale: context.pixelScale),
+                                     diamond: session.isometricCell) {
+            draw.grid = nil
+        } else if grid {
+            // Without perspective the floor grid's cells and reach follow the zoom.
+            let projection = ViewportProjection(context.view, size: context.viewportSize, pixelScale: context.pixelScale)
+            let flatUnits = projection.isPerspective ? nil : projection.worldUnitsPerPoint(at: projection.eye)
+            draw.grid = DebugGrid(height: 0.005, spacing: flatUnits.map(SceneGrid2D.spacing) ?? 1, majorEvery: 10,
+                                  fadeDistance: flatUnits.map { max($0 * context.viewportSize.y * 8, 80) } ?? 80,
                                   minorColor: Vec4(0.2, 0.21, 0.25, 0.5), majorColor: Vec4(0.28, 0.3, 0.36, 0.85))
         } else {
             draw.grid = nil
@@ -1979,11 +2010,13 @@ extension EditorApp {
             let hit = transformTool.picker.pick(at: local, in: projection, world: world)
             let ray = projection.ray(through: local)
             var point = ray.origin + ray.direction * 6
-            if let hit {
+            if world.sceneMode.isPlanar {
+                point = planarPosition(ray.origin, snapping: session.snapping)
+            } else if let hit {
                 point = hit.point
             } else if ray.direction.y < -1e-4 {
                 let t = -ray.origin.y / ray.direction.y
-                if t > 0 && t < 200 { point = ray.origin + ray.direction * t }
+                if t > 0 && (t < 200 || world.sceneMode == .isometric) { point = ray.origin + ray.direction * t }
             }
             return .viewport(position: point, entity: hit.flatMap { world.id(of: $0.entity) })
         }
@@ -2424,6 +2457,8 @@ final class Toolbar {
     static let timeScales: [Double] = [0.1, 0.25, 0.5, 1, 2, 4]
     private let toolButtons: [(EditorTool, Button)]
     private let snapButton: Button
+    /// Shows the scene's mode (lit unless 3D); opens the menu that changes it.
+    let sceneModeButton: Button
     /// Opens the View menu: Reset Layout, the themes and the UI zooms.
     private var viewButton: Button!
     /// Buttons enabled by their command's availability.
@@ -2470,6 +2505,8 @@ final class Toolbar {
             (tool, Button(tool.title, name: tool.rawValue) { session.run(ToolSetCommand.self, .init(tool: tool)) })
         }
         snapButton = Button("Snap", name: "snapping") { session.run(ToolSnappingCommand.self, .init()) }
+        sceneModeButton = Button(SceneMode.threeD.title, name: "sceneMode")
+        sceneModeButton.tooltip = "Make this scene 3D, 2D (seen straight on), 2D isometric (flat art on a diamond grid) or 3D isometric (3D objects from a fixed angle), with its main camera"
         let shortcuts = app.shortcuts
         let saveButton = Button("Save", name: "save") { [unowned app] in app.save() }
         codeEditorButton = Button(ExternalLaunch.openTitle(session.editorSettings.codeEditor), name: "openInCodeEditor") {
@@ -2498,8 +2535,9 @@ final class Toolbar {
             button.icon = EditorIcons.named(icon)
             button.showsTitle = false
         }
-        // View reads as a menu: its title shows beside the icon.
+        // View reads as a menu: its title shows beside the icon. No icon says "2D" as well as the word.
         viewButton.showsTitle = true
+        sceneModeButton.icon = EditorIcons.named("square-dashed")
         commandButtons = [(SceneSaveCommand.id, saveButton), (LauncherShowCommand.id, closeProjectButton)]
         // What each control runs, for introspection (`ui.snapshot`) and the parity test.
         let tagged: [(Widget, CommandID)] = commandButtons.map { ($0.1, $0.0) } + [
@@ -2511,7 +2549,7 @@ final class Toolbar {
             (webButton, GamePlayInBrowserCommand.id),
             (timeScale, PlaySetTimeScaleCommand.id),
             (codeEditorButton, FileOpenInCodeEditorCommand.id),
-            (snapButton, ToolSnappingCommand.id), (viewButton, ViewAppearanceCommand.id),
+            (sceneModeButton, SceneSetModeCommand.id), (snapButton, ToolSnappingCommand.id), (viewButton, ViewAppearanceCommand.id),
         ] + toolButtons.map { ($0.1, ToolSetCommand.id) }
         for (widget, id) in tagged { widget.command = id.rawValue }
         // Undo / redo titles name the step ("Undo AI: Set Transform.position on Crate…"); the
@@ -2520,7 +2558,7 @@ final class Toolbar {
         // One row: what doesn't fit the window goes into the More (») menu at the end, least used
         // first; the scene and project actions people reach for (Play, the tools, Build / Reload
         // Game, View) go last.
-        view.overflowOrder = [closeProjectButton, codeEditorButton, snapButton,
+        view.overflowOrder = [closeProjectButton, codeEditorButton, snapButton, sceneModeButton,
                               stepButton, redoButton, netButton, touchButton, gameViewButton, pauseButton, undoButton, saveButton]
             + toolButtons.map(\.1).reversed() + [webButton, reloadGameButton, buildGameButton, playButton]
         view.background = (app.ui?.theme ?? UITheme()).panelBackground
@@ -2549,7 +2587,7 @@ final class Toolbar {
             playStateLabel, playButton, pauseButton, stepButton, timeScale, gameViewButton, touchButton, netButton, reloadGameButton,
             Spacer(),
         ] + toolButtons.map(\.1) + [
-            snapButton,
+            snapButton, sceneModeButton,
             Spacer(),
             viewButton,
         ])
@@ -2559,6 +2597,9 @@ final class Toolbar {
         playStateLabel.tooltip = "Play mode: changes to the scene are undone when you stop"
         self.viewButton = viewButton
         viewButton.action = { [unowned self] in showViewMenu() }
+        sceneModeButton.action = { [unowned self] in
+            view.context?.presentOverlay(makeMenu(sceneModeEntries(), name: "sceneModeMenu", anchor: sceneModeButton))
+        }
         netButton.action = { [unowned self, unowned app] in EditorNetMenu.show(anchor: netButton, session: app.session) }
         webButton.action = { [unowned self] in showWebMenu() }
         refresh()
@@ -2632,6 +2673,7 @@ final class Toolbar {
                       shortcut: shortcuts.shortcutText(for: .goToObject), startsGroup: true) { [unowned app] in app.showGoToObject() },
             MenuEntry(title: ViewHomeCommand.title, command: ViewHomeCommand.id, icon: "orbit",
                       shortcut: shortcuts.shortcutText(for: .returnHome)) { session.run(ViewHomeCommand.self, .init()) },
+            MenuEntry(title: "Scene Mode", command: SceneSetModeCommand.id, icon: "square-dashed", submenu: { [unowned self] in sceneModeEntries() }),
             // Out-of-process Play whose game process waits for a debugger (play.start {debug: true}).
             MenuEntry(title: "Debug Play (wait for debugger)", command: PlayStartCommand.id, icon: "terminal") {
                 session.run(PlayStartCommand.self, .init(debug: true))
@@ -2730,6 +2772,16 @@ final class Toolbar {
         context.presentOverlay(makeMenu(webMenuEntries(), name: "webMenu", anchor: webButton))
     }
 
+    /// 3D, 2D and the isometric modes, the scene's checked (the toolbar's mode button and View › Scene Mode).
+    func sceneModeEntries() -> [MenuEntry] {
+        let session = app.session
+        return FilesPanel.modes.map { mode in
+            MenuEntry(title: mode.title, command: SceneSetModeCommand.id, checked: session.world.sceneMode == mode) {
+                session.run(SceneSetModeCommand.self, .init(mode: mode))
+            }
+        }
+    }
+
     func showViewMenu() {
         guard let context = view.context else { return }
         context.presentOverlay(makeMenu(viewMenuEntries(), name: "viewMenu", anchor: viewButton))
@@ -2749,6 +2801,9 @@ final class Toolbar {
         setIcon(buildGameButton, session.gameExport.isBusy ? "loader" : "hammer")
         let snapRole: Button.Role = session.snapping ? .primary : .normal
         if snapButton.role != snapRole { snapButton.role = snapRole }
+        let modeRole: Button.Role = session.world.sceneMode == .threeD ? .normal : .primary
+        if sceneModeButton.role != modeRole { sceneModeButton.role = modeRole }
+        set(sceneModeButton, title: session.world.sceneMode.title, enabled: session.commands.isAvailable(SceneSetModeCommand.self))
         undoButton.tooltip = shortcuts.tooltip(undo.undoTitle, for: .undo)
         redoButton.tooltip = shortcuts.tooltip(undo.redoTitle, for: .redo)
         playButton.tooltip = shortcuts.tooltip(session.isPlaying ? "Stop and restore the scene" : "Play the scene", for: .togglePlay)

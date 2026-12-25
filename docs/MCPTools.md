@@ -2,7 +2,7 @@
 
 Generated from the editor's command registry by `swift run Editor --mcp-tool-docs > docs/MCPTools.md`;
 `swift test --filter ToolReferenceTests` fails when it is out of date. Every editor command is a tool
-named by its id (see README › Use the editor › AI control). 552 tools.
+named by its id (see README › Use the editor › AI control). 553 tools.
 
 Hints: **read-only** (changes nothing), **undoable** (one undo step, labeled "AI: …" when an MCP client
 made it), **destructive** (can lose work undo can't bring back; needs `confirm: true`), **idempotent**
@@ -83,7 +83,7 @@ optional arguments.
 | `queue` | [`queue.join`](#queuejoin), [`queue.state`](#queuestate) |
 | `race` | [`race.get`](#raceget), [`race.list`](#racelist), [`race.new`](#racenew) |
 | `rollback` | [`rollback.report`](#rollbackreport), [`rollback.syncTest`](#rollbacksynctest) |
-| `scene` | [`scene.discardRecovery`](#scenediscardrecovery), [`scene.hierarchy`](#scenehierarchy), [`scene.listRecovery`](#scenelistrecovery), [`scene.new`](#scenenew), [`scene.open`](#sceneopen), [`scene.raycast`](#sceneraycast), [`scene.recover`](#scenerecover), [`scene.save`](#scenesave), [`scene.saveAs`](#scenesaveas) |
+| `scene` | [`scene.discardRecovery`](#scenediscardrecovery), [`scene.hierarchy`](#scenehierarchy), [`scene.listRecovery`](#scenelistrecovery), [`scene.new`](#scenenew), [`scene.open`](#sceneopen), [`scene.raycast`](#sceneraycast), [`scene.recover`](#scenerecover), [`scene.save`](#scenesave), [`scene.saveAs`](#scenesaveas), [`scene.setMode`](#scenesetmode) |
 | `script` | [`script.list`](#scriptlist), [`script.new`](#scriptnew), [`script.open`](#scriptopen), [`script.save`](#scriptsave) |
 | `selection` | [`selection.clear`](#selectionclear), [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
 | `server` | [`server.profile`](#serverprofile) |
@@ -1967,7 +1967,7 @@ Arguments:
 Result:
 
 - `bones`: [{name: string, parent?: string, position: number[3]}]
-- `character`: {attachments?: [object], clips?: [string], cloth?: object, colors?: {accent?: number[3], body?: number[3], eyes?: number[3], legs?: number[3], skin?: number[3]}, combat?: {health?: number, hitboxes?: [object], hurtboxes?: boolean, regions?: object, removeAfter?: number, resistances?: object, team?: string}, defaultClip?: string, grooms?: object, ik?: {footPlacement?: boolean, handIK?: boolean, lookAt?: boolean, lookTarget?: string}, proportions?: {arms?: number, head?: number, height?: number, legs?: number, neck?: number, tail?: number, torso?: number, width?: number}, ragdoll?: {blendTime?: number, bones?: [object], enabled?: boolean, mass?: number, strength?: number}, segments?: integer, smooth?: boolean, style?: "realistic" \| "toy", template?: "humanoid" \| "quadruped" \| "bird" \| "blob"}
+- `character`: {attachments?: [object], clips?: [string], cloth?: object, colors?: {accent?: number[3], body?: number[3], eyes?: number[3], legs?: number[3], skin?: number[3]}, combat?: {health?: number, hitboxes?: [object], hurtboxes?: boolean, regions?: object, removeAfter?: number, resistances?: object, team?: string}, defaultClip?: string, grooms?: object, ik?: {footPlacement?: boolean, handIK?: boolean, lookAt?: boolean, lookTarget?: string}, proportions?: {arms?: number, head?: number, height?: number, legs?: number, neck?: number, tail?: number, torso?: number, width?: number}, ragdoll?: {blendTime?: number, bones?: [object], enabled?: boolean, mass?: number, strength?: number}, segments?: integer, smooth?: boolean, style?: "toy", template?: "humanoid" \| "quadruped" \| "bird" \| "blob"}
 - `clips`: [{clip: string, duration: number, events: [string], loops: boolean, name: string, source?: string}]
 - `colors`: object
 - `summary`: {asset: asset id, attachments: [string], bones: [string], clips: [string], entities?: [entity id], height: number, parameters: [string], path: string, prefab: asset id, template: "humanoid" \| "quadruped" \| "bird" \| "blob", warnings: [string]}
@@ -2082,7 +2082,7 @@ Replaces a .character file's whole contents and reimports it; placed copies upda
 Arguments:
 
 - `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
-- `character`: {attachments?: [object], clips?: [string], cloth?: object, colors?: {accent?: number[3], body?: number[3], eyes?: number[3], legs?: number[3], skin?: number[3]}, combat?: {health?: number, hitboxes?: [object], hurtboxes?: boolean, regions?: object, removeAfter?: number, resistances?: object, team?: string}, defaultClip?: string, grooms?: object, ik?: {footPlacement?: boolean, handIK?: boolean, lookAt?: boolean, lookTarget?: string}, proportions?: {arms?: number, head?: number, height?: number, legs?: number, neck?: number, tail?: number, torso?: number, width?: number}, ragdoll?: {blendTime?: number, bones?: [object], enabled?: boolean, mass?: number, strength?: number}, segments?: integer, smooth?: boolean, style?: "realistic" \| "toy", template?: "humanoid" \| "quadruped" \| "bird" \| "blob"}
+- `character`: {attachments?: [object], clips?: [string], cloth?: object, colors?: {accent?: number[3], body?: number[3], eyes?: number[3], legs?: number[3], skin?: number[3]}, combat?: {health?: number, hitboxes?: [object], hurtboxes?: boolean, regions?: object, removeAfter?: number, resistances?: object, team?: string}, defaultClip?: string, grooms?: object, ik?: {footPlacement?: boolean, handIK?: boolean, lookAt?: boolean, lookTarget?: string}, proportions?: {arms?: number, head?: number, height?: number, legs?: number, neck?: number, tail?: number, torso?: number, width?: number}, ragdoll?: {blendTime?: number, bones?: [object], enabled?: boolean, mass?: number, strength?: number}, segments?: integer, smooth?: boolean, style?: "toy", template?: "humanoid" \| "quadruped" \| "bird" \| "blob"}
 - `path?`: string
 
 Result:
@@ -7865,7 +7865,7 @@ Arguments:
 Result:
 
 - `info`: {bodyTypes: [string], id: string, markings: [string], name: string, presets: [string], slots: object, source: string, warnings: [string]}
-- `race`: {animationGraph?: string, bodyTypes?: [object], description?: string, eyeColors?: [number[3]], hairColors?: [number[3]], markings?: [object], name?: string, outfit?: {accent?: number[3], body?: number[3], eyes?: number[3], legs?: number[3], skin?: number[3]}, parts?: [object], presets?: [object], skinTones?: [number[3]], sliders?: object, style?: "realistic" \| "toy", template?: "humanoid" \| "quadruped" \| "bird" \| "blob"}
+- `race`: {animationGraph?: string, bodyTypes?: [object], description?: string, eyeColors?: [number[3]], hairColors?: [number[3]], markings?: [object], name?: string, outfit?: {accent?: number[3], body?: number[3], eyes?: number[3], legs?: number[3], skin?: number[3]}, parts?: [object], presets?: [object], skinTones?: [number[3]], sliders?: object, style?: "toy", template?: "humanoid" \| "quadruped" \| "bird" \| "blob"}
 
 ### `race.list`
 
@@ -7890,7 +7890,7 @@ Arguments:
 Result:
 
 - `info`: {bodyTypes: [string], id: string, markings: [string], name: string, presets: [string], slots: object, source: string, warnings: [string]}
-- `race`: {animationGraph?: string, bodyTypes?: [object], description?: string, eyeColors?: [number[3]], hairColors?: [number[3]], markings?: [object], name?: string, outfit?: {accent?: number[3], body?: number[3], eyes?: number[3], legs?: number[3], skin?: number[3]}, parts?: [object], presets?: [object], skinTones?: [number[3]], sliders?: object, style?: "realistic" \| "toy", template?: "humanoid" \| "quadruped" \| "bird" \| "blob"}
+- `race`: {animationGraph?: string, bodyTypes?: [object], description?: string, eyeColors?: [number[3]], hairColors?: [number[3]], markings?: [object], name?: string, outfit?: {accent?: number[3], body?: number[3], eyes?: number[3], legs?: number[3], skin?: number[3]}, parts?: [object], presets?: [object], skinTones?: [number[3]], sliders?: object, style?: "toy", template?: "humanoid" \| "quadruped" \| "bird" \| "blob"}
 
 ## rollback
 
@@ -7967,6 +7967,7 @@ Arguments:
 Result:
 
 - `entities`: [{children: [object], components: [string], id: entity id, more?: integer, name: string}]
+- `mode`: "2d" \| "isometric2d" \| "isometric" \| "3d"
 
 ### `scene.listRecovery`
 
@@ -7986,7 +7987,7 @@ Result:
 
 **New Scene** · _destructive_
 
-Replaces the open scene with a new one: an empty scene with no entities (default) or, with `template: "starter"`, the starter scene (a camera, a sun, a floor and a few primitives). Clears the undo history; unsaved changes are lost. Not while playing. Destructive: pass confirm: true.
+Replaces the open scene with a new one: an empty scene with no entities (default) or, with `template: "starter"`, the starter scene (a camera, a sun, a floor and a few primitives), or with "2d" a 2D scene (an orthographic camera looking at the XY plane; see scene.setMode) "isometric2d" a 2D scene on a diamond grid or "isometric" one for 3D objects seen from the isometric angle. Clears the undo history; unsaved changes are lost. Not while playing. Destructive: pass confirm: true.
 
 Arguments:
 
@@ -8084,6 +8085,22 @@ Arguments:
 Result:
 
 - `path`: string
+
+### `scene.setMode`
+
+**Set Scene Mode** · _undoable_, _idempotent_
+
+Makes the scene 2D, 2D isometric, 3D isometric or 3D (the toolbar's mode button). The Scene view of a 2D scene looks straight at the XY plane (x right, y up) without perspective, over an XY grid: drags pan, the wheel zooms at the pointer. An "isometric2d" one is a 2D scene for flat isometric sprites and tilemaps: its grid is diamonds, one centered on the origin (the cells of the first isometric tilemap placed, else 1 x 0.5 units), snapping moves to their centers, and its camera draws lower sprites in front (Camera.sortsSpritesByY). An "isometric" one is for 3D objects: it works the same but looks down at the ground (XZ) along [-1, -1, -1]. The scene's main camera changes too unless `convertCamera` is false: orthographic (Camera.isOrthographic, orthographicHeight) and facing -Z for both 2D modes or [-1, -1, -1] for isometric, keeping what it looked at in the middle; perspective for 3D, showing as much. Saved in the scene file; one undo step. Nothing else in the scene moves. Not while playing. Undoable (one step; edit.undo reverts it).
+
+Arguments:
+
+- `convertCamera?`: boolean
+- `mode`: "2d" \| "isometric2d" \| "isometric" \| "3d"
+
+Result:
+
+- `camera?`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
+- `mode`: "2d" \| "isometric2d" \| "isometric" \| "3d"
 
 ## script
 
@@ -9893,19 +9910,21 @@ Result:
 
 **Edit Tilemap** · _undoable_
 
-Changes a .tilemap file in one undoable step, in this order: size (anchorBottom keeps the bottom rows), tileSize, pixelsPerUnit, chunkSize, background, tilesetSource, filter, setTiles / removeTiles (per-tile collision, oneWay, tags, properties, animation), removeLayers, addLayers, updateLayers (name → fields; "name" renames), layerOrder, removeTerrains, addTerrains, updateTerrains, removeObjects, addObjects, updateObjects. Placed copies update. Cells are painted with tilemap.paint / fill / erase. Undoable (one step; edit.undo reverts it).
+Changes a .tilemap file in one undoable step, in this order: size (anchorBottom keeps the bottom rows), tileSize, layout, cellHeight, pixelsPerUnit, chunkSize, background, tilesetSource, filter, setTiles / removeTiles (per-tile collision, oneWay, tags, properties, animation), removeLayers, addLayers, updateLayers (name → fields; "name" renames), layerOrder, removeTerrains, addTerrains, updateTerrains, removeObjects, addObjects, updateObjects. Placed copies update. Cells are painted with tilemap.paint / fill / erase. Undoable (one step; edit.undo reverts it).
 
 Arguments:
 
-- `addLayers?`: [{cells?: [[integer]], collision?: boolean, data?: [integer], name?: string, opacity?: number, order?: number, parallax?: number[2], visible?: boolean}]
+- `addLayers?`: [{cells?: [[integer]], collision?: boolean, data?: [integer], name?: string, opacity?: number, order?: number, parallax?: number[2], visible?: boolean, ySort?: boolean}]
 - `addObjects?`: [{name?: string, position?: number[2], properties?: object, size?: number[2], trigger?: boolean, type?: string}]
 - `addTerrains?`: [{edgesConnect?: boolean, fill?: integer, first?: integer, mode?: "edges" \| "blob", name?: string, tiles?: object}]
 - `anchorBottom?`: boolean
 - `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `background?`: number[4] — [x, y, z, w] (colors: linear [r, g, b, a])
+- `cellHeight?`: integer
 - `chunkSize?`: integer
 - `filter?`: string
 - `layerOrder?`: [string]
+- `layout?`: "square" \| "isometric"
 - `path?`: string
 - `pixelsPerUnit?`: number
 - `removeLayers?`: [string]
@@ -9928,6 +9947,7 @@ Result:
 - `colliders`: integer
 - `entities?`: [entity id]
 - `layers`: [string]
+- `layout`: "square" \| "isometric"
 - `objects`: [string]
 - `painted`: [integer]
 - `path`: string
@@ -9962,6 +9982,7 @@ Result:
 - `colliders`: integer
 - `entities?`: [entity id]
 - `layers`: [string]
+- `layout`: "square" \| "isometric"
 - `objects`: [string]
 - `painted`: [integer]
 - `path`: string
@@ -10001,6 +10022,7 @@ Result:
 - `colliders`: integer
 - `entities?`: [entity id]
 - `layers`: [string]
+- `layout`: "square" \| "isometric"
 - `objects`: [string]
 - `painted`: [integer]
 - `path`: string
@@ -10029,11 +10051,11 @@ Result:
 - `background?`: number[4] — [x, y, z, w] (colors: linear [r, g, b, a])
 - `cells?`: [[integer]]
 - `chunkSize`: integer
-- `layers`: [{collision: boolean, name: string, opacity: number, order: number, painted: integer, parallax: number[2], visible: boolean}]
+- `layers`: [{collision: boolean, name: string, opacity: number, order: number, painted: integer, parallax: number[2], visible: boolean, ySort: boolean}]
 - `objects`: [{name?: string, position?: number[2], properties?: object, size?: number[2], trigger?: boolean, type?: string}]
 - `origin?`: [integer]
 - `pixelsPerUnit`: number
-- `summary`: {asset: asset id, cellSize: number[2], changed?: integer, colliders: integer, entities?: [entity id], layers: [string], objects: [string], painted: [integer], path: string, prefab: asset id, size: [integer], terrains: [string], tileCount: integer, tileSize: [integer], warnings: [string]}
+- `summary`: {asset: asset id, cellSize: number[2], changed?: integer, colliders: integer, entities?: [entity id], layers: [string], layout: "square" \| "isometric", objects: [string], painted: [integer], path: string, prefab: asset id, size: [integer], terrains: [string], tileCount: integer, tileSize: [integer], warnings: [string]}
 - `terrains`: [{edgesConnect?: boolean, fill?: integer, first?: integer, mode?: "edges" \| "blob", name?: string, tiles?: object}]
 - `tileset`: {filter?: string, source?: string \| {image?: string, images?: [string], kind?: "image" \| "images" \| "sprite", margin?: integer, spacing?: integer, sprite?: string}, tiles?: [object]}
 
@@ -10041,12 +10063,14 @@ Result:
 
 **New Tilemap**
 
-Writes a .tilemap file in `folder` (default: the Assets root) with empty layers, imported as a prefab of layer chunk meshes, merged Collider2D shapes and object points, optionally placed in the scene. Without `tileset` a 16 px starter tile set image is written next to it (tiles 0-15 the "Dirt" terrain by edge mask, 16 stone, 17 brick, 18 one-way platform, 19/20 ramps, 21 spikes, 22-25 animated water, 26-27 torch, 28 coin, 29 grass tuft, 30 back wall, 31 ladder). Then paint with tilemap.paint / tilemap.fill. A tilemap is a grid of `size` [columns, rows] cells of `tileSize` [w, h] pixels; `pixelsPerUnit` (0: the tile width, so a tile is 1 world unit) sets the world size. Cells are addressed [x, y] with x right and y DOWN from the top-left cell. `tileset`: `source` ({"kind": "image", "image": "Tiles/sheet.png", "margin", "spacing"} slices a sprite sheet into tiles in reading order, tile 0 first; {"kind": "images", "images": [...]} packs one image per tile; {"kind": "sprite", "sprite": "Tiles/tiles.sprite"} (or a path ending .sprite) uses a Pixel Sprite's frames, tile i = frame i, and plays each of its tags on the tag's first tile unless that tile has its own animation), `filter` (nearest/linear), `tiles` (per-tile entries: index, name, collision none/full/top/bottom/slopeUp/slopeDown/polygon (+points 0-1, y up), oneWay, tags, properties, animation {frames, fps, mode loop/pingPong/once}). `layers` (name, cells (rows of cell values, top row first), order, parallax [x,y], opacity, visible, collision) draw in list order, first at the back. A cell value is -1 (empty) or a tile index + 65536 (flip x) + 131072 (flip y) + 262144 * quarter turns clockwise. `terrains` are auto-tiling sets (name, mode edges (mask N1 E2 S4 W8) or blob (8 neighbors), first (edges: tile first+mask), tiles {"mask": tile}, fill, edgesConnect). `objects` (name, type, position [x,y] world units from the bottom-left, size, trigger, properties) are points for game code. Every key is optional; paint with tilemap.paint / fill / erase rather than writing cells.
+Writes a .tilemap file in `folder` (default: the Assets root) with empty layers, imported as a prefab of layer chunk meshes, merged Collider2D shapes and object points, optionally placed in the scene. Without `tileset` a 16 px starter tile set image is written next to it (tiles 0-15 the "Dirt" terrain by edge mask, 16 stone, 17 brick, 18 one-way platform, 19/20 ramps, 21 spikes, 22-25 animated water, 26-27 torch, 28 coin, 29 grass tuft, 30 back wall, 31 ladder); an isometric map gets a 32 px one on 32 x 16 diamonds (0 grass, 1 flowers, 2 dirt, 3 sand, 4 stone, 5 planks, 6 cobble, 7 dark stone, 8 animated water, 12 grass block, 13 stone block, 14 brick wall, 15 crate, 16 tree, 17 bush, 18 rock, 19 pillar, 20 stone slab, 21 wood slab, 22 lamp; 8 and up collide). Then paint with tilemap.paint / tilemap.fill. A tilemap is a grid of `size` [columns, rows] cells of `tileSize` [w, h] pixels; `pixelsPerUnit` (0: the tile width, so a tile is 1 world unit) sets the world size. Cells are addressed [x, y] with x right and y DOWN from the top-left cell. `tileset`: `source` ({"kind": "image", "image": "Tiles/sheet.png", "margin", "spacing"} slices a sprite sheet into tiles in reading order, tile 0 first; {"kind": "images", "images": [...]} packs one image per tile; {"kind": "sprite", "sprite": "Tiles/tiles.sprite"} (or a path ending .sprite) uses a Pixel Sprite's frames, tile i = frame i, and plays each of its tags on the tag's first tile unless that tile has its own animation), `filter` (nearest/linear), `tiles` (per-tile entries: index, name, collision none/full/top/bottom/slopeUp/slopeDown/polygon (+points 0-1, y up), oneWay, tags, properties, animation {frames, fps, mode loop/pingPong/once}). `layers` (name, cells (rows of cell values, top row first), order, parallax [x,y], opacity, visible, collision) draw in list order, first at the back. A cell value is -1 (empty) or a tile index + 65536 (flip x) + 131072 (flip y) + 262144 * quarter turns clockwise. `terrains` are auto-tiling sets (name, mode edges (mask N1 E2 S4 W8) or blob (8 neighbors), first (edges: tile first+mask), tiles {"mask": tile}, fill, edgesConnect). `objects` (name, type, position [x,y] world units from the bottom-left, size, trigger, properties) are points for game code. With `layout` "isometric" the cells are diamonds `cellHeight` px tall (0: half the tile width): x goes down-right, y down-left, world positions are from the center of cell [0, 0] (the top one), tiles stand on their diamond and may be taller, and turns are ignored. A layer with `ySort` is drawn tile by tile among the scene's sprites, lower ones in front (walls, trees); layers before it lie under the sprites, layers after it over them. Every key is optional; paint with tilemap.paint / fill / erase rather than writing cells.
 
 Arguments:
 
+- `cellHeight?`: integer
 - `folder?`: string
 - `layers?`: [string]
+- `layout?`: "square" \| "isometric"
 - `name?`: string
 - `pixelsPerUnit?`: number
 - `place?`: boolean
@@ -10063,6 +10087,7 @@ Result:
 - `colliders`: integer
 - `entities?`: [entity id]
 - `layers`: [string]
+- `layout`: "square" \| "isometric"
 - `objects`: [string]
 - `painted`: [integer]
 - `path`: string
@@ -10116,6 +10141,7 @@ Result:
 - `colliders`: integer
 - `entities?`: [entity id]
 - `layers`: [string]
+- `layout`: "square" \| "isometric"
 - `objects`: [string]
 - `painted`: [integer]
 - `path`: string
@@ -10130,13 +10156,13 @@ Result:
 
 **Set Tilemap** · _undoable_, _idempotent_
 
-Replaces a .tilemap file's whole contents and reimports it; placed copies update. Undoable. For settings, layers, tiles, terrains or objects tilemap.edit is shorter; paint cells with tilemap.paint / fill / erase. A tilemap is a grid of `size` [columns, rows] cells of `tileSize` [w, h] pixels; `pixelsPerUnit` (0: the tile width, so a tile is 1 world unit) sets the world size. Cells are addressed [x, y] with x right and y DOWN from the top-left cell. `tileset`: `source` ({"kind": "image", "image": "Tiles/sheet.png", "margin", "spacing"} slices a sprite sheet into tiles in reading order, tile 0 first; {"kind": "images", "images": [...]} packs one image per tile; {"kind": "sprite", "sprite": "Tiles/tiles.sprite"} (or a path ending .sprite) uses a Pixel Sprite's frames, tile i = frame i, and plays each of its tags on the tag's first tile unless that tile has its own animation), `filter` (nearest/linear), `tiles` (per-tile entries: index, name, collision none/full/top/bottom/slopeUp/slopeDown/polygon (+points 0-1, y up), oneWay, tags, properties, animation {frames, fps, mode loop/pingPong/once}). `layers` (name, cells (rows of cell values, top row first), order, parallax [x,y], opacity, visible, collision) draw in list order, first at the back. A cell value is -1 (empty) or a tile index + 65536 (flip x) + 131072 (flip y) + 262144 * quarter turns clockwise. `terrains` are auto-tiling sets (name, mode edges (mask N1 E2 S4 W8) or blob (8 neighbors), first (edges: tile first+mask), tiles {"mask": tile}, fill, edgesConnect). `objects` (name, type, position [x,y] world units from the bottom-left, size, trigger, properties) are points for game code. Every key is optional; paint with tilemap.paint / fill / erase rather than writing cells. Undoable (one step; edit.undo reverts it).
+Replaces a .tilemap file's whole contents and reimports it; placed copies update. Undoable. For settings, layers, tiles, terrains or objects tilemap.edit is shorter; paint cells with tilemap.paint / fill / erase. A tilemap is a grid of `size` [columns, rows] cells of `tileSize` [w, h] pixels; `pixelsPerUnit` (0: the tile width, so a tile is 1 world unit) sets the world size. Cells are addressed [x, y] with x right and y DOWN from the top-left cell. `tileset`: `source` ({"kind": "image", "image": "Tiles/sheet.png", "margin", "spacing"} slices a sprite sheet into tiles in reading order, tile 0 first; {"kind": "images", "images": [...]} packs one image per tile; {"kind": "sprite", "sprite": "Tiles/tiles.sprite"} (or a path ending .sprite) uses a Pixel Sprite's frames, tile i = frame i, and plays each of its tags on the tag's first tile unless that tile has its own animation), `filter` (nearest/linear), `tiles` (per-tile entries: index, name, collision none/full/top/bottom/slopeUp/slopeDown/polygon (+points 0-1, y up), oneWay, tags, properties, animation {frames, fps, mode loop/pingPong/once}). `layers` (name, cells (rows of cell values, top row first), order, parallax [x,y], opacity, visible, collision) draw in list order, first at the back. A cell value is -1 (empty) or a tile index + 65536 (flip x) + 131072 (flip y) + 262144 * quarter turns clockwise. `terrains` are auto-tiling sets (name, mode edges (mask N1 E2 S4 W8) or blob (8 neighbors), first (edges: tile first+mask), tiles {"mask": tile}, fill, edgesConnect). `objects` (name, type, position [x,y] world units from the bottom-left, size, trigger, properties) are points for game code. With `layout` "isometric" the cells are diamonds `cellHeight` px tall (0: half the tile width): x goes down-right, y down-left, world positions are from the center of cell [0, 0] (the top one), tiles stand on their diamond and may be taller, and turns are ignored. A layer with `ySort` is drawn tile by tile among the scene's sprites, lower ones in front (walls, trees); layers before it lie under the sprites, layers after it over them. Every key is optional; paint with tilemap.paint / fill / erase rather than writing cells. Undoable (one step; edit.undo reverts it).
 
 Arguments:
 
 - `asset?`: asset id — An asset: "asset:<id>" (a bare id works too) for a file, "asset:<id>#<object>" for one object in it (see editor://assets).
 - `path?`: string
-- `tilemap`: {background?: number[4], chunkSize?: integer, layers?: [object], objects?: [object], pixelsPerUnit?: number, size?: [integer], terrains?: [object], tileSize?: [integer], tileset?: {filter?: string, source?: string \| object, tiles?: [object]}}
+- `tilemap`: {background?: number[4], cellHeight?: integer, chunkSize?: integer, layers?: [object], layout?: "square" \| "isometric", objects?: [object], pixelsPerUnit?: number, size?: [integer], terrains?: [object], tileSize?: [integer], tileset?: {filter?: string, source?: string \| object, tiles?: [object]}}
 
 Result:
 
@@ -10146,6 +10172,7 @@ Result:
 - `colliders`: integer
 - `entities?`: [entity id]
 - `layers`: [string]
+- `layout`: "square" \| "isometric"
 - `objects`: [string]
 - `painted`: [integer]
 - `path`: string
@@ -11054,7 +11081,7 @@ Arguments:
 
 Result:
 
-- `camera?`: {distance: number, eye: number[3], pitch: number, pivot: number[3], yaw: number}
+- `camera?`: {distance: number, eye: number[3], height?: number, pitch: number, pivot: number[3], yaw: number}
 - `entity`: entity id — An entity id: 32 lowercase hex digits (see the editor://scene resource).
 - `name`: string
 - `path`: string
@@ -11063,7 +11090,7 @@ Result:
 
 **Return to Origin** · _idempotent_
 
-Puts the Scene view's camera back on its default view of the origin (Home key, View menu): pivot [0, 0.5, 0], the default yaw and pitch, 15 m away. `pivot` and `distance` aim it elsewhere from the same angle. Returns the camera. Needs the editor window.
+Puts the Scene view's camera back on its default view of the origin (Home key, View menu): pivot [0, 0.5, 0], the default yaw and pitch, 15 m away (a 2D or isometric scene: its fixed angle at [0, 0, 0]). `pivot` and `distance` aim it elsewhere from the same angle. Returns the camera. Needs the editor window.
 
 Arguments:
 
@@ -11074,6 +11101,7 @@ Result:
 
 - `distance`: number
 - `eye`: number[3] — [x, y, z]
+- `height?`: number
 - `pitch`: number
 - `pivot`: number[3] — [x, y, z]
 - `yaw`: number

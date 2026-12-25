@@ -95,19 +95,35 @@ public final class TilemapCanvas: Widget {
     /// Takes keyboard focus on click, for the tool shortcuts (`TilemapWorkspace.handleKey`).
     public override var acceptsFocus: Bool { true }
 
+    /// The cell a window point is in, also beyond the map's edges.
+    private func index(at point: Vec2, in map: Tilemap) -> (x: Int, y: Int) {
+        let p = (point - contentRect.origin - pan) / zoom
+        guard map.isIsometric else { return (Int((p.x / Float(map.tileW)).rounded(.down)), Int((p.y / Float(map.tileH)).rounded(.down))) }
+        return map.unboundedCell(atWorld: Vec2(map.worldMin.x, map.worldMin.y + map.worldSize.y) + Vec2(p.x, -p.y) * map.unitsPerPixel)
+    }
+
+    /// Where a point of the map (world units from its origin) is in the window.
+    func windowPoint(_ world: Vec2, in map: Tilemap) -> Vec2 {
+        let top = map.worldMin.y + map.worldSize.y
+        return contentRect.origin + pan + Vec2(world.x - map.worldMin.x, top - world.y) * (zoom / map.unitsPerPixel)
+    }
+
+    /// The map's size in tile set pixels.
+    private func pixelSize(_ map: Tilemap) -> Vec2 {
+        map.isIsometric ? map.worldSize / map.unitsPerPixel : Vec2(Float(map.cols * map.tileW), Float(map.rowCount * map.tileH))
+    }
+
     /// The cell under a window point (nil outside the map).
     func cell(at point: Vec2) -> (x: Int, y: Int)? {
         guard let map = workspace?.map else { return nil }
-        let p = (point - contentRect.origin - pan) / zoom
-        let x = Int((p.x / Float(map.tileW)).rounded(.down)), y = Int((p.y / Float(map.tileH)).rounded(.down))
+        let (x, y) = index(at: point, in: map)
         return map.contains(x: x, y: y) ? (x, y) : nil
     }
 
     /// The cell under a point, clamped to the map (for drags that leave it).
     func clampedCell(at point: Vec2) -> (x: Int, y: Int)? {
         guard let map = workspace?.map else { return nil }
-        let p = (point - contentRect.origin - pan) / zoom
-        let x = Int((p.x / Float(map.tileW)).rounded(.down)), y = Int((p.y / Float(map.tileH)).rounded(.down))
+        let (x, y) = index(at: point, in: map)
         return (min(max(x, 0), map.cols - 1), min(max(y, 0), map.rowCount - 1))
     }
 
@@ -126,9 +142,10 @@ public final class TilemapCanvas: Widget {
     /// Zooms and pans so the whole map fits, centered.
     public func fit() {
         guard let map = workspace?.map, contentRect.width > 8, contentRect.height > 8 else { return }
-        let w = Float(map.cols * map.tileW), h = Float(map.rowCount * map.tileH)
+        // Isometric tiles can stand taller than the top cells.
+        let above = Float(max(map.tileH - map.cellH, 0)), w = pixelSize(map).x, h = pixelSize(map).y + above
         zoom = max(min((contentRect.width - 32) / w, (contentRect.height - 32) / h), 0.05)
-        pan = Vec2((contentRect.width - w * zoom) / 2, (contentRect.height - h * zoom) / 2)
+        pan = Vec2((contentRect.width - w * zoom) / 2, (contentRect.height - h * zoom) / 2 + above * zoom)
         setNeedsDisplay()
     }
 
@@ -195,15 +212,30 @@ public final class TilemapCanvas: Widget {
         guard let workspace, let map = workspace.map else { return }
         let tw = Float(map.tileW) * zoom, th = Float(map.tileH) * zoom
         let origin = rect.origin + pan
-        let mapRect = UIRect(x: origin.x, y: origin.y, width: tw * Float(map.cols), height: th * Float(map.rowCount))
+        let mapRect = UIRect(x: origin.x, y: origin.y, width: pixelSize(map).x * zoom, height: pixelSize(map).y * zoom)
+        // The window corners of a block of an isometric map's cells.
+        func block(_ x0: Int, _ y0: Int, _ x1: Int, _ y1: Int) -> [Vec2] { map.outline(x0, y0, x1, y1).map { windowPoint($0, in: map) } }
+        func stroke(_ points: [Vec2], color: UIColor, width: Float) {
+            for i in points.indices { list.drawLine(from: points[i], to: points[(i + 1) % points.count], width: width, color: color) }
+        }
+        let everything = map.isIsometric ? block(0, 0, map.cols - 1, map.rowCount - 1) : []
         let bg = map.background ?? Vec4(0.16, 0.17, 0.2, 1)
         list.withClip(rect) {
-            list.fillRect(mapRect, color: UIColor(bg.x, bg.y, bg.z, max(bg.w, 0.35)))
+            let ground = UIColor(bg.x, bg.y, bg.z, max(bg.w, 0.35))
+            if map.isIsometric { list.fillConvexPolygon(everything, color: ground) } else { list.fillRect(mapRect, color: ground) }
             // Visible cells only.
-            let x0 = max(Int(((rect.x - origin.x) / tw).rounded(.down)), 0)
-            let x1 = min(Int(((rect.maxX - origin.x) / tw).rounded(.down)), map.cols - 1)
-            let y0 = max(Int(((rect.y - origin.y) / th).rounded(.down)), 0)
-            let y1 = min(Int(((rect.maxY - origin.y) / th).rounded(.down)), map.rowCount - 1)
+            var x0 = max(Int(((rect.x - origin.x) / tw).rounded(.down)), 0)
+            var x1 = min(Int(((rect.maxX - origin.x) / tw).rounded(.down)), map.cols - 1)
+            var y0 = max(Int(((rect.y - origin.y) / th).rounded(.down)), 0)
+            var y1 = min(Int(((rect.maxY - origin.y) / th).rounded(.down)), map.rowCount - 1)
+            if map.isIsometric {
+                // The cells around the canvas's corners, and below it those whose tiles reach up into it.
+                let below = Float(max(map.tileH - map.cellH, 0)) * zoom
+                let seen = [Vec2(rect.x, rect.y), Vec2(rect.maxX, rect.y), Vec2(rect.x, rect.maxY + below), Vec2(rect.maxX, rect.maxY + below)]
+                    .map { index(at: $0, in: map) }
+                x0 = max(seen.map(\.x).min()!, 0); x1 = min(seen.map(\.x).max()!, map.cols - 1)
+                y0 = max(seen.map(\.y).min()!, 0); y1 = min(seen.map(\.y).max()!, map.rowCount - 1)
+            }
             if x0 <= x1, y0 <= y1 {
                 let order = map.layers.indices.sorted { map.order(ofLayer: $0) < map.order(ofLayer: $1) }
                 for li in order where map.layers[li].visible && !workspace.hiddenLayers.contains(map.layers[li].name) {
@@ -214,41 +246,64 @@ public final class TilemapCanvas: Widget {
                             let c = map.cell(layer: li, x: x, y: y)
                             guard !c.isEmpty else { continue }
                             let frame = workspace.animation(ofTile: c.tile, in: map)?.frame(at: workspace.time) ?? c.tile
-                            drawTile(list, frame: frame, cell: c, at: Vec2(origin.x + Float(x) * tw, origin.y + Float(y) * th),
+                            var corner = Vec2(origin.x + Float(x) * tw, origin.y + Float(y) * th)
+                            if map.isIsometric {
+                                let picture = map.pictureRect(x: x, y: y)
+                                corner = windowPoint(Vec2(picture.min.x, picture.min.y + picture.size.y), in: map)
+                                guard corner.x < rect.maxX, corner.x + tw > rect.x, corner.y < rect.maxY, corner.y + th > rect.y else { continue }
+                            }
+                            drawTile(list, frame: frame, cell: map.drawn(c), at: corner,
                                      size: Vec2(tw, th), alpha: alpha)
                         }
                     }
                 }
             }
             if showsGrid && tw >= 6 {
-                let gridColor = UIColor(1, 1, 1, 0.08)
-                for x in 0...map.cols {
+                let gridColor = UIColor(1, 1, 1, map.isIsometric ? 0.14 : 0.08)
+                @MainActor func edge(_ x0: Int, _ y0: Int, _ x1: Int, _ y1: Int) {
+                    list.drawLine(from: windowPoint(map.gridPoint(Float(x0), Float(y0)), in: map),
+                                  to: windowPoint(map.gridPoint(Float(x1), Float(y1)), in: map), width: 1, color: gridColor)
+                }
+                if map.isIsometric {
+                    for x in 0...map.cols { edge(x, 0, x, map.rowCount) }
+                    for y in 0...map.rowCount { edge(0, y, map.cols, y) }
+                }
+                for x in 0...map.cols where !map.isIsometric {
                     let px = origin.x + Float(x) * tw
                     guard px >= rect.x - 1, px <= rect.maxX + 1 else { continue }
                     list.drawLine(from: Vec2(px, mapRect.y), to: Vec2(px, mapRect.maxY), width: 1, color: gridColor)
                 }
-                for y in 0...map.rowCount {
+                for y in 0...map.rowCount where !map.isIsometric {
                     let py = origin.y + Float(y) * th
                     guard py >= rect.y - 1, py <= rect.maxY + 1 else { continue }
                     list.drawLine(from: Vec2(mapRect.x, py), to: Vec2(mapRect.maxX, py), width: 1, color: gridColor)
                 }
             }
-            list.strokeRect(mapRect, color: UIColor(1, 1, 1, 0.3), width: 1)
+            if map.isIsometric { stroke(everything, color: UIColor(1, 1, 1, 0.3), width: 1) } else {
+                list.strokeRect(mapRect, color: UIColor(1, 1, 1, 0.3), width: 1)
+            }
             if let r = workspace.rectPreview {
                 let lx = min(r.0, r.2), hx = max(r.0, r.2), ly = min(r.1, r.3), hy = max(r.1, r.3)
                 let box = UIRect(x: origin.x + Float(lx) * tw, y: origin.y + Float(ly) * th, width: Float(hx - lx + 1) * tw, height: Float(hy - ly + 1) * th)
-                list.fillRect(box, color: theme.accent.withAlpha(0.18))
-                list.strokeRect(box, color: theme.accent, width: 2)
+                if map.isIsometric {
+                    list.fillConvexPolygon(block(lx, ly, hx, hy), color: theme.accent.withAlpha(0.18))
+                    stroke(block(lx, ly, hx, hy), color: theme.accent, width: 2)
+                } else {
+                    list.fillRect(box, color: theme.accent.withAlpha(0.18))
+                    list.strokeRect(box, color: theme.accent, width: 2)
+                }
             }
             if let hover = hoverCell, workspace.tool != .object {
-                list.strokeRect(UIRect(x: origin.x + Float(hover.x) * tw, y: origin.y + Float(hover.y) * th, width: tw, height: th),
-                                color: UIColor(1, 0.85, 0.3, 0.9), width: 2)
+                let color = UIColor(1, 0.85, 0.3, 0.9)
+                if map.isIsometric { stroke(block(hover.x, hover.y, hover.x, hover.y), color: color, width: 2) } else {
+                    list.strokeRect(UIRect(x: origin.x + Float(hover.x) * tw, y: origin.y + Float(hover.y) * th, width: tw, height: th), color: color, width: 2)
+                }
             }
-            // Object points (y up from the bottom-left in world units).
+            // Object points (world units from the map's origin, y up).
             let unit = map.unitsPerPixel
             for (i, object) in map.objects.enumerated() {
-                let px = origin.x + object.position.x / unit * zoom
-                let py = origin.y + (Float(map.rowCount * map.tileH) - object.position.y / unit) * zoom
+                let point = windowPoint(object.position, in: map)
+                let px = point.x, py = point.y
                 let selected = i == workspace.selectedObject
                 let color = selected ? theme.accent : UIColor(1, 0.45, 0.8, 1)
                 if object.size.x > 0, object.size.y > 0 {
@@ -276,10 +331,12 @@ public final class TilemapCanvas: Widget {
         }
         let uv = layout.uv(frame, inset: 0.01)
         let tint = UIColor(1, 1, 1, alpha)
+        let skirt = workspace.map?.pictureSkirt ?? 0, skirtUV = skirt / Float(max(layout.imageHeight, 1))
         list.drawTexturedQuad(texture, mode: .image, sampler: workspace.sampler, corners: corners.map { c in
             let p = cell.place(c)
-            return UIQuadCorner(position: Vec2(topLeft.x + p.x * size.x, topLeft.y + (1 - p.y) * size.y),
-                                uv: Vec2(c.x == 0 ? uv.min.x : uv.max.x, c.y == 0 ? uv.max.y : uv.min.y), color: tint)
+            let below: Float = p.y == 0 ? 1 : 0
+            return UIQuadCorner(position: Vec2(topLeft.x + p.x * size.x, topLeft.y + (1 - p.y) * size.y + below * skirt * zoom),
+                                uv: Vec2(c.x == 0 ? uv.min.x : uv.max.x, c.y == 0 ? uv.max.y + below * skirtUV : uv.min.y - below * skirtUV), color: tint)
         })
     }
 }
@@ -424,6 +481,7 @@ public final class TilemapWorkspace {
         // The toolbar can squeeze the name to a few letters; the tooltip keeps it readable.
         title.tooltip = session.assets?.record(id)?.path
         builder = TilemapBuilderView(workspace: self)
+        rebuildToolbar()
         reloadTexture()
         needsSidebar = true
         rebuildSidebar()
@@ -474,7 +532,8 @@ public final class TilemapWorkspace {
         }
         fx.tooltip = "Mirror placed tiles left to right (X)"
         fy.tooltip = "Mirror placed tiles top to bottom (Y)"
-        rot.tooltip = "Turn placed tiles a quarter turn clockwise (Z; Shift-Z turns back)"
+        rot.isEnabled = map?.isIsometric != true
+        rot.tooltip = map?.isIsometric == true ? "Isometric tiles don't turn" : "Turn placed tiles a quarter turn clockwise (Z; Shift-Z turns back)"
         let grid = Button("Grid", role: canvas.showsGrid ? .primary : .normal, name: "tilemapGrid") { [unowned self] in
             canvas.showsGrid.toggle()
             rebuildToolbar()
@@ -530,6 +589,7 @@ public final class TilemapWorkspace {
             reloadTexture()
         }
         clampSelection()
+        if needsSidebar { rebuildToolbar() }  // the layout may have changed
         rebuildSidebar()
     }
 
@@ -657,7 +717,7 @@ public final class TilemapWorkspace {
         needsSidebar = true
     }
 
-    private var brushCell: TileCell { TileCell(tile: brushTile, flipX: flipX, flipY: flipY, rotation: rotation) }
+    private var brushCell: TileCell { TileCell(tile: brushTile, flipX: flipX, flipY: flipY, rotation: map?.isIsometric == true ? 0 : rotation) }
 
     /// The cells on the line from `a` to `b` (so fast drags leave no gaps).
     static func line(_ a: (x: Int, y: Int), _ b: (x: Int, y: Int)) -> [(x: Int, y: Int)] {

@@ -13,12 +13,16 @@ struct TilemapSettingsProxy: Component, Codable, Equatable {
     static var fieldHints: [String: FieldHints] {
         ["columns": FieldHints(range: 1...Double(Tilemap.maxSide), step: 1), "rows": FieldHints(range: 1...Double(Tilemap.maxSide), step: 1),
          "tileWidth": FieldHints(range: 1...1024, step: 1), "tileHeight": FieldHints(range: 1...1024, step: 1),
+         "layout": FieldHints(tooltip: "square, or isometric: diamond cells tiles stand on"),
+         "cellHeight": FieldHints(range: 0...1024, step: 1, tooltip: "isometric: a diamond's height in pixels (0: half the tile width)"),
          "pixelsPerUnit": FieldHints(range: 0...4096, step: 1, tooltip: "0: one tile is one world unit wide"),
          "chunkSize": FieldHints(range: 1...256, step: 1, tooltip: "Cells per chunk mesh / culling unit"),
          "background": FieldHints(color: true, srgb: true, tooltip: "Shown behind the map here (alpha 0: none)"),
          "filter": FieldHints(tooltip: "nearest keeps pixel art crisp")]
     }
     var columns = 40, rows = 22, tileWidth = 16, tileHeight = 16
+    var layout = "square"
+    var cellHeight = 0
     var pixelsPerUnit: Float = 0
     var chunkSize = 16
     var filter = "nearest"
@@ -29,6 +33,8 @@ struct TilemapSettingsProxy: Component, Codable, Equatable {
         rows = m.rowCount
         tileWidth = m.tileW
         tileHeight = m.tileH
+        layout = m.layout.rawValue
+        cellHeight = m.cellHeight
         pixelsPerUnit = m.pixelsPerUnit
         chunkSize = m.chunk
         filter = m.tileset.filter
@@ -46,6 +52,7 @@ struct TilemapLayerProxy: Component, Codable, Equatable {
     var opacity: Float
     var visible: Bool
     var collision: Bool
+    var ySort: Bool
 
     init(_ m: Tilemap, _ i: Int) {
         let l = m.layers[i]
@@ -55,6 +62,7 @@ struct TilemapLayerProxy: Component, Codable, Equatable {
         opacity = l.opacity
         visible = l.visible
         collision = l.collision
+        ySort = l.ySort
     }
 }
 
@@ -295,7 +303,7 @@ public final class TilemapBuilderView {
         section("Layers")
         let painted = map.paintedCounts
         layerList.items = map.layers.enumerated().map { i, l in
-            (workspace.hiddenLayers.contains(l.name) ? "◌ " : "") + l.name + "  ·  \(painted[i]) cells" + (l.collision ? "  ·  collides" : "")
+            (workspace.hiddenLayers.contains(l.name) ? "◌ " : "") + l.name + "  ·  \(painted[i]) cells" + (l.collision ? "  ·  collides" : "") + (l.ySort ? "  ·  y-sorted" : "")
         }
         if map.layers.indices.contains(workspace.selectedLayer) { layerList.selectRow(workspace.selectedLayer, reveal: true) }
         view.addChild(layerList)
@@ -331,6 +339,7 @@ public final class TilemapBuilderView {
         layer.opacity = min(max(proxy.opacity, 0), 1)
         layer.visible = proxy.visible
         layer.collision = proxy.collision
+        layer.ySort = proxy.ySort
         m.layers[index] = layer
         workspace.apply(m, label: "Edit Layer")
     }
@@ -445,10 +454,11 @@ public final class TilemapBuilderView {
 
     private func addSettings(_ map: Tilemap) {
         section("Map")
-        view.addChild(grid(TilemapSettingsProxy(map), name: "tilemapSettingsGrid", choices: ["filter": ["nearest", "linear"]]) { [unowned self] s in
+        view.addChild(grid(TilemapSettingsProxy(map), name: "tilemapSettingsGrid", choices: ["filter": ["nearest", "linear"], "layout": TilemapLayout.allCases.map(\.rawValue)]) { [unowned self] s in
             guard let m = workspace.current else { return }
             let arguments = TilemapEditCommand.Arguments(size: [s.columns, s.rows], tileSize: [s.tileWidth, s.tileHeight], pixelsPerUnit: s.pixelsPerUnit,
-                                                         chunkSize: s.chunkSize, filter: s.filter)
+                                                         chunkSize: s.chunkSize, filter: s.filter,
+                                                         layout: TilemapLayout(rawValue: s.layout), cellHeight: s.cellHeight)
             do {
                 var edited = try TilemapEditCommand.edited(m, with: arguments)
                 edited.background = s.background.w > 0 ? s.background : nil

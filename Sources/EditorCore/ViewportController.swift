@@ -59,6 +59,10 @@ public struct ViewportTargetSizer: Sendable, Equatable {
 /// - fly: hold the right button (the mouse is captured): look around, WASD move, Q/E down / up,
 ///   Shift faster
 ///
+/// In a 2D or isometric scene (`EditorCamera.isFlat`) nothing turns the view: every camera drag (right, middle,
+/// Alt + left) pans, the wheel zooms at the pointer, and WASD moves the view while the pointer
+/// is over it (Shift faster).
+///
 /// The viewport has the pointer while it is over it and the UI doesn't want it, or while a
 /// gesture that started in it continues (anywhere). A tool that consumes a press keeps getting
 /// the gesture's events until the release.
@@ -121,7 +125,7 @@ public final class ViewportController {
                 return
             }
             pendingRight = nil
-            gesture = .fly
+            gesture = camera.isFlat ? .pan : .fly
             gestureButton = .right
         }
 
@@ -137,6 +141,7 @@ public final class ViewportController {
                 camera.orbit(by: input.mouseDelta)
             case .pan:
                 camera.pan(by: input.mouseDelta, viewportHeight: rect.height)
+                slideFlat(input)
             case .fly:
                 camera.look(by: input.mouseDelta)
                 camera.fly(input.move, speed: flySpeed * (input.modifiers.contains(.shift) ? 4 : 1), dt: input.dt)
@@ -159,19 +164,32 @@ public final class ViewportController {
             return
         }
 
-        if input.scroll.y != 0 { camera.zoom(scroll: input.scroll.y) }
+        slideFlat(input)
+        if input.scroll.y != 0 {
+            if camera.isFlat {
+                camera.zoom(scroll: input.scroll.y, at: local - size / 2, viewportHeight: rect.height)
+            } else {
+                camera.zoom(scroll: input.scroll.y)
+            }
+        }
         guard let button = pressedButton else { return }
         let alt = input.modifiers.contains(.alt), shift = input.modifiers.contains(.shift)
         switch button {
-        case .middle: gesture = shift ? .pan : .orbit
-        case .left where alt: gesture = shift ? .pan : .orbit
+        case .middle: gesture = shift || camera.isFlat ? .pan : .orbit
+        case .left where alt: gesture = shift || camera.isFlat ? .pan : .orbit
         case .right where onContextClick != nil:
             pendingRight = (local, 0, 0)
             return
-        case .right: gesture = .fly
+        case .right: gesture = camera.isFlat ? .pan : .fly
         default: return
         }
         gestureButton = button
+    }
+
+    /// 2D, isometric: WASD moves the view (not with Cmd / Ctrl / Alt held: those are shortcuts).
+    private func slideFlat(_ input: ViewportInput) {
+        guard camera.isFlat, input.move != .zero, input.modifiers.isDisjoint(with: [.command, .control, .alt]) else { return }
+        camera.slide(Vec2(input.move.x, input.move.z), viewsPerSecond: input.modifiers.contains(.shift) ? 2.4 : 0.8, dt: input.dt)
     }
 
     /// Frames `bounds` (F).

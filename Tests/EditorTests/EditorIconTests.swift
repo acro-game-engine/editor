@@ -390,7 +390,7 @@ struct EditorIconTests {
 
     // MARK: Toolbar and accessibility
 
-    /// The toolbar is icon-only (except View, a menu that shows its title too): one row at 1280
+    /// The toolbar is icon-only (except View, a menu, and 2D, which show their titles too): one row at 1280
     /// and 800 points wide, every button keeps its title as its label in ui.snapshot and has a tooltip.
     @Test func toolbarFitsOneRowAndKeepsLabels() throws {
         for width in [Float(1280), 800] {
@@ -404,7 +404,7 @@ struct EditorIconTests {
             #expect(toolbar.frame.height <= rowHeight + 0.5, "\(width) pt: toolbar \(toolbar.frame.height) pt tall: \(layout)")
             let elements = app.ui.accessibilityElements()
             for button in buttons {
-                #expect(button.icon != nil && button.showsTitle == (button.name == "view"), "\(button.name)")
+                #expect(button.icon != nil && button.showsTitle == ["view", "sceneMode"].contains(button.name), "\(button.name)")
                 #expect(!(button.tooltip(at: button.frame.center) ?? "").isEmpty, "\(button.name)")
                 let element = try #require(elements.first { $0.widget === button })
                 #expect(element.label == button.title, "\(button.name): \(element.label ?? "nil")")

@@ -244,4 +244,52 @@ private func call(_ session: EditorSession, _ command: CommandID, _ arguments: [
         #expect(!press(.z, .command) && !press(.s, .control) && workspace.rotation == 0)
         #expect(!press(.k))
     }
+
+    @Test func isometricMapsArePaintedOnDiamonds() throws {
+        let folder = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let session = makeSession()
+        try call(session, "project.new", ["path": folder.appendingPathComponent("Game").path])
+        try call(session, "scene.new", ["template": "isometric2d"])
+        let made = try call(session, "tilemap.new", ["name": "Town", "size": [8, 6], "place": true])
+        #expect(made["layout"] as? String == "isometric", "follows the scene")
+        #expect(made["layers"] as? [String] == ["Ground", "Objects", "Overlay"] && made["tileCount"] as? Int == 24)
+        #expect((made["warnings"] as? [String])?.isEmpty == true, "\(made["warnings"] ?? "")")
+        #expect(session.world.count(of: TilemapLayerSprites.self) == 1)
+        let id = try #require((made["asset"] as? String).flatMap { AssetID($0) })
+
+        // The scene's grid takes the map's cells.
+        #expect(session.isometricCell == Vec2(1, 0.5))
+        try call(session, "tilemap.edit", ["path": "Town.tilemap", "pixelsPerUnit": 16])
+        #expect(session.isometricCell == Vec2(2, 1))
+
+        let workspace = TilemapWorkspace(session: session)
+        #expect(workspace.open(id))
+        let canvas = workspace.canvas
+        canvas.frame = UIRect(x: 40, y: 30, width: 600, height: 400)
+        canvas.fit()
+        // Every cell is found under its own center, and strokes paint it.
+        let map = try #require(workspace.map)
+        for y in 0..<6 {
+            for x in 0..<8 {
+                let point = canvas.windowPoint(map.cellCenter(x: x, y: y), in: map)
+                #expect(canvas.contentRect.contains(point) && canvas.cell(at: point)! == (x, y))
+            }
+        }
+        #expect(canvas.cell(at: Vec2(canvas.contentRect.x + 5, canvas.contentRect.y + 5)) == nil)
+        workspace.selectedLayer = 1
+        workspace.selectTile(13)
+        workspace.rotation = 1
+        workspace.beginStroke(x: 2, y: 1)
+        workspace.continueStroke(x: 4, y: 1)
+        workspace.endStroke()
+        workspace.update()
+        let painted = try #require(session.assets?.tilemapContents(of: id))
+        #expect((2...4).allSatisfy { painted.cell(layer: 1, x: $0, y: 1) == TileCell(tile: 13) }, "without the turn")
+
+        let square = try call(session, "tilemap.edit", ["path": "Town.tilemap", "layout": "square", "updateLayers": ["Objects": ["ySort": false]]])
+        #expect(square["layout"] as? String == "square")
+        #expect(throws: (any Error).self) { try call(session, "tilemap.edit", ["path": "Town.tilemap", "cellHeight": -1]) }
+        #expect(try call(session, "tilemap.new", ["name": "Plain", "layout": "square"])["cellSize"] as? [Double] == [1, 1])
+    }
 }

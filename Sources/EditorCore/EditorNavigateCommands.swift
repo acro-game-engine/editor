@@ -18,13 +18,19 @@ public struct ViewCameraResult: Codable, Equatable, Sendable {
     public var pitch: Float
     /// Meters from the eye to the pivot.
     public var distance: Float
+    /// In a 2D or isometric scene: world units from the bottom to the top of the view (it has no perspective).
+    public var height: Float?
 
     init(_ camera: EditorCamera) {
         pivot = camera.pivot
         eye = camera.eye
-        yaw = camera.yaw
-        pitch = camera.pitch
+        switch camera.mode {
+        case .threeD: (yaw, pitch) = (camera.yaw, camera.pitch)
+        case .twoD, .isometric2D: (yaw, pitch) = (0, 0)
+        case .isometric: (yaw, pitch) = (.pi / 4, asinf(-SceneMode.isometricForward.y))
+        }
         distance = camera.distance
+        height = camera.isFlat ? camera.viewHeight : nil
     }
 }
 
@@ -44,7 +50,7 @@ public enum ViewHomeCommand: EditorCommand {
     public static let title = "Return to Origin"
     public static let doc = """
         Puts the Scene view's camera back on its default view of the origin (Home key, View menu): pivot [0, 0.5, 0], \
-        the default yaw and pitch, 15 m away. `pivot` and `distance` aim it elsewhere from the same angle. Returns the \
+        the default yaw and pitch, 15 m away (a 2D or isometric scene: its fixed angle at [0, 0, 0]). `pivot` and `distance` aim it elsewhere from the same angle. Returns the \
         camera. Needs the editor window.
         """
     public static let isIdempotent = true
