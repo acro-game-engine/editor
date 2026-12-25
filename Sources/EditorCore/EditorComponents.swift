@@ -125,6 +125,7 @@ public enum EditorComponentCatalog {
         register(KeyboardMover.self) { KeyboardMover() }
         register(FieldAnimator.self) { FieldAnimator(tracks: [.wave("Transform.position.y", amplitude: 0.25, frequency: 0.5)]) }
         register(LightFlicker.self) { LightFlicker() }
+        ComponentRegistry.register(TilemapLayerSprites.self)  // placed tilemaps' ySort layers
         register(TilemapMotion.self) { TilemapMotion(parallax: Vec2(0.5, 0.5)) }
         register(CameraPath.self) { CameraPath() }
         // A third-person rig; pick its target (it follows its own entity until then).

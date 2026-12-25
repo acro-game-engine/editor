@@ -8,6 +8,7 @@ import Foundation
 extension EditorApp {
     /// Brings the panels up to date with the session, as every frame does after input.
     public func syncPanels() {
+        syncSceneMode()
         if isLauncherShown { launcher.sync() }
         hierarchy.sync()
         assetBrowser.sync()

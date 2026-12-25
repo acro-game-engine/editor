@@ -22,7 +22,7 @@ public enum BuiltinCommands {
         PlaytestStartCommand.self, PlaytestAssertCommand.self, PlaytestResultCommand.self, PlaytestSaveCommand.self,
         PlaytestStopCommand.self, PlaytestRunCommand.self,
         ToolSetCommand.self, ToolSnappingCommand.self,
-        ProjectOpenCommand.self, ProjectNewCommand.self, ProjectCloseCommand.self, WindowNewCommand.self,
+        SceneSetModeCommand.self, ProjectOpenCommand.self, ProjectNewCommand.self, ProjectCloseCommand.self, WindowNewCommand.self,
         LayoutResetCommand.self, ViewAppearanceCommand.self, ViewFrameSelectionCommand.self, ViewHomeCommand.self, ViewGoToCommand.self,
         ViewScreenshotCommand.self, ViewPickCommand.self, SceneRaycastCommand.self,
         SelectionSetCommand.self, SelectionClearCommand.self, SelectionGetCommand.self,
@@ -85,21 +85,24 @@ public struct EntitiesResult: Codable, Equatable, Sendable {
 
 public enum SceneNewCommand: EditorCommand {
     public struct Arguments: Codable, Equatable, Sendable {
-        /// "empty" (default): no entities at all. "starter": a camera, a sun, a floor and a few primitives.
+        /// "empty" (default): no entities at all. "starter": a camera, a sun, a floor and a few primitives. "2d", "isometric2d" (flat art on a diamond grid) or "isometric" (3D objects): such a scene with its orthographic camera (isometric: and a sun).
         public var template: String?
         public init(template: String? = nil) { self.template = template }
     }
 
     public static let id: CommandID = "scene.new"
     public static let title = "New Scene"
-    public static let doc = "Replaces the open scene with a new one: an empty scene with no entities (default) or, with `template: \"starter\"`, the starter scene (a camera, a sun, a floor and a few primitives). Clears the undo history; unsaved changes are lost. Not while playing."
+    public static let doc = "Replaces the open scene with a new one: an empty scene with no entities (default) or, with `template: \"starter\"`, the starter scene (a camera, a sun, a floor and a few primitives), or with \"2d\" a 2D scene (an orthographic camera looking at the XY plane; see scene.setMode) \"isometric2d\" a 2D scene on a diamond grid or \"isometric\" one for 3D objects seen from the isometric angle. Clears the undo history; unsaved changes are lost. Not while playing."
     public static let isDestructive = true
     public static func isAvailable(in session: EditorSession) -> Bool { !session.isPlaying }
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> NoResult {
         switch arguments.template ?? "empty" {
         case "starter": try session.commands.check(session.newDocument(), title)
         case "empty": try session.commands.check(session.newDocument(empty: true), title)
-        default: throw CommandError.failed("Unknown scene template '\(arguments.template ?? "")': use \"starter\" or \"empty\"")
+        case "2d": try session.commands.check(session.newDocument(mode: .twoD), title)
+        case "isometric2d": try session.commands.check(session.newDocument(mode: .isometric2D), title)
+        case "isometric": try session.commands.check(session.newDocument(mode: .isometric), title)
+        default: throw CommandError.failed("Unknown scene template '\(arguments.template ?? "")': use \"starter\", \"2d\", \"isometric2d\", \"isometric\" or \"empty\"")
         }
         return NoResult()
     }

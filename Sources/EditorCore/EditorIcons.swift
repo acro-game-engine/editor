@@ -73,6 +73,7 @@ public enum EditorIcons {
         FieldAnimator.componentName: "sliders-horizontal",
         LightFlicker.componentName: "gauge",
         TilemapMotion.componentName: "layers",
+        TilemapLayerSprites.componentName: "layers",
         CameraPath.componentName: "orbit",
         CameraRig.componentName: "camera-rig",
         BehaviorTreeRunner.componentName: "bot",

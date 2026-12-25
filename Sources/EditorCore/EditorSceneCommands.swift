@@ -105,6 +105,8 @@ public enum SceneHierarchyCommand: EditorCommand {
     }
 
     public struct Result: Codable, Equatable, Sendable {
+        /// "2d" (in the XY plane, orthographic), "isometric2d" (the same on a diamond grid), "isometric" (on the ground, orthographic) or "3d"; `scene.setMode` changes it.
+        public var mode: SceneMode
         public var entities: [HierarchyNode]
     }
 
@@ -117,7 +119,7 @@ public enum SceneHierarchyCommand: EditorCommand {
     public static func run(_ arguments: Arguments, in session: EditorSession) throws -> Result {
         let world = session.world
         let roots = try arguments.root.map { [try world.require($0)] } ?? world.roots
-        return Result(entities: roots.compactMap { session.hierarchyNode($0, depth: arguments.depth ?? .max) })
+        return Result(mode: world.sceneMode, entities: roots.compactMap { session.hierarchyNode($0, depth: arguments.depth ?? .max) })
     }
 }
 

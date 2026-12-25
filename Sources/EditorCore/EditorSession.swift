@@ -39,7 +39,7 @@ public enum EntityTemplate: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    @MainActor func components(at position: Vec3) -> [any Component] {
+    @MainActor func components(at position: Vec3, in mode: SceneMode = .threeD) -> [any Component] {
         let transform = Transform(position: position)
         switch self {
         case .empty: return [transform]
@@ -50,6 +50,8 @@ public enum EntityTemplate: String, CaseIterable, Codable, Sendable {
         case .capsule: return [transform, MeshRenderer(mesh: .capsule)]
         case .cone: return [transform, MeshRenderer(mesh: .cone)]
         case .torus: return [transform, MeshRenderer(mesh: .torus)]
+        case .camera where mode.isPlanar: return StarterScene.camera2D(at: position, sortsSpritesByY: mode == .isometric2D)
+        case .camera where mode == .isometric: return StarterScene.cameraIsometric(at: position)
         case .camera: return [Transform.looking(from: position + Vec3(0, 3, 8), at: position), Camera()]
         }
     }
@@ -483,12 +485,12 @@ public final class EditorSession {
     /// Starts a new untitled scene. `logs` false: quietly (behind the launcher, where nobody sees
     /// it; a project created there then logged "New scene" a second time).
     @discardableResult
-    public func newDocument(empty: Bool = false, logs: Bool = true) -> Bool {
+    public func newDocument(empty: Bool = false, mode: SceneMode = .threeD, logs: Bool = true) -> Bool {
         guard !refuseWhilePlaying("New") else { return false }
         onWillReplaceWorld?()
         failedSceneOpen = nil
-        document.newDocument(empty: empty)
-        if logs { log.info("New scene") }
+        document.newDocument(empty: empty, mode: mode)
+        if logs { log.info(mode == .threeD ? "New scene" : "New \(mode.title) scene") }
         changed()
         return true
     }
@@ -1189,7 +1191,7 @@ public final class EditorSession {
                        parent: EntityID? = nil) -> EntityID? {
         do {
             let parentEntity = try parent.map { try world.require($0) }
-            let command = try SpawnCommand(components: template.components(at: position), name: name ?? uniqueName(template.title),
+            let command = try SpawnCommand(components: template.components(at: position, in: world.sceneMode), name: name ?? uniqueName(template.title),
                                            parent: parentEntity, in: world, label: "Create \(template.title)")
             guard perform(command) else { return nil }
             selection.set(command.rootIDs)

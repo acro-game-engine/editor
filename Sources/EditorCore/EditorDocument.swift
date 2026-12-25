@@ -36,11 +36,19 @@ public final class EditorDocument {
 
     // MARK: New / Open / Save
 
-    /// Replaces the contents with the starter scene (or nothing, when `empty`). The new document is clean (nothing to
+    /// Replaces the contents with the starter scene of `mode` (or nothing, when `empty`). The new document is clean (nothing to
     /// save until it is edited) and has no file yet.
-    public func newDocument(empty: Bool = false) {
+    public func newDocument(empty: Bool = false, mode: SceneMode = .threeD) {
         clearWorld()
-        if !empty { StarterScene.build(in: world) }
+        world.sceneMode = mode
+        if !empty {
+            switch mode {
+            case .threeD: StarterScene.build(in: world)
+            case .twoD: StarterScene.build2D(in: world)
+            case .isometric2D: StarterScene.build2D(in: world, sortsSpritesByY: true)
+            case .isometric: StarterScene.buildIsometric(in: world)
+            }
+        }
         url = nil
         region = nil
         finishReload()
@@ -51,6 +59,7 @@ public final class EditorDocument {
     package func loadForPlayHost(_ data: Data, url: URL?) throws {
         clearWorld()
         _ = try world.load(data)
+        world.sceneMode = SceneMode(sceneFile: data)
         self.url = url
         region = nil
         finishReload()
@@ -65,6 +74,7 @@ public final class EditorDocument {
         _ = try scratch.load(data)
         clearWorld()
         _ = try world.load(data)
+        world.sceneMode = SceneMode(sceneFile: data)
         self.url = url
         region = nil
         finishReload()
@@ -91,6 +101,7 @@ public final class EditorDocument {
         _ = try scratch.load(data)
         clearWorld()
         _ = try world.load(data)
+        world.sceneMode = SceneMode(sceneFile: data)
         self.url = url
         region = nil
         finishReload()
@@ -115,6 +126,7 @@ public final class EditorDocument {
 
     private func clearWorld() {
         for root in world.roots { world.despawn(root) }
+        world.sceneMode = .threeD
     }
 
     private func finishReload() {
@@ -147,6 +159,43 @@ public enum StarterScene {
     /// Material keys the scene uses besides `default`; the host registers them with its renderer.
     public static let checkerMaterial = MaterialHandle("checker")
     public static let skyColor = Vec3(0.55, 0.62, 0.74)
+
+    /// Where a 2D scene's camera sits in front of the XY plane, and how much of it it shows.
+    public static let cameraDepth2D: Float = 10
+    public static let cameraHeight2D: Float = 10
+
+    /// The camera a 2D scene gets, looking at (x, y) of `position`.
+    static func camera2D(at position: Vec3 = .zero, sortsSpritesByY: Bool = false) -> [any Component] {
+        [Transform(position: Vec3(position.x, position.y, cameraDepth2D)),
+         Camera(near: 0.1, far: 200, clearColor: Vec4(0.09, 0.12, 0.18, 1), isOrthographic: true, orthographicHeight: cameraHeight2D,
+                sortsSpritesByY: sortsSpritesByY)]
+    }
+
+    /// How far an isometric camera stands back from the ground it looks at.
+    public static let cameraDepthIsometric: Float = 50
+
+    /// The camera an isometric scene gets, looking down at `position`.
+    static func cameraIsometric(at position: Vec3 = .zero) -> [any Component] {
+        [Transform(position: position - SceneMode.isometricForward * cameraDepthIsometric, rotation: .lookRotation(forward: SceneMode.isometricForward)),
+         Camera(near: 0.1, far: 200, clearColor: Vec4(skyColor, 1), isOrthographic: true, orthographicHeight: 12)]
+    }
+
+    /// A new isometric scene: an orthographic camera looking down at the origin, and a sun.
+    @MainActor
+    public static func buildIsometric(in world: World) {
+        let camera = world.spawn(Name("Main Camera"))
+        for component in cameraIsometric() { world.add(component, to: camera) }
+        _ = world.spawn(Name("Sun"), Transform(position: Vec3(-4, 6, -3), rotation: .lookRotation(forward: Vec3(-0.35, -0.8, -0.6))),
+                        DirectionalLight(intensity: 1.3, shadowExtent: 60))
+        _ = world.spawn(Name("Environment"), SceneEnvironment())
+    }
+
+    /// A new 2D scene: an orthographic camera looking at the origin of the XY plane.
+    @MainActor
+    public static func build2D(in world: World, sortsSpritesByY: Bool = false) {
+        let camera = world.spawn(Name("Main Camera"))
+        for component in camera2D(sortsSpritesByY: sortsSpritesByY) { world.add(component, to: camera) }
+    }
 
     @MainActor
     public static func build(in world: World) {

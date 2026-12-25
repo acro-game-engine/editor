@@ -4,6 +4,32 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.36.0] - 2026-12-25
+
+### Added
+
+- **2D scenes**: a scene is now 2D, 2D isometric, 3D isometric or 3D, saved in its file. In a 2D scene the Scene view looks
+  straight at the XY plane without perspective, over an XY grid whose spacing follows the zoom. Any
+  camera drag (right, middle, Alt + left) pans, the wheel zooms at the pointer, and WASD moves the view.
+  The rotate gizmo only turns in the plane, new entities and dropped assets land on it, and new
+  cameras are orthographic. The toolbar's mode button (also View › Scene Mode) switches the open
+  scene and its main camera, as one undo step; New Scene in the Files panel asks for the mode. MCP:
+  `scene.setMode`, `scene.new {template: "2d"}`, and `mode` in `scene.hierarchy`.
+- **2D isometric scenes** for flat isometric art: a 2D scene on a grid of diamonds that matches its tilemap (1 x 0.5 units without one). Snapping
+  moves things to the center of a cell, new objects land on one, and the camera draws sprites lower down
+  in front (`Camera.sortsSpritesByY`; set a sprite's pivot at its feet).
+- **Isometric tilemaps**: the Tilemap Builder paints diamond cells, with tiles that stand taller than their
+  cell. New Tilemap makes one in a 2D isometric scene (or `tilemap.new {layout: "isometric"}`), with a starter
+  tile set of floors, water, blocks, trees and props. A layer's `ySort` draws its tiles among the sprites, so
+  characters walk behind and in front of walls.
+- **3D isometric scenes** for 3D objects: the same panning and zooming without perspective, but looking down at the
+  ground from the isometric angle, with the floor grid following the zoom and the full move, rotate
+  and scale gizmos. The game camera is orthographic at the same angle.
+
+### Changed
+
+- **The 2D Platformer template opens as a 2D scene**, with an orthographic camera looking straight at the level.
+
 ## [1.35.0] - 2026-12-21
 
 ### Removed

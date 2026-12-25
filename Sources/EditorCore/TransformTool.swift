@@ -46,6 +46,7 @@ public final class TransformTool: ViewportTool {
         gizmo.snapping.translateStep = context.snapSteps.translateStep
         gizmo.snapping.rotateDegrees = context.snapSteps.rotateDegrees
         gizmo.snapping.scaleStep = context.snapSteps.scaleStep
+        gizmo.snapping.diamondCell = context.snapSteps.diamondCell
         let view = ViewportProjection(context.view, size: context.viewportSize, pixelScale: context.pixelScale)
         let world = context.world
         let selection = context.selection.entities(in: world)

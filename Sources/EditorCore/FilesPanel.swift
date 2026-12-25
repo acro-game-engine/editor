@@ -20,7 +20,7 @@ public final class FilesPanel {
     public var onOpen: ((ProjectFile) -> Void)?
     /// Makes a scene named in the name bar (the app asks first when the open one has unsaved
     /// changes); nil runs `files.newScene` directly.
-    public var onNewScene: ((String) -> Void)?
+    public var onNewScene: ((String, SceneMode) -> Void)?
 
     /// What the name bar makes.
     public enum NewKind: Sendable { case scene, script }
@@ -28,6 +28,8 @@ public final class FilesPanel {
     public private(set) var naming: NewKind?
     private let nameBar: HStack
     private let nameField: TextField
+    /// 2D or 3D, for a new scene (starts as the open scene's).
+    let modePicker: Dropdown
     private let createButton: Button
     /// The header's New Scene, New Script and Refresh: they need a project.
     private let headerButtons: [Button]
@@ -79,7 +81,10 @@ public final class FilesPanel {
         createButton = Button("Create", role: .primary, name: "confirmNewFile")
         let cancelButton = Button("Cancel", name: "cancelNewFile")
         cancelButton.command = FilesListCommand.id.rawValue
-        nameBar = HStack(spacing: 4, [nameField, createButton, cancelButton])
+        modePicker = Dropdown(options: Self.modes.map(\.title), selectedIndex: 0, name: "newSceneMode") { _ in }
+        modePicker.tooltip = "3D; 2D: seen straight on without perspective; 2D isometric: flat art on a diamond grid; or 3D isometric: 3D objects seen from a fixed angle without perspective"
+        modePicker.command = FilesNewSceneCommand.id.rawValue
+        nameBar = HStack(spacing: 4, [nameField, modePicker, createButton, cancelButton])
         nameBar.isHidden = true
 
         headerButtons = [newSceneButton, newScriptButton, refreshButton]
@@ -170,6 +175,8 @@ public final class FilesPanel {
     /// The row showing `path` (a `ProjectFile.path`, or a folder's).
     public func node(for path: String) -> TreeNode? { nodes[path] }
 
+    static let modes: [SceneMode] = [.threeD, .twoD, .isometric2D, .isometric]
+
     /// Shows the name bar for a new scene or script.
     public func startNaming(_ kind: NewKind) {
         naming = kind
@@ -179,6 +186,8 @@ public final class FilesPanel {
         createButton.command = command.rawValue
         createButton.title = kind == .scene ? "Create Scene" : "Create Script"
         nameField.text = ""
+        modePicker.isHidden = kind != .scene
+        modePicker.select(Self.modes.firstIndex(of: session.world.sceneMode) ?? 0)
         nameBar.isHidden = false
         nameField.context?.focus(nameField)
     }
@@ -195,7 +204,12 @@ public final class FilesPanel {
         stopNaming()
         switch kind {
         case .scene:
-            if let onNewScene { onNewScene(name) } else { session.run(FilesNewSceneCommand.self, .init(name: name)) }
+            let mode = Self.modes[modePicker.selectedIndex ?? 0]
+            if let onNewScene {
+                onNewScene(name, mode)
+            } else {
+                session.run(FilesNewSceneCommand.self, .init(name: name, template: mode.newSceneTemplate))
+            }
         case .script:
             session.run(ScriptNewCommand.self, .init(name: name))
         }
