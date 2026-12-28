@@ -135,7 +135,7 @@ public enum ProjectChoices {
     /// folder), else the nearest `Package.swift` at or above the project folder.
     public static func package(for project: Project) -> URL? {
         if let path = project.settings.game?.package {
-            let url = URL(fileURLWithPath: path, relativeTo: project.root).standardizedFileURL
+            let url = project.resolve(path)
             return FileManager.default.fileExists(atPath: url.appendingPathComponent("Package.swift").path) ? url : nil
         }
         return GameModuleBuilder.findPackage(from: project.root)

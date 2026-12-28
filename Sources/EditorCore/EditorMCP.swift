@@ -423,10 +423,23 @@ public final class EditorMCP: MCPToolProvider, MCPResourceProvider {
         }
         // Finishes after a frame or more (a screenshot): answer when the future is fulfilled.
         guard let outcome = future.outcome else {
-            let deadline = ContinuousClock.now + .seconds(20)
+            var deadline = ContinuousClock.now + .seconds(20), reported = 0
+            let started = Date()
             return .pending { [weak self] context in
                 guard let self else { return .error("\(title): the editor went away") }
                 if let outcome = future.outcome { return toolResult(outcome, title: title, logSince: mark) }
+                // A build takes as long as it takes: say how far it is, and wait for it.
+                if Self.building.contains(id), let job = session.jobs.first {
+                    if context.isCancelled { return .error("\(title): stopped waiting; it goes on in the editor (game.info has its progress)") }
+                    deadline = .now + .seconds(20)
+                    // In seconds waited: progress has to increase, and a build may not know its share yet.
+                    let waited = Int(Date().timeIntervalSince(started))
+                    if waited > reported {
+                        reported = waited
+                        context.progress(Double(waited), total: job.remaining.map { Double(waited) + max($0.rounded(), 1) }, message: "\(job.text) (\(job.numbers))")
+                    }
+                    return nil
+                }
                 if context.isCancelled || ContinuousClock.now > deadline {
                     return .error("\(title) timed out (no frame was rendered; is the window minimized?)")
                 }
@@ -461,6 +474,9 @@ public final class EditorMCP: MCPToolProvider, MCPResourceProvider {
             return nil
         }
     }
+
+    /// Commands that finish when a build does.
+    static let building: Set<CommandID> = [GameReloadCommand.id, GameLoadCommand.id, GameBuildCommand.id, GameBuildServerCommand.id, GamePlayInBrowserCommand.id]
 
     /// The commands an `edit.batch` call runs, so the checks see what is inside it.
     static func nestedCommands(_ name: String, _ arguments: JSON) -> [CommandID] {

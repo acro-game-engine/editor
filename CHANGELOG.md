@@ -4,6 +4,26 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.37.0] - 2026-12-28
+
+### Added
+
+- **Progress and time left for slow work**: while game code is built, a game is exported, engine modules are
+  prepared, an update installs or assets are imported, the status bar shows what it is doing ("Compiling
+  EngineRendering"), a bar that keeps moving, the time it has run and about how long is left. The estimate comes from
+  how long the same kind of build took before (`job-durations.json`, beside the prefs); the first time, from the
+  build's own output, so it is rougher. A build that takes longer than usual, or has printed nothing for minutes,
+  says so, and so does one that waits for another build of the same package.
+- `game.info` reports the running build's `progress`, and AI clients waiting for a build get progress notifications.
+
+### Fixed
+
+- **The editor froze when an export started while another build ran**: it looked up the engine's package with
+  `swift package` on the main thread, which waits for that build. The export now does it in the background.
+- **Exports of a project you just created went into the folder beside it** (until it was opened again).
+- `game.build`, `game.reload` and the other build tools failed for AI clients after 20 seconds ("timed out (no frame
+  was rendered…)") while the build went on. They now wait for the build.
+
 ## [1.36.0] - 2026-12-25
 
 ### Added

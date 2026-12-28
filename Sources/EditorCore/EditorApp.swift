@@ -446,6 +446,7 @@ public final class EditorApp: Game, EditorHost {
             } catch {
                 session.log.warning("Ignoring unreadable editor prefs at \(url.path): \(error)")
             }
+            session.jobDurations = JobDurations(url: url.deletingLastPathComponent().appendingPathComponent("job-durations.json"))
             if !options.deterministic, options.recovery, ProcessInfo.processInfo.environment["EDITOR_RECOVERY"] != "0" {
                 session.recovery = EditorRecovery(session: session, folder: url.deletingLastPathComponent().appendingPathComponent("Recovery", isDirectory: true))
             }

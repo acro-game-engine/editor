@@ -180,6 +180,8 @@ public final class EditorGameModule {
     public var isConfigured: Bool { settings != nil }
     /// Whether a build or reload is running (or waiting for the engine modules).
     public var isBusy: Bool { job != nil || pendingReload != nil }
+    /// How far the running build is (nil: none, or it waits for the engine modules, whose own progress shows).
+    public var progress: JobProgress? { job?.tracker.progress() }
     /// Whether a reload waits for the engine modules to be prepared.
     public var isWaitingForEngineModules: Bool { pendingReload != nil }
     /// Whether saving the game's sources reloads it (GameSourceWatch.swift): a target is
@@ -429,6 +431,7 @@ public final class EditorGameModule {
         }
         if let job, job.isDone {
             self.job = nil
+            if job.outcome.build?.succeeded == true, job.outcome.error == nil { job.tracker.finish(session.jobDurations) }
             if job.settings != settings || job.base.path != baseURL.path {
                 // Built for the project that was open when it started: don't load it into this one.
                 session.log.info("Game: discarded a build for the previously open project")
@@ -473,12 +476,13 @@ public final class EditorGameModule {
     private func startJob(future: CommandFuture<GameReloadReport>, start: Date, output: URL, copy: Bool = false,
                           _ work: @escaping @Sendable (ReloadJob.Outcome) -> Void) {
         let job = ReloadJob(future: future, start: start, outcome: ReloadJob.Outcome(output: output, copy: copy),
-                            settings: settings, base: baseURL)
+                            settings: settings, base: baseURL,
+                            tracker: JobTracker(title: "Building game code", key: "game", project: baseURL.path, durations: session.jobDurations, start: start))
         self.job = job
         onChange?()
         let outcome = job.outcome
         DispatchQueue.global(qos: .userInitiated).async {
-            work(outcome)
+            job.tracker.observing { work(outcome) }
             job.markDone()
         }
     }
@@ -776,7 +780,7 @@ public final class EditorGameModule {
         GameInfoResult(
             configured: settings != nil, settings: settings, loaded: loaded != nil, module: loaded?.module.name,
             summary: loaded?.module.summary, components: registeredNames, systems: loaded?.module.systems.map(\.name) ?? [],
-            library: loaded?.sourceURL.path, busy: isBusy, lastError: lastError,
+            library: loaded?.sourceURL.path, busy: isBusy, progress: progress ?? session.gameExport.progress, lastError: lastError,
             diagnostics: lastDiagnostics.isEmpty ? nil : lastDiagnostics, lastReport: lastReport,
             unresolved: session.world.unresolvedComponentCounts())
     }
@@ -812,10 +816,12 @@ private final class ReloadJob: @unchecked Sendable {
     /// The game and folder it was started for (another project may be open when it finishes).
     let settings: GameModuleSettings?
     let base: URL
+    let tracker: JobTracker
     private let lock = NSLock()
     private var done = false
 
-    init(future: CommandFuture<GameReloadReport>, start: Date, outcome: Outcome, settings: GameModuleSettings?, base: URL) {
+    init(future: CommandFuture<GameReloadReport>, start: Date, outcome: Outcome, settings: GameModuleSettings?, base: URL, tracker: JobTracker) {
+        self.tracker = tracker
         self.future = future
         self.start = start
         self.outcome = outcome
@@ -842,6 +848,8 @@ public struct GameInfoResult: Codable, Equatable, Sendable {
     public var library: String?
     /// Whether a build or reload is running.
     public var busy: Bool
+    /// How far that build is, or a running game.build.
+    public var progress: JobProgress?
     public var lastError: String?
     /// The last failed build's compiler errors with file, line and column (nil: none).
     public var diagnostics: [GameBuildDiagnostic]?

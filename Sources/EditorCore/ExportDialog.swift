@@ -467,7 +467,7 @@ public final class ExportDialog: Widget {
         guard let project = session.project else { return nil }
         if let output = choice.output {
             let expanded = output.hasPrefix("~") ? NSString(string: output).expandingTildeInPath : output
-            return URL(fileURLWithPath: expanded, relativeTo: project.root).standardizedFileURL
+            return project.resolve(expanded)
         }
         return GameExporter.defaultOutput(for: project, platform: choice.platform, configuration: choice.configuration,
                                           architecture: choice.architecture, iosTarget: choice.iosTarget)

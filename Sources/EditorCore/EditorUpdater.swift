@@ -112,6 +112,7 @@ public final class EditorUpdater {
         private var samples: [(time: Double, bytes: Int)] = []
         var futures: [CommandFuture<EngineUpdateStatus>] = []
         let installs: Bool
+        let start = Date()
         init(installs: Bool) { self.installs = installs }
         func finish(_ value: Result<(EngineRelease, StagedEngineUpdate?), any Error>) { lock.lock(); outcome = value; lock.unlock() }
         func take() -> Result<(EngineRelease, StagedEngineUpdate?), any Error>? { lock.lock(); defer { lock.unlock() }; return outcome }
@@ -146,6 +147,9 @@ public final class EditorUpdater {
         guard let job, job.installs else { return nil }
         return job.currentProgress ?? EngineUpdateProgress(step: .checking)
     }
+
+    /// How long the running install has taken.
+    var installSeconds: Double { job.map { Date().timeIntervalSince($0.start) } ?? 0 }
 
     /// When the last check or install finished looking up the release.
     public private(set) var lastChecked: Date?
