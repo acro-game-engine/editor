@@ -293,6 +293,11 @@ public final class EditorSession {
     public var engineModules = EngineModulesPreparation.shared
     /// Build Game (EditorBuildGame.swift): cooking and exporting in the background.
     public private(set) lazy var gameExport = EditorGameExport(session: self)
+    /// How long builds and exports took before, to estimate the next ones (JobProgress.swift); the
+    /// app keeps them beside its prefs.
+    public var jobDurations = JobDurations()
+    /// The imports running now: since when, the most that were pending, and how many still are.
+    var importRun: (start: Date, total: Int, left: Int)?
     /// Engine updates: update.check / update.install / update.restart (EditorUpdater.swift).
     public private(set) lazy var updater = EditorUpdater(session: self)
     /// Keeps unsaved work recoverable after a crash (EditorRecovery.swift); set by the app when
@@ -410,6 +415,7 @@ public final class EditorSession {
             log.error("Play: running without the game code: its components and systems don't run. \(reason)")
         }
         gameExport.poll()
+        trackImports()
         updater.poll()
         if let host = playHost {
             tickOutOfProcess(host, dt: dt)

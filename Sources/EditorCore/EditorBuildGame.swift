@@ -370,6 +370,8 @@ public final class EditorGameExport {
     }
 
     public var isBusy: Bool { job != nil }
+    /// How far the running export is (nil: none).
+    public var progress: JobProgress? { job?.tracker.progress() }
 
     func start(_ arguments: GameBuildCommand.Arguments) throws -> CommandFuture<GameBuildResult> {
         guard let assets = session.assets, let project = session.project else { throw CommandError.failed("No project is open") }
@@ -386,10 +388,14 @@ public final class EditorGameExport {
         let architecture = arguments.architecture ?? .current
         // The web ships every family unless one is asked for (the project's textureFamily is for native builds).
         let target = CookTarget(platform: platform, textureFamily: arguments.textureFamily ?? (platform == .web ? nil : build.textureFamily))
-        let output = arguments.output.map { URL(fileURLWithPath: $0, relativeTo: project.root).standardizedFileURL }
+        let output = arguments.output.map { project.resolve($0) }
         let start = Date()
         let future = CommandFuture<GameBuildResult>()
-        let job = ExportJob()
+        let job = ExportJob(tracker: JobTracker(
+            title: arguments.cookOnly == true ? "Cooking the game" : "Exporting the game",
+            key: "\(arguments.cookOnly == true ? "cook" : "export") \(platform.rawValue) \(architecture.rawValue) \(configuration.rawValue)"
+                + "\(arguments.docker == true ? " docker" : "")", project: project.root.path,
+            durations: session.jobDurations, start: start))
         assets.waitForAll()  // what the editor is importing now goes in as imported
         if arguments.cookOnly == true {
             var options = CookOptions(scenes: scenes, include: build.include ?? [], target: target,
@@ -514,7 +520,7 @@ public final class EditorGameExport {
         var scenes = arguments.scenes ?? project.settings.build?.scenes ?? []
         if scenes.isEmpty, let url = session.document.url { scenes = [project.assetPath(for: url) ?? url.path] }
         request.scenes = scenes.isEmpty ? nil : scenes
-        request.output = arguments.output.map { URL(fileURLWithPath: $0, relativeTo: project.root).standardizedFileURL }
+        request.output = arguments.output.map { project.resolve($0) }
         let game = session.gameModule.settings
         var prepared: [(BuildArchitecture, GameExporter)] = []
         for architecture in request.architectures {
@@ -536,7 +542,10 @@ public final class EditorGameExport {
                          + prepared.map(\.0.rawValue).joined(separator: ", "))
         let start = Date()
         let future = CommandFuture<GameBuildResult>()
-        let job = ExportJob()
+        let job = ExportJob(tracker: JobTracker(
+            title: "Exporting the game server",
+            key: "server \(prepared.map(\.0.rawValue).joined(separator: "+"))\(request.image ? " image" : "")", project: project.root.path,
+            durations: session.jobDurations, start: start))
         let image = request.image && request.platform == .linux
         let exporters = prepared
         run(job, future: future) { progress in
@@ -661,7 +670,7 @@ public final class EditorGameExport {
         lastError = nil
         onChange?()
         DispatchQueue.global(qos: .userInitiated).async {
-            let outcome = Result { try work { job.post($0) } }
+            let outcome = job.tracker.observing { Result { try work { job.post($0); job.tracker.setStep($0) } } }
             job.finish(outcome)
         }
     }
@@ -677,6 +686,7 @@ public final class EditorGameExport {
         self.job = nil
         switch outcome {
         case .success(let result):
+            job.tracker.finish(session.jobDurations)
             lastResult = result
             session.log.info("Build: done: \(result.outputPath)")
             if let urls = result.urls, let first = urls.first {
@@ -765,11 +775,14 @@ final class EditorWebServer: @unchecked Sendable {
 
 /// One background export: progress lines and the outcome, handed to the main actor by `take`.
 private final class ExportJob: @unchecked Sendable {
+    let tracker: JobTracker
     private let lock = NSLock()
     private var lines: [String] = []
     private var outcome: Result<GameBuildResult, any Error>?
     /// Main actor only.
     nonisolated(unsafe) var future: CommandFuture<GameBuildResult>?
+
+    init(tracker: JobTracker) { self.tracker = tracker }
 
     func post(_ line: String) { lock.withLock { lines.append(line) } }
     func finish(_ outcome: Result<GameBuildResult, any Error>) { lock.withLock { self.outcome = outcome } }

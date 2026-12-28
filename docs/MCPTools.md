@@ -3298,6 +3298,7 @@ Result:
 - `library?`: string
 - `loaded`: boolean
 - `module?`: string
+- `progress?`: {elapsed: number, fraction?: number, note?: string, remaining?: number, step?: string, title: string}
 - `settings?`: {buildCommand?: [string], library?: string, package?: string, target?: string, watch?: boolean}
 - `summary?`: string
 - `systems`: [string]

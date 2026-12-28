@@ -217,16 +217,23 @@ final class StatusBar {
         self.app = app
         let theme = app.ui?.theme ?? UITheme()
         aiStatus.tooltip = "AI clients (MCP): what they are doing; the Activity panel lists every call"
-        view = HStack(spacing: 12, padding: EdgeInsets(horizontal: 10, vertical: 3), name: "statusBar", [buildStatus, Spacer(), aiStatus])
+        view = HStack(spacing: 12, padding: EdgeInsets(horizontal: 10, vertical: 3), name: "statusBar", [buildStatus, buildBar, buildNumbers, Spacer(), aiStatus])
         view.background = theme.panelBackground
         refresh()
     }
 
-    /// "Building game code…" / "Exporting the game…" while a build runs.
+    /// "Building game code: Compiling Game", "Exporting the game: Writing MyGame.app" while a slow job runs (JobProgress.swift).
     let buildStatus: Label = {
         let label = Label("", role: .caption, name: "buildStatus")
-        label.tooltip = "Game code, a game export or the engine modules for your Swift toolchain are being built; progress is on the console"
+        label.tooltip = "What the editor is working on in the background; the console has the details"
         label.icon = EditorIcons.named("hammer")
+        return label
+    }()
+    let buildBar = JobProgressBar(name: "buildProgress")
+    /// "38% · 1:12 · about 2 min left".
+    let buildNumbers: Label = {
+        let label = Label("", role: .caption, name: "buildNumbers")
+        label.tooltip = "How far it is, how long it has run, and about how long is left (from its speed and from earlier builds)"
         return label
     }()
 
@@ -235,8 +242,16 @@ final class StatusBar {
         let building = Self.buildingStatus(app: app)
         let hidden = status == nil && building == nil
         if view.isHidden != hidden { view.isHidden = hidden }
-        if buildStatus.isHidden != (building == nil) { buildStatus.isHidden = building == nil }
-        if let building, buildStatus.text != building { buildStatus.text = building }
+        for widget in [buildStatus, buildBar, buildNumbers] as [Widget] where widget.isHidden != (building == nil) { widget.isHidden = building == nil }
+        if let building {
+            if buildStatus.text != building.text { buildStatus.text = building.text }
+            let numbers = building.job.numbers
+            if buildNumbers.text != numbers { buildNumbers.text = numbers }
+            let color = building.job.note != nil ? app.ui.theme.warningColor : nil
+            if buildNumbers.color != color { buildNumbers.color = color }
+            buildBar.fraction = building.job.fraction.map { Float($0) }
+            buildBar.animate()
+        }
         if aiStatus.isHidden != (status == nil) { aiStatus.isHidden = status == nil }
         guard let status else { return }
         if aiStatus.text != status.text { aiStatus.text = status.text }
@@ -249,16 +264,14 @@ final class StatusBar {
         if aiStatus.color != color { aiStatus.color = color }
     }
 
-    /// What is being built, or nil.
-    static func buildingStatus(app: EditorApp) -> String? {
-        let session = app.session
-        if let preparing = session.engineModules.status.statusText {
-            return session.pendingPlay != nil ? preparing + " Play starts after it" : preparing
-        }
-        if session.pendingPlay != nil { return "Building game code… Play starts when it is loaded" }
-        if session.gameModule.isBusy { return "Building game code…" }
-        if session.gameExport.isBusy { return "Exporting the game…" }
-        return nil
+    /// The job to show, as "Building game code: Compiling Game", and its progress; nil when nothing runs.
+    static func buildingStatus(app: EditorApp) -> (text: String, job: JobProgress)? {
+        let session = app.session, jobs = session.jobs
+        guard let job = jobs.first else { return nil }
+        var text = job.text
+        if session.pendingPlay != nil, session.gameModule.isBusy { text += " (Play starts after it)" }
+        if jobs.count > 1 { text += " (+\(jobs.count - 1) more)" }
+        return (text, job)
     }
 
     /// The status text and whether an agent is acting right now; nil without an MCP server.
@@ -282,5 +295,51 @@ final class StatusBar {
         }
         if session.aiSettings.readOnly { text += " · read-only" }
         return (text, acting, mcp.server.clientCount > 0 || running != nil)
+    }
+}
+
+/// The status bar's progress bar: filled to `fraction` with a glint moving over it, or, while
+/// that isn't known, a segment sweeping across. Either way it moves only while the editor runs.
+@MainActor
+final class JobProgressBar: Widget {
+    var fraction: Float?
+    private var drawnStep = -1
+
+    override init(name: String) {
+        super.init(name: name)
+        isHitTestable = false
+    }
+
+    override var accessibilityRole: UIAccessibilityRole { .progressBar }
+    override var accessibilityValue: String? { fraction.map { String(format: "%.3f", $0) } }
+    override func measureContent(width: Float?) -> Vec2 { Vec2(140, 6) }
+
+    /// Called every frame while shown: redraws about 20 times a second, not more.
+    func animate() {
+        let step = Int((context?.time ?? 0) * 20)
+        guard step != drawnStep else { return }
+        drawnStep = step
+        setNeedsDisplay()
+    }
+
+    override func draw(_ list: UIDrawList, theme: UITheme) {
+        let bar = UIRect(x: frame.x, y: frame.y + (frame.height - 6) / 2, width: frame.width, height: 6)
+        let radii = UICornerRadii(3), phase = Float((context?.time ?? 0).truncatingRemainder(dividingBy: 1.6) / 1.6)
+        list.fillRect(bar, color: theme.trackBackground, radii: radii)
+        /// `width` of the bar moving through `area`, cut to it.
+        func moving(_ width: Float, in area: UIRect) -> UIRect {
+            let x = area.x - width + (area.width + width) * phase
+            let start = max(x, area.x), end = min(x + width, area.maxX)
+            return UIRect(x: start, y: area.y, width: max(end - start, 0), height: area.height)
+        }
+        guard let fraction else {
+            let segment = moving(bar.width * 0.3, in: bar)
+            if segment.width > 0 { list.fillRect(segment, color: theme.accent, radii: radii) }
+            return
+        }
+        let filled = UIRect(x: bar.x, y: bar.y, width: max(bar.width * min(max(fraction, 0), 1), 6), height: bar.height)
+        list.fillRect(filled, color: theme.accent, radii: radii)
+        let glint = moving(24, in: filled)
+        if glint.width > 0 { list.fillRect(glint, color: UIColor(1, 1, 1, 0.3), radii: radii) }
     }
 }

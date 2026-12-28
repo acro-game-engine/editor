@@ -437,9 +437,10 @@ private let fakeCompile: @Sendable ([String], URL) -> GameModuleBuilder.StepResu
         session.tick(dt: 0)
         #expect(!future.isFinished)
         release.signal()
-        // (A `swift package` run waits for SwiftPM's shared lock while other suites build.)
-        let deadline = Date().addingTimeInterval(300)
-        while (session.gameModule.isBusy || session.pendingPlay != nil) && Date() < deadline {
+        // (Limited by turns, not by the clock: in a full run the main actor is other tests' for minutes.)
+        var turns = 0
+        while (session.gameModule.isBusy || session.pendingPlay != nil) && turns < 15_000 {
+            turns += 1
             session.tick(dt: 0)
             try await Task.sleep(nanoseconds: 20_000_000)
         }
