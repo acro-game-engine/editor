@@ -37,8 +37,8 @@ assets it lacks are imported by the editor on request), maps the editor's copy o
 (the same file, so backtraces name it), loads the scene and runs the same play-mode code as
 in-process play: systems, scripts, physics, visual scripts, the fixed step, time scale.
 
-Every editor frame sends one `tick` (the frame's real time and the input the Game view
-forwarded); the child runs a frame and answers with the world's change. The editor waits a few
+Every editor frame sends one `tick` (the frame's real time, the input the Game view
+forwarded and the gamepads' state when it changed); the child runs a frame and answers with the world's change. The editor waits a few
 milliseconds for it (`EditorPlayHost.sameFrameBudget`), so a fast game shows in the same editor
 frame; a slow one shows when it arrives, with at most one tick in flight. SampleGame: about 450
 bytes and 1 ms a frame.

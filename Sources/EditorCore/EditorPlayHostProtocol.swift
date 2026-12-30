@@ -87,6 +87,8 @@ struct PlayHostTick: Codable, Equatable, Sendable {
     var dt: Double
     var events: [PlayHostInputEvent]
     var screenSize: Vec2?
+    /// The editor window's gamepads, when they changed since the last message (nil: as before).
+    var gamepads: [GamepadSnapshot]? = nil
 }
 
 struct PlayHostCommand: Codable, Equatable, Sendable {
@@ -96,6 +98,8 @@ struct PlayHostCommand: Codable, Equatable, Sendable {
     var arguments: String
     /// Input the Game view forwarded since the last tick (the command's frames get it first).
     var events: [PlayHostInputEvent]?
+    /// The gamepads, as in `PlayHostTick`.
+    var gamepads: [GamepadSnapshot]? = nil
 }
 
 struct PlayHostControl: Codable, Equatable, Sendable {

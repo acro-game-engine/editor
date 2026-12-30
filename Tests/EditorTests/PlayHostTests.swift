@@ -203,6 +203,20 @@ import Testing
         #expect(crash.gameFrames.contains { $0.contains("crasherWritesThroughABadPointer") }, "\(crash.text)")
     }
 
+    @Test func realGamepadReachesTheGameProcess() throws {
+        let session = try makeSession()
+        defer { unload(session) }
+        spawn(session, "Crasher", [try component("Crasher", #"{"mode": "fatalError", "afterFrames": 3, "frames": 0, "padButton": "south"}"#)])
+        session.play()
+        // Connected with nothing held, the game goes on; pressing Cross sets it off.
+        session.forwardToGame(gamepads: [GamepadSnapshot(id: 0, name: "DUALSHOCK 4 Wireless Controller")])
+        tick(session, seconds: 5) { session.playFrame >= 10 }
+        #expect(session.isPlaying && session.playFrame >= 10)
+        session.forwardToGame(gamepads: [GamepadSnapshot(id: 0, name: "DUALSHOCK 4 Wireless Controller", buttons: [.south])])
+        tick(session, seconds: 30) { !session.isPlaying }
+        #expect(session.lastPlayCrash?.gameFrames.contains { $0.contains("crasherCallsFatalError") } == true)
+    }
+
     @Test func endlessLoopTripsTheWatchdog() throws {
         let session = try makeSession(watchdog: 2)
         defer { unload(session) }

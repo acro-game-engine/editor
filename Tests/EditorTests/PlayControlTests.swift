@@ -142,6 +142,42 @@ import Testing
         #expect(throws: InputScriptError.self) { try session.inputPlayer.enqueue([InputStep(key: .a, duration: -1)]) }
     }
 
+    @Test func realGamepadsReachTheGameButNotPlaytests() throws {
+        let client = Client()
+        let session = client.session
+        func pad(_ buttons: Set<GamepadButton> = [], stick: Vec2 = .zero) -> [GamepadSnapshot] {
+            [GamepadSnapshot(id: 0, name: "DUALSHOCK 4 Wireless Controller", buttons: buttons, leftStick: stick)]
+        }
+        session.play(paused: true)
+        session.forwardToGame(gamepads: pad([.south], stick: Vec2(0, 1)))
+        session.step()
+        #expect(session.gameInput.gamepad?.name == "DUALSHOCK 4 Wireless Controller")
+        #expect(session.gameInput.gamepad?.wasPressed(.south) == true && session.gameInput.gamepad?.leftStick == Vec2(0, 1))
+        // Held until the next state: down, but pressed only once.
+        session.step()
+        #expect(session.gameInput.gamepad?.isDown(.south) == true && session.gameInput.gamepad?.wasPressed(.south) == false)
+        session.forwardToGame(gamepads: pad())
+        session.step()
+        #expect(session.gameInput.gamepad?.wasReleased(.south) == true)
+        // Unplugged; and nothing is left over after Stop.
+        session.forwardToGame(gamepads: [])
+        session.step()
+        #expect(session.gameInput.gamepads.isEmpty)
+        session.forwardToGame(gamepads: pad([.east]))
+        session.step()
+        session.stop()
+        #expect(session.gameInput.gamepads.isEmpty)
+        // A playtest only has its virtual pad.
+        client.tool("playtest.start")
+        session.forwardToGame(gamepads: pad([.south]))
+        session.step()
+        #expect(session.gameInput.gamepads.isEmpty)
+        client.tool("input.gamepad", ["button": "east", "down": true])
+        session.step(frames: 2)
+        #expect(session.gameInput.gamepads.map(\.name) == ["Playtest Pad"] && session.gameInput.gamepad?.isDown(.east) == true)
+        session.stop()
+    }
+
     @Test func touchStepsAndTouchSimulationReachTheGame() throws {
         let client = Client()
         let session = client.session

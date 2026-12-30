@@ -2,7 +2,7 @@ import Engine
 import Foundation
 
 // A game that crashes on purpose, for PlayHostTests (out-of-process play): a `Crasher` goes off
-// after `afterFrames` frames, or when `key` is down, by calling `fatalError`, writing through a
+// after `afterFrames` frames, or when `key` or `padButton` is down, by calling `fatalError`, writing through a
 // bad pointer or looping forever. A `Spinner` moves, turns and spawns children, so the tests can
 // check the editor's mirror of the game's world.
 
@@ -14,6 +14,8 @@ public struct Crasher: Component, Equatable, Sendable {
     public var afterFrames: Int = 3
     /// Goes off when this key is down instead.
     public var key: Key?
+    /// Goes off when this gamepad button is down instead.
+    public var padButton: GamepadButton?
     public var frames: Int = 0
 
     public init() {}
@@ -83,6 +85,8 @@ public func registerCrashFixture(_ module: UnsafeMutableRawPointer) -> Int32 {
                 crasher.frames += 1
                 if let key = crasher.key {
                     if context.input.isDown(key) { mode = crasher.mode }
+                } else if let button = crasher.padButton {
+                    if context.input.gamepads.contains(where: { $0.isDown(button) }) { mode = crasher.mode }
                 } else if crasher.frames >= crasher.afterFrames {
                     mode = crasher.mode
                 }

@@ -4,6 +4,15 @@ All notable changes to the Acro editor are documented in this file.
 
 ## Unreleased
 
+## [1.37.1] - 2026-12-29
+
+### Fixed
+
+- **Real gamepads did nothing in the Game view**: only the keyboard, mouse and touch simulation reached a game played
+  in the editor, so a controller worked in exported games but not in play mode. The Game view now passes the window's
+  gamepads (names, buttons, sticks, triggers, motion sensors) on to the game, in its own process or not. Playtest
+  sessions keep to their virtual pad.
+
 ## [1.37.0] - 2026-12-28
 
 ### Added

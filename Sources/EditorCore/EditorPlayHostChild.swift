@@ -152,6 +152,7 @@ public enum PlayHostChild {
             guard let session, let tick = try? JSONDecoder().decode(PlayHostTick.self, from: payload) else { return }
             if let size = tick.screenSize { session.gameInput.screenSize = size }
             session.forwardToGame(tick.events.compactMap(\.event))
+            if let gamepads = tick.gamepads { session.forwardToGame(gamepads: gamepads) }
             session.assets?.pump()
             let started = Date()
             session.tick(dt: tick.dt)
@@ -162,6 +163,7 @@ public enum PlayHostChild {
             guard let session, let command = try? JSONDecoder().decode(PlayHostCommand.self, from: payload) else { return }
             var reply = PlayHostReply(id: command.id)
             if let events = command.events { session.forwardToGame(events.compactMap(\.event)) }
+            if let gamepads = command.gamepads { session.forwardToGame(gamepads: gamepads) }
             do {
                 let id = CommandID(command.command)
                 let arguments = Data(command.arguments.utf8)

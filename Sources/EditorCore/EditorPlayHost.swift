@@ -292,6 +292,8 @@ public final class EditorPlayHost {
     private var tickSent: Date?
     private var pendingDT = 0.0
     private var pendingEvents: [InputEvent] = []
+    private var gamepads: [GamepadSnapshot] = []
+    private var sentGamepads: [GamepadSnapshot] = []
     private var lastScreenSize: Vec2?
     private var nextID = 1
     private var replies: [Int: PlayHostReply] = [:]
@@ -387,6 +389,16 @@ public final class EditorPlayHost {
     func setPaused(_ paused: Bool) { sendControl(PlayHostControl(paused: paused)) }
     func setTimeScale(_ scale: Double) { sendControl(PlayHostControl(timeScale: scale)) }
     func forward(_ events: [InputEvent]) { pendingEvents += events }
+
+    /// The gamepads' state for the next frame the child runs.
+    func forward(gamepads: [GamepadSnapshot]) { self.gamepads = gamepads }
+
+    /// The gamepads if the child doesn't have this state yet.
+    private func takeGamepads() -> [GamepadSnapshot]? {
+        guard gamepads != sentGamepads else { return nil }
+        sentGamepads = gamepads
+        return gamepads
+    }
 
     /// The game's master volume and mute (sent when they change).
     func setAudio(volume: Float, muted: Bool) {
@@ -487,7 +499,8 @@ public final class EditorPlayHost {
             if ticksInFlight == 0 && !startPending {
                 let size = screenSize != lastScreenSize ? screenSize : nil
                 lastScreenSize = screenSize
-                let tick = PlayHostTick(dt: min(pendingDT, 0.25), events: pendingEvents.compactMap(PlayHostInputEvent.init), screenSize: size)
+                let tick = PlayHostTick(dt: min(pendingDT, 0.25), events: pendingEvents.compactMap(PlayHostInputEvent.init), screenSize: size,
+                                        gamepads: takeGamepads())
                 pendingDT = 0
                 pendingEvents = []
                 ticksInFlight += 1
@@ -515,7 +528,7 @@ public final class EditorPlayHost {
         let events = pendingEvents.compactMap(PlayHostInputEvent.init)
         pendingEvents = []
         send(.command, PlayHostWire.json(PlayHostCommand(id: id, command: command.rawValue, arguments: String(decoding: arguments, as: UTF8.self),
-                                                         events: events.isEmpty ? nil : events)))
+                                                         events: events.isEmpty ? nil : events, gamepads: takeGamepads())))
         lastHeard = Date()
         while replies[id] == nil {
             handleEvents(inbox.take(waitingUntil: Date().addingTimeInterval(0.1)))

@@ -353,6 +353,9 @@ public final class EditorSession {
     /// gamepad, assertions and the recording. Play drops it; `playtest.start` makes one.
     public internal(set) var playtest: PlaytestDriver?
     private var forwardedInput: [InputEvent] = []
+    /// The editor window's gamepads, for the game's next frames.
+    private var forwardedGamepads: [GamepadSnapshot] = []
+    private var gameHasForwardedGamepads = false
     /// Whether play happens in the Game view (`view.gameCamera`): Play brings the Game tab to the
     /// front and the game gets the keyboard and mouse; off, the Scene view keeps them. On by default.
     public var showsGameCamera = true { didSet { if showsGameCamera != oldValue { changed() } } }
@@ -860,6 +863,7 @@ public final class EditorSession {
         gameInput.reset()
         inputPlayer = InputPlayer()
         forwardedInput.removeAll()
+        clearForwardedGamepads()
         playtest = nil
         gameModule.context.scene = document.url.map { project?.assetPath(for: $0) ?? $0.path }
         _ = gameModule.context.takePendingScene()
@@ -895,6 +899,7 @@ public final class EditorSession {
         gameInput.reset()
         inputPlayer.clear()
         forwardedInput.removeAll()
+        clearForwardedGamepads()
         log.info("Stop: scene restored")
         if prefabSyncPending {
             prefabSyncPending = false
@@ -992,6 +997,35 @@ public final class EditorSession {
         forwardedInput += events
     }
 
+    /// The real gamepads' state for the game's next frames, until the next call (the app forwards
+    /// its window's pads while the Game view plays). A playtest session doesn't get them: it has
+    /// its virtual pad, and a stick someone touches would change its result.
+    public func forwardToGame(gamepads: [GamepadSnapshot]) {
+        guard isPlaying else { return }
+        if let playHost {
+            playHost.forward(gamepads: gamepads)
+            return
+        }
+        forwardedGamepads = gamepads
+    }
+
+    private func applyForwardedGamepads() {
+        if playtest == nil, !forwardedGamepads.isEmpty {
+            gameInput.updateGamepads(forwardedGamepads)
+            gameHasForwardedGamepads = true
+        } else if gameHasForwardedGamepads {
+            // Unplugged, or a playtest took over (its virtual pad connects after this).
+            gameInput.updateGamepads([])
+            gameHasForwardedGamepads = false
+        }
+    }
+
+    private func clearForwardedGamepads() {
+        forwardedGamepads = []
+        gameHasForwardedGamepads = false
+        gameInput.updateGamepads([])
+    }
+
     /// The game UI layer's virtual sticks and buttons read `gameInput`'s touches, which are in
     /// Game view points: the layer sits inside the Game view in the editor's tree.
     private func driveGameTouchControls() {
@@ -1013,6 +1047,7 @@ public final class EditorSession {
         for event in forwardedInput { gameInput.inject(event) }
         forwardedInput.removeAll()
         inputPlayer.apply(to: gameInput)
+        applyForwardedGamepads()
         playtest?.applyFrameInput(to: gameInput)
         gameInput.endEvents()
         driveGameTouchControls()
@@ -1479,6 +1514,7 @@ extension EditorSession {
         gameInput.reset()
         inputPlayer = InputPlayer()
         forwardedInput.removeAll()
+        clearForwardedGamepads()
         playtest = nil
         visualScriptStep = nil
         mirroredViews = [:]

@@ -1723,6 +1723,7 @@ public final class EditorApp: Game, EditorHost {
                 releaseGameEscape = false
             }
             forwardInputToGame(input, keyboardFree: keyboardFree)
+            session.forwardToGame(gamepads: input.gamepads.map(\.snapshot))
             // The frame capture is first requested, the window has not locked yet. That is not a drop.
             if gameMouseCapture && captureRequested && !input.isMouseCaptured {
                 session.forwardToGame([.key(.escape, down: true)])
@@ -1741,6 +1742,8 @@ public final class EditorApp: Game, EditorHost {
             }
             gameMouseCapture = false
             releaseForwardedInput()
+            // Another view has the controls: the pads stay connected, with nothing held.
+            session.forwardToGame(gamepads: input.gamepads.map { GamepadSnapshot(id: $0.id, name: $0.name) })
         }
         guard viewportWidget.isEffectivelyVisible else {
             // The Game tab can be the only view in front. The lock still follows the game.
